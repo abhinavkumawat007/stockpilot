@@ -53,7 +53,25 @@ Verified locally on December 12, 2026.
 - [x] ESLint, strict TypeScript, production build and all 33 frontend Playwright tests passed. Production returns 404 for the showcase, and the asset scan found neither Chart Lab nor ECharts runtime markers.
 - [x] Compared individually gzipped production assets with Phase 2.4. Home JavaScript stayed at 178.44 KiB and total emitted JavaScript at 253.63 KiB. Home CSS rose from 8.65 to 8.74 KiB and total emitted CSS from 12.37 to 12.46 KiB.
 
-Work stops at Phase 2.5A. The Phase 1 hosted verification items remain open.
+### 2.5B Advanced data visualization — verified December 13, 2026
+
+- [x] Added forecast charts with prediction bands and date ranges, demand and risk heatmaps, metric sparklines, actual-versus-predicted scatter plots, and horizontal rankings. The [Chart Lab](docs/DESIGN.md#advanced-charts) demonstrates all five with sample data and accessible tables.
+- [x] ESLint, strict TypeScript, production build, five chart regressions, the protected dashboard missing-data regression, and the production showcase exclusion test passed in Chrome.
+- [x] Compared individually gzipped production assets with Phase 2.5A. Home JavaScript and CSS remained at 178.44 KiB and 8.74 KiB. Total emitted JavaScript and CSS remained at 253.63 KiB and 12.46 KiB.
+
+### 2.6A Advanced data table — verified December 13, 2026
+
+- [x] Added the [shared data table](docs/DESIGN.md#advanced-data-tables) with search, column filters, sorting, row selection, pagination, column visibility, and a controlled query interface for future server-backed pages. The development lab uses sample inventory.
+- [x] Strict TypeScript and the production build passed. ESLint exited successfully with one React Compiler warning for TanStack Table's hook. Four table tests, the protected dashboard regression, and the production showcase exclusion test passed in Chrome.
+- [x] Compared individually gzipped assets with Phase 2.5B. Total emitted JavaScript stayed at 253.63 KiB. CSS increased from 12.46 to 12.47 KiB. The showcase returned HTTP 404, and the asset scan found no data table code or styles.
+
+### 2.6B Advanced interactive controls — verified December 13, 2026
+
+- [x] Added the [interactive controls](docs/DESIGN.md#interactive-controls) and development lab for command search, date ranges, local file selection, dropdown actions, sliders and confirmation. The dashboard palette routes to Overview and StockPilot home and marks planned modules as unavailable.
+- [x] Strict TypeScript, production build and nine targeted Chrome tests passed. Tests covered keyboard and focus behavior, date and file validation, sliders, confirmation, theme compatibility, reduced motion, 320px layouts, and the production 404 and asset checks. ESLint exited successfully with the existing TanStack React Compiler warning.
+- [x] Compared individually gzipped production assets with Phase 2.6A. Home JavaScript and CSS remained at 178.44 KiB and 8.74 KiB. Total emitted JavaScript rose from 253.63 to 255.22 KiB and CSS from 12.47 to 13.13 KiB.
+
+Work stops at Phase 2.6B. The Phase 1 hosted verification items remain open.
 
 ## Later phases
 

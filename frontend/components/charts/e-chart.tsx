@@ -6,7 +6,10 @@ import { chartTheme, readChartTheme, type ChartTheme } from "./theme";
 import type { ChartOption } from "./types";
 import "./charts.css";
 
-export function EChart({ options }: { options: (theme: ChartTheme, compact: boolean) => ChartOption }) {
+export function EChart({ options, size = "regular" }: {
+  options: (theme: ChartTheme, compact: boolean) => ChartOption;
+  size?: "regular" | "sparkline";
+}) {
   const host = useRef<HTMLDivElement>(null);
   const chart = useRef<EChartsType | null>(null);
   const [failed, setFailed] = useState(false);
@@ -85,7 +88,7 @@ export function EChart({ options }: { options: (theme: ChartTheme, compact: bool
 
   return (
     <>
-      <div className="echart-plot" ref={host} aria-hidden="true" hidden={failed} />
+      <div className="echart-plot" data-size={size} ref={host} aria-hidden="true" hidden={failed} />
       {failed && <p className="chart-summary" role="status">Chart unavailable. The data table is still available.</p>}
     </>
   );

@@ -26,3 +26,25 @@
 .chart-data :is(th, td) { border-bottom: 1px solid var(--border); padding: --spacing(2); overflow-wrap: anywhere; }
 .chart-data th { text-align: start; font-weight: 500; }
 .chart-data tr > :last-child { text-align: end; }
+
+.chart-table-scroll { overflow-x: auto; }
+.chart-range { margin-block: --spacing(3); max-width: 13rem; }
+.chart-key {
+  @apply text-nav;
+  display: flex;
+  flex-wrap: wrap;
+  gap: --spacing(2) --spacing(4);
+  margin-top: --spacing(3);
+  color: var(--chart-label);
+}
+.chart-key li { display: inline-flex; gap: --spacing(1.5); align-items: center; }
+.chart-key [data-mark] { width: 16px; border-top: 2px solid var(--chart-series); }
+.chart-key [data-mark="dashed"] { border-top: 2px dashed var(--chart-comparison); }
+.chart-key [data-mark="band"] {
+  height: 9px;
+  border: 1px solid var(--chart-comparison);
+  background: color-mix(in srgb, var(--chart-comparison) 20%, transparent);
+}
+.chart-key [data-mark="point"] { width: 7px; height: 7px; background: var(--chart-series); border-radius: 50%; }
+.chart-sparkline { width: min(100%, 9rem); min-width: 8rem; }
+.echart-plot[data-size="sparkline"] { height: 34px; margin-block: 0; }

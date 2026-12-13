@@ -241,3 +241,25 @@ test("an email code without its verifier cannot create a session", async ({ page
   await page.goto("/dashboard");
   await expect(page).toHaveURL(/\/login(\?|$)/);
 });
+
+test("dashboard command palette uses implemented destinations at 320px", async ({ page, account }) => {
+  await page.setViewportSize({ width: 320, height: 720 });
+  await signIn(page, account);
+  await expect.poll(() => page.locator("html").evaluate((root) => root.scrollWidth)).toBe(320);
+  const launcher = button(page, "Open command palette");
+  await launcher.press("Enter");
+  const palette = page.getByRole("dialog", { name: "Command palette" });
+  const query = palette.getByRole("combobox");
+  await expect(palette.getByRole("option", { name: "Demand Forecasting Planned" })).toHaveAttribute("aria-disabled", "true");
+  await query.fill("Inventory");
+  await query.press("Enter");
+  await expect(page).toHaveURL("/dashboard");
+  await query.press("Escape");
+  await expect(launcher).toBeFocused();
+  await page.keyboard.press("Control+k");
+  await query.fill("public");
+  await expect(palette.getByRole("status")).toHaveText("No destinations match your search.");
+  await query.fill("home");
+  await query.press("Enter");
+  await expect(page).toHaveURL("/");
+});

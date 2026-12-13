@@ -3,6 +3,7 @@ import type { LinearGradientObject } from "echarts/core";
 
 import { useCallback, useMemo } from "react";
 import { EmptyState } from "@/components/dashboard/states";
+import { ChartTable } from "./chart-details";
 import { EChart } from "./e-chart";
 import type { ChartOption, ChartProps } from "./types";
 import type { ChartTheme } from "./theme";
@@ -74,16 +75,8 @@ function Plot({ data, summary, valueLabel, kind }: ChartProps & { kind: "line" |
           ))}
         </ol>
       )}
-      <details className="chart-data">
-        <summary>View data table</summary>
-        <table>
-          <caption className="sr-only">{summary}</caption>
-          <thead><tr><th scope="col">{kind === "donut" ? "Segment" : "Category"}</th><th scope="col">{valueLabel}</th></tr></thead>
-          <tbody>{points.map(({ label, value }, index) => (
-            <tr key={index}><th scope="row">{label}</th><td>{number.format(value)}</td></tr>
-          ))}</tbody>
-        </table>
-      </details>
+      <ChartTable caption={summary} columns={[kind === "donut" ? "Segment" : "Category", valueLabel]}
+        rows={points.map(({ label, value }) => [label, number.format(value)])} />
     </figure>
   );
 }

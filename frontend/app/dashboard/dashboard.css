@@ -187,6 +187,11 @@
   .panel.connectivity { padding: --spacing(4.5); }
 }
 
+@media (width <= 360px) {
+  .dashboard-topbar { padding-inline: --spacing(2); }
+  .dashboard-topbar .topbar-actions { gap: --spacing(1); }
+}
+
 @media (width <= 980px) {
   .navigation-sheet .sidebar-brand { height: 64px; }
   .navigation-sheet .nav-item { min-height: 44px; }

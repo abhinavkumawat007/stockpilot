@@ -118,3 +118,36 @@ Place `LineChart`, `BarChart` or `DonutChart` from `frontend/components/charts/c
 The wrapper loads the modular ECharts SVG runtime after mount. It reads the resolved chart, border, surface and text tokens along with the inherited Geist font. Theme and system changes update the same chart instance. ResizeObserver tracks container dimensions, including resizing caused by adjacent panels. Unmount disconnects observers and listeners and disposes the instance. The brief entrance respects the OS motion setting.
 
 Open [Chart Lab](http://localhost:3000/dev/components) in development to see the three sample charts. Toggle **Show sample charts** to exercise the card empty states and chart disposal. The protected dashboard continues to show its existing missing-data states.
+
+### Advanced charts
+
+| Component | Data and interaction |
+| --- | --- |
+| `ForecastChart` | Pass one row per timestamp in epoch milliseconds, including rows with missing values. The chart uses UTC dates and separates solid history from dashed forecasts. Supply optional lower and upper bounds for dates with predictions. The band stops at missing predictions or bounds, and the date control changes both the plot and table. |
+| `HeatmapChart` | Pass row, column and value triples in display order. Cells show numbers as well as color. Gaps display a dash and remain identifiable in the table. Supply a fixed range for comparable views, such as 0–100 for risk percentages. |
+| `ScatterChart` | Pass labeled actual and predicted pairs in the same units. Complete pairs appear against the equal-values line. The table includes incomplete rows alongside complete pairs. |
+| `HorizontalBarChart` | Pass labeled values for rankings or feature importance. The plot and table sort descending, with missing entries listed last. |
+| `Sparkline` | Pass ordered labeled values to the existing `MetricCard` sparkline slot. Supply a short trend summary. The compact plot keeps gaps and provides a data table. |
+
+Use `null` for missing numeric values and preserve valid zero readings. Advanced charts share the token-based tooltip style, number and date formatting, keyboard-accessible tables, and legends for distinct marks. The Chart Lab includes the advanced examples and a demand and stockout risk selector. All Lab data is illustrative.
+
+## Advanced data tables
+
+Use `DataTable` from `frontend/components/data-table/data-table.tsx` with typed TanStack column definitions and stable row IDs. Column accessors supply sortable and searchable values. Cell functions handle presentation, such as text-labeled status badges and tabular figures. Use exact matching for categorical filters. Pass `enableGlobalFilter: false` on columns that should be excluded from the global search.
+
+Client mode sorts, filters and paginates the supplied rows. For future server-backed pages, pass `server.query`, `server.onQueryChange` and a `server.rowCount` for all matching rows. Supply only the fetched page as `data`. Sort, search and filter changes reset the page index. The optional controlled selection stores IDs across pages, and the header checkbox selects the visible page.
+
+The layout uses a native table, sortable header buttons with `aria-sort`, a keyboard-focusable horizontal scroll region, and wrapping toolbar and pagination controls. Keep the primary identifying column visible. Reuse the table skeleton, empty states and retry action for data availability. Open the [Data Table Lab](http://localhost:3000/dev/components) to try these behaviors with sample inventory.
+
+## Interactive controls
+
+Open the [Interactive Controls Lab](http://localhost:3000/dev/components) to try the six controls with sample interactions. They live in `frontend/components/ui/interactive` and share the existing focus, palette and motion tokens.
+
+| Control | Integration |
+| --- | --- |
+| `CommandPalette` | Supply trusted, implemented destinations and mark planned entries explicitly. The dashboard lists Overview and StockPilot home as destinations. Command or Ctrl + K opens search, arrow keys skip disabled results, Enter navigates, and Escape restores prior focus. |
+| `DateRangePicker` | Control `start` and `end` using `YYYY-MM-DD` calendar dates or empty strings. Presets count 7, 14, 30 or 90 inclusive days ending on the current UTC date. Use `validateDateRange` before applying a range. For timestamp queries, use start-of-day UTC through the start of the day after the selected end, with the upper bound exclusive. |
+| `FileUpload` | Supply the selected `File` and an update callback. Selection uses the native chooser or drag and drop. Configure accepted extensions or MIME types and a maximum byte count. CSV is the default. A rejected replacement preserves the current file. |
+| `DropdownMenu` | Supply actions with stable IDs, accessible labels and optional icons, separators, disabled states or destructive treatment. Keyboard opening moves focus to the first enabled action. |
+| `Slider` | Supply the value, range and step. Optional units are announced with the value. The native input supplies keyboard stepping and endpoints. |
+| `ConfirmDialog` | Supply a confirmation callback and an optional cancellation callback. Focus starts on Cancel. While the confirmation promise is pending, the dialog blocks dismissal and duplicate activation. Rejections show an inline error. |

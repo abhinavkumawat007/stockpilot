@@ -5,11 +5,12 @@ import Link from "next/link";
 import {
   Bell, Boxes, ChartColumn, ChartNoAxesCombined, ChevronRight, ClipboardList,
   Database, FlaskConical, LayoutDashboard, Lightbulb, LockKeyhole, Menu,
-  PanelLeftClose, PanelLeftOpen, Settings, SlidersHorizontal, Truck,
+  PanelLeftClose, PanelLeftOpen, Search, Settings, SlidersHorizontal, Truck,
 } from "lucide-react";
 import { AccountStatus } from "@/components/account-status";
 import { Brand } from "@/components/brand";
 import { ThemeSwitch } from "@/components/theme-switch";
+import { CommandPalette, type CommandDestination } from "@/components/ui/interactive/command-palette";
 import { IconButton } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet";
 import { Tooltip } from "@/components/ui/tooltip";
@@ -36,6 +37,12 @@ const groups = [
     ["Settings", Settings],
   ] },
 ] as const;
+
+const destinations: CommandDestination[] = [
+  { label: "Overview", href: "/dashboard", keywords: "dashboard workspace" },
+  { label: "StockPilot home", href: "/", keywords: "landing" },
+  ...groups.flatMap(({ modules }) => modules.map(([label]) => ({ label, planned: true as const }))),
+];
 
 function Navigation({ collapsed = false, onNavigate }: { collapsed?: boolean; onNavigate?: () => void }) {
   const overview = (
@@ -158,6 +165,12 @@ export function DashboardShell({ email, initialCollapsed, children }: {
             </nav>
           </div>
           <div className="topbar-actions">
+            <CommandPalette destinations={destinations} shortcut={!mobileOpen} trigger={
+              <IconButton label="Open command palette" title="Open command palette (Ctrl or Command + K)"
+                aria-keyshortcuts="Control+K Meta+K">
+                <Search size={18} aria-hidden />
+              </IconButton>
+            } />
             <ThemeSwitch />
             <AccountStatus email={email} />
           </div>

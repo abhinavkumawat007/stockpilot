@@ -5,6 +5,7 @@ import { ChartCard, SectionHeader } from "@/components/dashboard";
 import { LineChart, BarChart, DonutChart } from "@/components/charts/charts";
 import type { ChartPoint } from "@/components/charts/types";
 import { Switch } from "@/components/ui/checkbox";
+import { AdvancedChartExamples } from "./advanced-chart-examples";
 
 const receipts = [
   { label: "Mon", value: 31 }, { label: "Tue", value: 52 }, { label: "Wed", value: 44 },
@@ -42,6 +43,7 @@ export function ChartLab() {
           <DonutChart data={channels} valueLabel="Orders" summary="Online accounted for 56 of 100 sample orders." />
         </ChartCard>
       </div>
+      <AdvancedChartExamples showCharts={showCharts} />
     </section>
   );
 }

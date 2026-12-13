@@ -1,0 +1,67 @@
+"use client";
+
+import { useRef, useState, type ReactElement } from "react";
+import { Button } from "../button";
+import { Alert } from "../feedback";
+import { Dialog, DialogClose, DialogContent, DialogTrigger } from "../dialog";
+import "./interactive.css";
+
+export function ConfirmDialog({
+  trigger, title, description, confirmLabel = "Confirm", cancelLabel = "Cancel",
+  destructive, onConfirm, onCancel, errorMessage = "The action could not be completed. Try again.",
+}: {
+  trigger: ReactElement;
+  title: string;
+  description: string;
+  confirmLabel?: string;
+  cancelLabel?: string;
+  destructive?: boolean;
+  onConfirm: () => void | Promise<void>;
+  onCancel?: () => void;
+  errorMessage?: string;
+}) {
+  const [open, setOpen] = useState(false);
+  const [pending, setPending] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const running = useRef(false);
+  const cancel = useRef<HTMLButtonElement>(null);
+
+  function changeOpen(next: boolean) {
+    if (running.current) return;
+    setOpen(next);
+    setFailed(false);
+    if (!next) onCancel?.();
+  }
+
+  async function confirm() {
+    if (running.current) return;
+    running.current = true;
+    setPending(true);
+    setFailed(false);
+    try {
+      await onConfirm();
+      setOpen(false);
+    } catch {
+      setFailed(true);
+    } finally {
+      running.current = false;
+      setPending(false);
+    }
+  }
+
+  return (
+    <Dialog open={open} onOpenChange={changeOpen}>
+      <DialogTrigger asChild>{trigger}</DialogTrigger>
+      <DialogContent title={title} description={description} closeDisabled={pending}
+        onOpenAutoFocus={(event) => { event.preventDefault(); cancel.current?.focus(); }}
+        onEscapeKeyDown={(event) => { if (running.current) event.preventDefault(); }}
+        onPointerDownOutside={(event) => { if (running.current) event.preventDefault(); }}>
+        {failed && <div className="confirm-error"><Alert tone="danger">{errorMessage}</Alert></div>}
+        <div className="interactive-row confirm-actions">
+          <DialogClose asChild><Button ref={cancel} variant="secondary" disabled={pending}>{cancelLabel}</Button></DialogClose>
+          <Button variant={destructive ? "destructive" : "primary"} loading={pending} onClick={confirm}>{confirmLabel}</Button>
+        </div>
+      </DialogContent>
+    </Dialog>
+  );
+}

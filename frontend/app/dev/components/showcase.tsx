@@ -13,6 +13,8 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ToastProvider } from "@/components/ui/toast";
 import { Tooltip } from "@/components/ui/tooltip";
 import { ChartLab } from "./chart-lab";
+import { InteractiveControlsLab } from "./interactive-controls-lab";
+import { DataTableLab } from "./data-table-lab";
 import { MotionLab } from "./motion-lab";
 import "./showcase.css";
 
@@ -159,6 +161,8 @@ export function Showcase() {
         <DataExamples />
         <MotionLab />
         <ChartLab />
+        <DataTableLab />
+        <InteractiveControlsLab />
       </main>
     </ToastProvider>
   );

@@ -1,0 +1,110 @@
+@reference "../../app/globals.css";
+
+.data-table-shell { min-width: 0; }
+.data-table-toolbar, .data-table-selection, .data-table-pagination, .data-table-page-controls, .data-table-page-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: --spacing(3);
+  align-items: end;
+}
+.data-table-toolbar { margin-block: --spacing(4); }
+.data-table-toolbar .field:first-child { flex: 1 1 15rem; }
+.data-table-toolbar .field { max-width: 100%; }
+.data-table-toolbar .button, .data-table-pagination .button { min-height: 40px; }
+.data-table-selection {
+  @apply text-nav;
+  align-items: center;
+  color: var(--accent-text);
+  background: var(--accent-soft);
+  padding: --spacing(1) --spacing(3);
+  margin-bottom: --spacing(2);
+  border-radius: var(--radius-control);
+}
+.data-table-columns > summary {
+  @apply text-description;
+  display: flex;
+  gap: --spacing(2);
+  align-items: center;
+  padding: --spacing(2) --spacing(3);
+  min-height: 40px;
+  width: fit-content;
+  cursor: pointer;
+  border: 1px solid var(--input-border);
+  border-radius: var(--radius-control);
+}
+.data-table-columns > summary:hover, .data-table-columns[open] > summary { background: var(--hover); }
+.data-table-columns > summary::-webkit-details-marker { display: none; }
+.data-table-columns { position: relative; }
+.data-table-columns fieldset {
+  position: absolute;
+  z-index: 2;
+  inset-inline-end: 0;
+  width: max-content;
+  max-width: min(75vw, 16rem);
+  margin-top: --spacing(2);
+  padding: --spacing(2) --spacing(3);
+  display: grid;
+  gap: --spacing(1);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-control);
+  box-shadow: var(--shadow-raised);
+  background: var(--surface);
+}
+.data-table-scroll {
+  max-width: 100%;
+  overflow-x: auto;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-control);
+}
+.data-table-scroll table {
+  @apply text-nav;
+  width: 100%;
+  text-align: start;
+  border-collapse: collapse;
+}
+.data-table-scroll th, .data-table-scroll td {
+  padding: --spacing(2) --spacing(3);
+  text-align: start;
+  white-space: nowrap;
+  border-bottom: 1px solid var(--border);
+}
+.data-table-scroll thead { background: var(--elevated); color: var(--secondary); }
+.data-table-scroll th { font-weight: 600; }
+.data-table-scroll th[aria-sort] .data-table-sort { color: var(--accent-text); }
+.data-table-scroll .data-table-sort { padding-inline: --spacing(2); min-height: 34px; }
+.data-table-scroll tbody tr:last-child td { border-bottom: none; }
+.data-table-scroll tbody tr:hover { background: var(--hover); }
+.data-table-scroll tr[data-selected] { background: var(--accent-soft); }
+.data-table-scroll tr[data-selected] .data-table-check { box-shadow: inset 2px 0 var(--accent-text); }
+.data-table-scroll .data-table-check { width: 1%; }
+.data-table-check .choice { min-width: 26px; min-height: 32px; justify-content: center; }
+.data-table-check .choice input:indeterminate {
+  background: var(--accent);
+  color: var(--accent-ink);
+  border-color: var(--accent);
+}
+.data-table-check .choice input:indeterminate::before {
+  opacity: 1;
+  width: 9px;
+  height: 2px;
+  border: 0;
+  background: currentColor;
+  transform: none;
+}
+.data-table-scroll .data-table-numeric { display: block; text-align: end; font-variant-numeric: tabular-nums; }
+.data-table-pagination {
+  @apply text-nav;
+  justify-content: space-between;
+  align-items: center;
+  margin-top: --spacing(3);
+  color: var(--secondary);
+}
+.data-table-skeleton-grid {
+  padding: --spacing(4);
+  display: grid;
+  gap: --spacing(5);
+  background: var(--elevated);
+}
+@media (width <= 850px) {
+  .data-table-columns fieldset { position: static; }
+}

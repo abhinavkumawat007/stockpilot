@@ -1,9 +1,10 @@
 import type { ComposeOption } from "echarts/core";
-import type { BarSeriesOption, LineSeriesOption, PieSeriesOption } from "echarts/charts";
-import type { GridComponentOption, TooltipComponentOption } from "echarts/components";
+import type { BarSeriesOption, CustomSeriesOption, HeatmapSeriesOption, LineSeriesOption, PieSeriesOption, ScatterSeriesOption } from "echarts/charts";
+import type { GridComponentOption, TooltipComponentOption, VisualMapComponentOption } from "echarts/components";
 
 export type ChartOption = ComposeOption<
-  BarSeriesOption | LineSeriesOption | PieSeriesOption | GridComponentOption | TooltipComponentOption
+  BarSeriesOption | CustomSeriesOption | HeatmapSeriesOption | LineSeriesOption | PieSeriesOption | ScatterSeriesOption
+  | GridComponentOption | TooltipComponentOption | VisualMapComponentOption
 >;
 
 export type ChartPoint = Readonly<{ label: string; value: number }>;

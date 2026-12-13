@@ -13,12 +13,13 @@ type ContentProps = ComponentProps<typeof Primitive.Content> & {
   title: string;
   description?: ReactNode;
   closeLabel?: string;
+  closeDisabled?: boolean;
   hideTitle?: boolean;
   side?: "left" | "right";
 };
 
 export function DialogContent({
-  title, description, closeLabel = "Close dialog", hideTitle, side, className = "", children, ...props
+  title, description, closeLabel = "Close dialog", closeDisabled, hideTitle, side, className = "", children, ...props
 }: ContentProps) {
   return (
     <Primitive.Portal>
@@ -32,7 +33,7 @@ export function DialogContent({
         <Primitive.Title className={hideTitle ? "sr-only" : "dialog-title"}>{title}</Primitive.Title>
         {description && <Primitive.Description className="dialog-description">{description}</Primitive.Description>}
         <Primitive.Close asChild>
-          <IconButton label={closeLabel} className="dialog-close"><X size={18} /></IconButton>
+          <IconButton label={closeLabel} className="dialog-close" disabled={closeDisabled}><X size={18} /></IconButton>
         </Primitive.Close>
         {children}
       </Primitive.Content>
