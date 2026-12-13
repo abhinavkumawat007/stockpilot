@@ -10,7 +10,7 @@ const layers = [
 function Parcel({ highlighted = false }: { highlighted?: boolean }) {
   const fill = (face: string) => `url(#${highlighted ? "lit" : "box"}-${face})`;
   return (
-    <g strokeLinejoin="round" strokeWidth=".95" stroke={highlighted ? "#ffbd7b" : "#585656"}>
+    <g id={highlighted ? "selected-parcel" : undefined} strokeLinejoin="round" strokeWidth=".95" stroke={highlighted ? "#ffbd7b" : "#585656"}>
       <path fill={fill("left")} d="M-74 39 0 78V161L-74 122Z" />
       <path fill={fill("right")} d="M74 39 0 78V161L74 122Z" />
       <path fill={fill("top")} d="M0 0 74 39 0 78-74 39Z" />

@@ -154,7 +154,7 @@ Open the [Interactive Controls Lab](http://localhost:3000/dev/components) to try
 
 ## Phase 2 design system audit
 
-The Phase 2 library covers the shared UI primitives above, dashboard headings and states, charts, the data table, and interactive controls. Start with semantic variables in `app/globals.css` and use the showcase to check a component in both palettes before integrating it into a production page. Keep sample data in `app/dev/components`. Data-driven pages should use the explicit loading, empty and error states and supply real data through the existing component interfaces.
+The Phase 2 library covers the shared UI primitives above, dashboard headings and states, charts, the data table, and interactive controls. Start with semantic variables in `app/globals.css` and use the showcase to check a component in both palettes before integrating it into a production page. Keep lab fixtures in `app/dev/components`. The labeled [public demonstration](#interactive-product-demonstration) owns a separate example. Data-driven pages should use the explicit loading, empty and error states and supply real data through the existing component interfaces.
 
 The audit checked landing and authentication pages, the protected overview, and the showcase at 320, 375, 390, 768, 1024, 1440 and 1920 CSS pixels. Chart and data tables share a focusable scroll region with explicit Left and Right arrow handling. This covers WebKit's lack of native horizontal arrow scrolling on the focused region. Menus are non-modal, while dialogs and drawers retain modal focus trapping. Both date fields reference the same range validation message.
 
@@ -181,7 +181,8 @@ The reference review drew on how [Terminal Industries](https://terminal-industri
 | Header and footer | Section anchors share the same destinations. At 980px and below, a native disclosure contains product and account links. The mobile enhancement closes on selection, outside interaction or Escape. Escape returns focus to the opener. Theme controls remain visible. |
 | Hero | “Know what sells. Before it sells.” pairs with the original inventory drawing. Get started opens registration. How it works jumps to the planned workflow. The hero stacks at 760px and below, with the actions before the drawing. |
 | The problem | A product selling out at noon illustrates why receipts can understate demand. The buying decision weighs missed sales against cash tied up in stock. |
-| How it works | An ordered list describes availability, demand estimation and ordering. `PlanningDiagram` follows the three steps as the visitor scrolls. The text explains every step independently. The interactive demo remains planned. |
+| How it works | An ordered list describes availability, demand estimation and ordering. `PlanningDiagram` follows the three steps as the visitor scrolls. The text explains every step independently. |
+| Interactive demo | **Try demo** jumps to `#demo`. Adjust demand and lead time for the orange parcel, inspect the daily values and check the reorder calculation. |
 | Capabilities | The roadmap is a read-only list of future tools. Keep these entries unlinked until their routes and functionality exist. |
 | Account access | Describe the available protected overview and connection checks. Create account and Sign in lead to the existing account pages. |
 
@@ -264,3 +265,57 @@ The same per-file gzip method as Phase 3.2 gives the following sizes in KiB. The
 | Home JavaScript including story | 180.36 | 226.43 | +46.07 |
 | All emitted JavaScript | 257.49 | 303.59 | +46.10 |
 | All emitted CSS | 15.33 | 15.88 | +0.55 |
+
+### Interactive product demonstration
+
+Open [Try demo](http://localhost:3000/#demo). [ProductDemo](../frontend/components/landing/product-demo.tsx) sits after the scroll-driven workflow and before the roadmap. The chart reuses the hero’s selected orange parcel. Its solid history line, dashed scenario with diamonds and hatched lead-time window distinguish the three encodings in both themes. The plot and controls share a surface above a row of `MetricCard` results. Below 901px the controls move under the chart.
+
+#### Sample data and calculation
+
+[calculateScenario](../frontend/components/landing/demo-scenario.ts) uses 14 historical sample days from January 1–14, 2026 UTC and 14 future baseline days from January 15–28. The chart labels the data as illustrative. These daily quantities are fixed examples. The shading marks days included in the sum. It carries no statistical uncertainty information.
+
+1. Multiply each future baseline day by `1 + change / 100`. The demand control accepts integer percentages from −30 through +50. History stays fixed.
+2. Sum the first 2–14 future days, starting January 15. Calculate in hundredths of a unit so fractional expectations survive summation.
+3. Use 120 units on hand, 48 units of safety stock and zero incoming orders. Compute `max(0, lead-time demand + 48 − 120)`. Select the information button for the calculation and select it again for the explanation.
+
+| Change | Days | Lead-time demand | Illustrative reorder |
+| ---: | ---: | ---: | ---: |
+| 0% (Reset) | 7 | 100 | 28 |
+| −30% | 2 | 18.2 | 0 |
+| +25% | 10 | 175 | 103 |
+| +50% | 14 | 319.5 | 247.5 |
+
+This is a simplified planning illustration. There is no inventory optimization, pack-size rounding, model inference or ordering action. Keep the fixture local to the landing page. Future authenticated work must use verified Supabase identity, workspace authorization and independently sourced inventory, inbound orders, supplier terms and dated forecasts through the versioned API. Keep provenance and uncertainty visible and retain missing-data states when inputs are unavailable. Never fall back to this sample in the dashboard.
+
+#### Rendering and interaction
+
+- [DemandPreview](../frontend/components/landing/demand-preview.tsx) shares [forecast series](../frontend/components/charts/forecast-lines.ts) with `ForecastChart`. A fixed 0–35 unit axis covers the highest possible sample day of 33 units. Only the drawing connects the last historical point to the scenario. Each date counts once.
+- The server renders the default worked example, SVG lines, summary and 28-row table with disabled scenario controls. Hydration enables the native sliders. An intersection observer with a 400px margin, focus or pointer activation loads the modular line renderer and Radix tooltip. The SVG stays until the chart is available. The existing `EChart` wrapper merges updates on the same instance and handles theme, resize and disposal.
+- Hover or focus **Inspect daily demand**. Arrow keys move by day, Home and End jump to the bounds, and Escape hides the tooltip. The range announces the date, period and value. **View data table** uses the same space as the plot to preserve scroll positions. The explanation announces the calculated result independently of the animated frames. Reduced motion updates the numbers immediately.
+
+#### Phase 3.4 verification
+
+From `frontend`, run `npm run build`, then `npx playwright test --browser chromium` and `npx playwright test --browser webkit` separately. All 32 tests passed in each run, including 24 public regressions, four calculation tests and four demo tests. Six additional Chromium regressions covered the shared chart and slider paths in the isolated development showcase. ESLint reported only the existing `useReactTable` warning. Strict TypeScript passed.
+
+The checks covered the original hero and scroll story, slider endpoints, reset, chart and table synchronization, light, dark and system themes, reduced motion, widths down to 320px, script-free content and chart disposal on navigation. In separate touch checks the calculation opened and closed in both engines and the counters made no writes to detached nodes. The eight Chromium captures recorded no initial layout shifts. The section height stayed fixed between the captured scenarios. Scoped axe-core A and AA scans found no violations in these states after darkening the light-theme duration label. Manual screen reader verification remains open.
+
+| Production demo | Dark | Light |
+| --- | --- | --- |
+| Desktop, 1440px | [Default](screenshots/phase-3.4/desktop-dark.png) | [Default](screenshots/phase-3.4/desktop-light.png) |
+| Desktop, +25% and 10 days | [Changed](screenshots/phase-3.4/desktop-dark-changed.png) | [Changed](screenshots/phase-3.4/desktop-light-changed.png) |
+| Mobile, 390px | [Default](screenshots/phase-3.4/mobile-dark.png) | [Default](screenshots/phase-3.4/mobile-light.png) |
+| Mobile, +25% and 10 days | [Changed](screenshots/phase-3.4/mobile-dark-changed.png) | [Changed](screenshots/phase-3.4/mobile-light-changed.png) |
+
+Sizes below sum individually gzipped production files in KiB. Initial rows count script and style URLs in the home HTML, including the legacy polyfill. Deferred rows use the additional JavaScript files requested in Chromium at each step.
+
+| Scope | Phase 3.3 | Phase 3.4 |
+| --- | ---: | ---: |
+| Home HTML linked JavaScript | 181.91 | 188.32 |
+| Home HTML linked CSS | 11.50 | 15.17 |
+| Deferred story, motion enabled | 44.52 | 44.52 |
+| Demo approach or activation | — | 195.99 |
+| First animated metric change | — | 28.02 |
+| All emitted JavaScript | 303.59 | 530.89 |
+| All emitted CSS | 15.88 | 19.33 |
+
+The 195.99 KiB comprises 175.67 KiB for ECharts and 20.32 KiB for the help tooltip. Neither loaded on the initial top-of-page visit or fresh sign-in and registration visits. Reduced motion skipped the story and counter downloads. A direct visit to `/#demo` places the demonstration within the activation margin immediately. The chart runtime remains the largest on-demand cost.

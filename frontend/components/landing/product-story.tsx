@@ -67,7 +67,7 @@ export function Capabilities() {
     <section className="landing-band" id="capabilities" aria-labelledby="capabilities-title">
       <div className="landing-width capability-layout">
         <div>
-          <p className="eyebrow"><span>03</span> Capabilities</p>
+          <p className="eyebrow"><span>04</span> Capabilities</p>
           <h2 id="capabilities-title">On the roadmap.</h2>
           <p className="story-detail">Inventory tracking comes first. Forecasts and reorder suggestions will build on those records.</p>
         </div>

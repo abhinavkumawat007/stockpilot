@@ -10,6 +10,7 @@ function ProductLinks() {
     <>
       <a href="#problem">The problem</a>
       <a href="#how-it-works">How it works</a>
+      <a href="#demo">Try demo</a>
       <a href="#capabilities">Capabilities</a>
     </>
   );

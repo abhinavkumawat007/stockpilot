@@ -6,6 +6,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 
 type MetricCardProps = {
   title: string;
+  heading?: "h2" | "h3";
   value?: string | number | null;
   animateValue?: boolean;
   icon?: ReactNode;
@@ -34,11 +35,11 @@ function Change({ change, trend }: Pick<MetricCardProps, "change" | "trend">) {
   );
 }
 
-export function MetricCardSkeleton({ title }: { title?: string }) {
+export function MetricCardSkeleton({ title, heading: Heading = "h2" }: { title?: string; heading?: MetricCardProps["heading"] }) {
   return (
     <Card className="metric-card" aria-label={title} aria-busy="true">
       <CardHeader>
-        {title ? <h2>{title}</h2> : <Skeleton className="metric-label-placeholder" />}
+        {title ? <Heading>{title}</Heading> : <Skeleton className="metric-label-placeholder" />}
       </CardHeader>
       <CardContent role="status">
         <span className="sr-only">Loading {title ?? "metric"}</span>
@@ -50,15 +51,15 @@ export function MetricCardSkeleton({ title }: { title?: string }) {
 }
 
 export function MetricCard({
-  title, value, animateValue, icon, change, comparison, trend, sparkline, loading, missingLabel = "No data available",
+  title, heading: Heading = "h2", value, animateValue, icon, change, comparison, trend, sparkline, loading, missingLabel = "No data available",
 }: MetricCardProps) {
-  if (loading) return <MetricCardSkeleton title={title} />;
+  if (loading) return <MetricCardSkeleton title={title} heading={Heading} />;
   const missing = typeof value === "string" ? !value.trim() : !Number.isFinite(value);
 
   return (
     <Card className="metric-card" aria-label={title} data-missing={missing}>
       <CardHeader>
-        <h2>{title}</h2>
+        <Heading>{title}</Heading>
         {icon && <span className="metric-icon" aria-hidden>{icon}</span>}
       </CardHeader>
       <CardContent>

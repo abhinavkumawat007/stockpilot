@@ -1,8 +1,8 @@
-import { init, use as register } from "echarts/core";
-import { BarChart, CustomChart, HeatmapChart, LineChart, PieChart, ScatterChart } from "echarts/charts";
-import { GridComponent, TooltipComponent, VisualMapComponent } from "echarts/components";
-import { SVGRenderer } from "echarts/renderers";
+import { use as register } from "echarts/core";
+import { BarChart, CustomChart, HeatmapChart, PieChart, ScatterChart } from "echarts/charts";
+import { TooltipComponent, VisualMapComponent } from "echarts/components";
+import { init } from "./line-engine";
 
-register([BarChart, CustomChart, HeatmapChart, LineChart, PieChart, ScatterChart, GridComponent, TooltipComponent, VisualMapComponent, SVGRenderer]);
+register([BarChart, CustomChart, HeatmapChart, PieChart, ScatterChart, TooltipComponent, VisualMapComponent]);
 
 export { init };

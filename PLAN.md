@@ -102,7 +102,14 @@ Verified locally on December 12, 2026.
 - [x] ESLint completed with the existing TanStack warning. Strict TypeScript and the production build passed. All 24 public Playwright tests passed in Chromium and all 24 passed in WebKit.
 - [x] Home HTML references increased from 180.36 to 181.91 KiB of gzipped JavaScript and 10.95 to 11.50 KiB of CSS. The separate 44.52 KiB story chunk loaded on motion-enabled home visits. Confirmed it was absent on fresh login, registration and reduced-motion home visits.
 
-Work stops at Phase 3.3. The interactive demonstration remains future work. Phase 1 hosted verification and the open Phase 2.7 audit items remain outstanding.
+### 3.4 Interactive product demonstration — verified December 13, 2026
+
+- [x] Added [See demand before it arrives](docs/DESIGN.md#interactive-product-demonstration) at `/#demo` between the workflow and capabilities. The selected parcel, demand chart, lead-time highlight, sliders and reorder explanation share one surface. The example is labeled as illustrative and runs locally.
+- [x] Verified the 28 sample days, percentage and lead-time limits, fractional demand, zero floor, reset, keyboard and touch controls, themes, reduced motion, static fallback and data table. The default seven days total 100 units with a 28-unit reorder. The protected overview still uses its existing missing-data states.
+- [x] Strict TypeScript and production build passed. ESLint completed with the existing TanStack warning. All 32 production tests passed in Chromium and all 32 passed in WebKit. Six focused shared chart and slider tests passed in Chromium. Saved [eight captures](docs/DESIGN.md#phase-34-verification) and checked the demo in each state with axe-core.
+- [x] Home HTML links 188.32 KiB of gzipped JavaScript and 15.17 KiB of CSS. The demo defers 195.99 KiB of chart and tooltip code until approach or activation. Verified disposal and no chart requests on fresh sign-in or registration visits. No dependencies added.
+
+Work stops at Phase 3.4. Phase 1 hosted verification and the open Phase 2.7 audit items remain outstanding.
 
 ## Later phases
 

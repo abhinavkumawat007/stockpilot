@@ -6,9 +6,11 @@ import { chartTheme, readChartTheme, type ChartTheme } from "./theme";
 import type { ChartOption } from "./types";
 import "./charts.css";
 
-export function EChart({ options, size = "regular" }: {
+export function EChart({ options, size = "regular", lineOnly = false }: {
   options: (theme: ChartTheme, compact: boolean) => ChartOption;
   size?: "regular" | "sparkline";
+  /** A line plot with its own accessible HTML tooltip. */
+  lineOnly?: boolean;
 }) {
   const host = useRef<HTMLDivElement>(null);
   const chart = useRef<EChartsType | null>(null);
@@ -19,15 +21,15 @@ export function EChart({ options, size = "regular" }: {
     const instance = chart.current;
     if (!element || !instance) return;
     const theme = readChartTheme(element);
-    const base = chartTheme(theme);
+    const { tooltip, ...base } = chartTheme(theme);
     const config = options(theme, instance.getWidth() < 420);
     instance.setOption({
       ...base,
       ...config,
-      tooltip: { ...base.tooltip, ...config.tooltip },
-      animation: animate && !window.matchMedia("(prefers-reduced-motion: reduce)").matches,
+      ...(!lineOnly && { tooltip: { ...tooltip, ...config.tooltip } }),
+      animation: !lineOnly && animate && !window.matchMedia("(prefers-reduced-motion: reduce)").matches,
       animationDuration: 220,
-    }, { notMerge: true });
+    }, { notMerge: !lineOnly });
   });
 
   useEffect(() => {
@@ -65,7 +67,8 @@ export function EChart({ options, size = "regular" }: {
     palette.observe(document.documentElement, { attributes: true, attributeFilter: ["class"] });
     motion.addEventListener("change", updateMotion);
 
-    import("./engine").then(({ init }) => {
+    const engine = lineOnly ? import("./line-engine") : import("./engine");
+    engine.then(({ init }) => {
       if (cancelled) return;
       initialize = init;
       resize();
@@ -82,7 +85,7 @@ export function EChart({ options, size = "regular" }: {
       chart.current?.dispose();
       chart.current = null;
     };
-  }, []);
+  }, [lineOnly]);
 
   useEffect(() => { draw(); }, [options]);
 

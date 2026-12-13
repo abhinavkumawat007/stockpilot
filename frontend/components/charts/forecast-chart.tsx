@@ -8,6 +8,7 @@ import { categoryAxis, valueAxis } from "./axes";
 import type { ChartDescription, ForecastPoint } from "./advanced-types";
 import { ChartLegend, ChartTable } from "./chart-details";
 import { EChart } from "./e-chart";
+import { forecastLines } from "./forecast-lines";
 import { chartDate, chartNumber, chartTooltip, finite } from "./format";
 import type { ChartTheme } from "./theme";
 import type { ChartOption } from "./types";
@@ -82,12 +83,7 @@ export function ForecastChart({ data, summary, valueLabel }: ChartDescription & 
       },
       series: [
         ...(showInterval ? [intervalBand(visible, theme)] : []),
-        { type: "line", name: "History", data: visible.map(({ actual }) => finite(actual) ? actual : null),
-          connectNulls: false, symbol: "circle", symbolSize: 5, itemStyle: { color: theme.accent },
-          lineStyle: { color: theme.accent, width: 2 } },
-        { type: "line", name: "Forecast", data: visible.map(({ predicted }) => finite(predicted) ? predicted : null),
-          connectNulls: false, symbol: "diamond", symbolSize: 7, itemStyle: { color: theme.amber },
-          lineStyle: { color: theme.amber, type: "dashed", width: 2 } },
+        ...forecastLines(visible, theme),
       ],
     };
   }, [visible, showInterval]);

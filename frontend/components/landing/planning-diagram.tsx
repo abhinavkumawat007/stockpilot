@@ -38,7 +38,7 @@ export function PlanningDiagram() {
           <path d="M304 243v100" pathLength="1" />
         </g>
       </svg>
-      <figcaption className="eyebrow"><span>Fig. 02</span> Interactive demo planned</figcaption>
+      <figcaption className="eyebrow"><span>Fig. 02</span> Planning workflow</figcaption>
     </figure>
   );
 }

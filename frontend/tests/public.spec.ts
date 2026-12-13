@@ -97,7 +97,7 @@ test("the development showcase is unavailable and excluded from production asset
     .filter((file) => /\.(js|css)$/.test(file));
   expect(chunks.length).toBeGreaterThan(0);
   const leaks = chunks.filter((file) =>
-    /All examples use sample data|preview-bars|Motion Lab|lab-steps|Chart Lab|Demand forecast example|chart-lab-advanced|echart-plot|_echarts_instance_|Data Table Lab|data-table-shell|getToggleAllPageRowsSelectedHandler|Interactive Controls Lab|interactive-lab-grid|Sample resets completed/.test(readFileSync(join(assets, file), "utf8")),
+    /All examples use sample data|preview-bars|Motion Lab|lab-steps|Chart Lab|Demand forecast example|chart-lab-advanced|Product ranking example|North led the sample locations|Data Table Lab|data-table-shell|getToggleAllPageRowsSelectedHandler|Interactive Controls Lab|interactive-lab-grid|Sample resets completed/.test(readFileSync(join(assets, file), "utf8")),
   );
   expect(leaks).toEqual([]);
 });
@@ -291,7 +291,7 @@ test("landing navigation reaches each section and keeps planned capabilities rea
   await page.goto("/");
   await expect(page.getByRole("heading", { level: 1 })).toHaveAccessibleName("Know what sells. Before it sells.");
   const navigation = page.getByRole("banner").getByRole("navigation", { name: "Product" });
-  for (const target of ["#problem", "#how-it-works", "#capabilities"]) {
+  for (const target of ["#problem", "#how-it-works", "#demo", "#capabilities"]) {
     await navigation.locator(`a[href="${target}"]`).click();
     await expect(page).toHaveURL(`/${target}`);
     await expect(page.locator(target)).toBeInViewport();
