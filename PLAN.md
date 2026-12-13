@@ -79,11 +79,19 @@ Verified locally on December 12, 2026.
 - [x] Compared individually gzipped production assets with Phase 2.6B. Total emitted JavaScript and CSS stayed at 255.22 KiB and 13.13 KiB.
 - [ ] Firefox browser coverage remains open. The Playwright binary exits during profile initialization on macOS 27.2.1. Manual assistive technology verification also remains open. See the [audit notes](docs/DESIGN.md#phase-2-design-system-audit).
 
-Work stops at Phase 2.7. The Phase 1 hosted verification items remain open.
+## 3. Landing page
+
+### 3.1 Creative direction and page architecture — verified December 13, 2026
+
+- [x] Reviewed the four references and the original landing page. Built the [editorial layout](docs/DESIGN.md#landing-page-direction) around the existing logo, isometric illustration, Geist fonts, theme controls and account actions.
+- [x] Added the retail problem, planned ordering workflow, static diagram, capabilities roadmap, account access and footer. All section links resolve. Only implemented account routes have calls to action.
+- [x] Reviewed [desktop and mobile screenshots](docs/DESIGN.md#landing-page-verification) in both palettes. Adjusted headline tracking, small-screen heading sizes and the closing stripe placement.
+- [x] Strict TypeScript and production build passed. ESLint exited successfully with the existing TanStack warning. All 15 public tests passed in Chromium and all 15 passed in WebKit. Scoped Chromium axe checks found no violations in six sampled states.
+
+Work stops at Phase 3.1. The hero animation and interactive demo remain future work. Phase 1 hosted verification and the open Phase 2.7 audit items remain outstanding.
 
 ## Later phases
 
-3. Awwwards-inspired landing page
 4. Interactive dashboard
 5. Inventory management with authenticated workspace authorization
 6. Data science pipeline and chronological feature preparation

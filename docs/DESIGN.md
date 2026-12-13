@@ -35,7 +35,7 @@ Geist Sans and Geist Mono are hosted locally. The type utilities include line he
 
 | Utility | Size | Use |
 | --- | --- | --- |
-| `text-display` | Fluid up to 70px | Home heading |
+| `text-display` | Fluid up to 70px | Shared display type. The editorial home heading uses a local scale. |
 | `text-page` | 26–34px | Page title, capped at 30px on account screens |
 | `text-section` | 17–18px | Section titles |
 | `text-card-title` | 15px | Summary cards and empty states |
@@ -51,7 +51,7 @@ Use Tailwind’s 4px spacing unit, 16px grid gaps and 22px default panel padding
 - next-themes selects the root class before paint. Dark is the default. Persist explicit choices and follow OS changes in system mode. Test the first rendered canvas against the hydrated color after a reload.
 - Use the 2px focus ring for keyboard navigation. The appearance fieldset accepts Tab and arrow keys. The mobile sheet traps focus while open and restores it on dismissal.
 - Use 140ms control transitions and 180ms layout transitions. Reduced motion disables transitions, animations and the action arrow movement.
-- The sidebar switches to a sheet at 980px. The home hero stacks at 740px and dashboard summary cards stack at 600px. Keep long labels legible and test down to 320px.
+- The sidebar switches to a sheet at 980px. The home hero stacks at 760px and dashboard summary cards stack at 600px. Keep long labels legible and test down to 320px.
 - The desktop sidebar is 248px expanded and 68px collapsed. A dashboard-scoped preference cookie supplies the initial render state. The width transition uses the shared layout duration and respects reduced motion.
 - The collapsed rail keeps accessible names for each entry. Overview shows a tooltip on hover or keyboard focus. Planned modules expose their names and status to screen readers and show hover tooltips without adding links or tab stops. Use the orange accent and `aria-current="page"` on the active destination.
 - On mobile, the drawer has a separate scroll area for navigation, with the brand, close control and planned-module legend in view. Escape returns focus to the opener. Selecting Overview moves focus to the main content, and widening past 980px closes the drawer and focuses the desktop toggle.
@@ -165,3 +165,39 @@ The initial Chromium layout-shift sample reported a sum of 0 on the landing page
 Firefox was installed, but Playwright could not start a browser session on this macOS 27.2.1 host. Firefox exited with “Could not find profile folder” using both the default temporary directory and `/private/tmp`. The two HTTP-only checks succeeded during that run and do not count as Firefox browser coverage. See the [Playwright macOS Firefox issue](https://github.com/microsoft/playwright/issues/42768).
 
 All 50 Chromium tests and 26 WebKit checks passed. The WebKit run covered the 12 production tests and 14 representative dashboard and showcase tests. ESLint, strict TypeScript and the production build passed with the existing TanStack lint warning recorded above. Total emitted gzipped assets matched Phase 2.6B at 255.22 KiB JavaScript and 13.13 KiB CSS. The landing page references stayed at 178.44 KiB JavaScript and 8.74 KiB CSS.
+
+## Landing page direction
+
+Phase 3.1 follows one product from a shelf to a purchasing decision. The parcel highlighted in the hero reappears as the same orange cell across the three layers of the workflow diagram. Oversized Geist headings carry the story. Small Geist Mono annotations, registration marks, fine rules and a fading grid give the illustrations the feel of a technical drawing. The closing diagonal lines echo the three strokes beside the opening label.
+
+The reference review drew on how [Terminal Industries](https://terminal-industries.com/) explains operational problems and how [United Carriers](https://unitedcarriers.com/) uses short headlines and physical freight imagery. [Riotters’ drone study](https://drone.riotters.com/) informed the technical annotations. [Tubik’s Alphane Labs case study](https://tubikstudio.com/works/alphane-labs) suggested showing a system in layers. The composition, copy and diagram are StockPilot’s own. The original logo and parcel SVG remain unchanged.
+
+### Page structure
+
+[Home](../frontend/app/page.tsx) composes [landing components](../frontend/components/landing/) as server-rendered content. Keep the editorial scale, grid and callouts in [home.css](../frontend/app/home.css). Use the shared theme variables, link button styles and appearance radios.
+
+| Area | Purpose and behavior |
+| --- | --- |
+| Header and footer | Section anchors share the same destinations. At 980px and below, a native disclosure contains product and account links. The mobile enhancement closes on selection, outside interaction or Escape. Escape returns focus to the opener. Theme controls remain visible. |
+| Hero | “Know what sells. Before it sells.” pairs with the original inventory drawing. Get started opens registration. How it works jumps to the planned workflow. The hero stacks at 760px and below, with the actions before the drawing. |
+| The problem | A product selling out at noon illustrates why receipts can understate demand. The buying decision weighs missed sales against cash tied up in stock. |
+| How it works | An ordered list describes availability, demand estimation and ordering. `PlanningDiagram` reserves the future walkthrough area with a static, labeled illustration. The text explains every step independently. |
+| Capabilities | The roadmap is a read-only list of future tools. Keep these entries unlinked until their routes and functionality exist. |
+| Account access | Describe the available protected overview and connection checks. Create account and Sign in lead to the existing account pages. |
+
+### Future motion opportunities
+
+A later phase could trace the parcel leader lines, lift the selected parcel or highlight the corresponding layer for each workflow step. Keep the heading, actions and ordered list visible from first paint. Preserve the static composition under reduced motion, without scripts and while any enhancement loads. Leave scrolling and keyboard focus under the visitor’s control. Phase 3.1 uses only the existing entrance and control transitions.
+
+### Landing page verification
+
+Full-page captures from the production build in Chromium on December 13, 2026 are stored outside the application bundle.
+
+| Viewport | Dark | Light |
+| --- | --- | --- |
+| Desktop, 1440 × 900 | [Dark desktop](screenshots/phase-3.1/desktop-dark.png) | [Light desktop](screenshots/phase-3.1/desktop-light.png) |
+| Mobile, 390 × 844 | [Dark mobile](screenshots/phase-3.1/mobile-dark.png) | [Light mobile](screenshots/phase-3.1/mobile-light.png) |
+
+After building, run `npx playwright test tests/public.spec.ts --browser chromium` and repeat with `--browser webkit` from `frontend`. All 15 public tests passed in each run. They cover the seven widths from 320px to 1920px, both palettes, system changes, reduced motion, server-rendered content, menu keyboard interaction, in-page navigation and account destinations. All fragment targets were unique and all linked routes returned HTTP 200. No console or page errors appeared in the final capture run.
+
+Chromium axe-core 4.14.1 reported no violations for the sampled WCAG A and AA rules in dark and light desktop, mobile and open mobile menu states. These checks do not establish full WCAG compliance. Manual assistive technology testing remains open.
