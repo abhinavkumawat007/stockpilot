@@ -111,7 +111,75 @@ test.describe("server-rendered entrances", () => {
       await expect(content.getByRole("heading", { level: 1 })).toBeVisible();
       await expect(content).toHaveCSS("opacity", "1");
       await expect(content).toHaveCSS("visibility", "visible");
+      if (path === "/") {
+        await expect(page.locator(".hero-toggle")).toBeHidden();
+        for (const selector of ["h1", ".inventory-art", ".parcel-float", ".hero-actions a"]) {
+          const element = page.locator(`.hero ${selector}`).first();
+          await expect(element).toBeVisible();
+          await expect(element).toHaveCSS("opacity", "1");
+        }
+        await page.getByRole("link", { name: "Get started" }).click();
+        await expect(page).toHaveURL("/register");
+      }
     }
+  });
+});
+
+test("hero motion follows the pointer, pause control and viewport", async ({ page }) => {
+  await page.setViewportSize({ width: 981, height: 800 });
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await page.goto("/");
+  const drawing = page.locator(".parcel-drawing");
+  const parcel = page.locator(".parcel-float");
+  const pause = page.getByRole("button", { name: "Pause illustration motion" });
+  await expect(parcel).toHaveCSS("animation-play-state", "running");
+  const delays = await page.locator(".hero-copy :is(.eyebrow, h1, .intro, .button)").evaluateAll(
+    (items) => items.map((item) => parseFloat(getComputedStyle(item).animationDelay)),
+  );
+  expect(delays).toHaveLength(5);
+  expect(delays.every((delay, i) => i === 0 || delay > delays[i - 1])).toBe(true);
+  await page.mouse.move(980, 240);
+  await expect(drawing).not.toHaveCSS("transform", "none");
+  await drawing.evaluate((element) => Promise.all(element.getAnimations().map((a) => a.finished)));
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(981);
+  await pause.click();
+  await expect(parcel).toHaveCSS("animation-play-state", "paused");
+  await expect(drawing).toHaveCSS("transform", "none");
+  await page.getByRole("button", { name: "Resume illustration motion" }).press("Enter");
+  await expect(parcel).toHaveCSS("animation-play-state", "running");
+  await page.locator("footer").scrollIntoViewIfNeeded();
+  await expect(parcel).toHaveCSS("animation-play-state", "paused");
+  await page.getByRole("link", { name: "Back to top" }).click();
+  await expect(parcel).toHaveCSS("animation-play-state", "running");
+});
+
+test("the hero responds to a live reduced-motion change", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await page.goto("/");
+  const parcel = page.locator(".parcel-float");
+  await expect(parcel).toHaveCSS("animation-name", /hero-float/);
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await expect(parcel).toHaveCSS("animation-name", "none");
+  await expect.poll(() => page.locator(".hero").evaluate(
+    (hero) => hero.getAnimations({ subtree: true }).length,
+  )).toBe(0);
+  await expect(page.locator(".hero h1")).toHaveCSS("opacity", "1");
+});
+
+test.describe("touch hero", () => {
+  test.use({ hasTouch: true, viewport: { width: 390, height: 844 } });
+
+  test("the drawing stays still after the entrance and the workflow link works", async ({ page }) => {
+    await page.goto("/");
+    await expect(page.getByRole("radio", { name: "Dark" })).toBeChecked();
+    const drawing = page.locator(".parcel-drawing");
+    await expect.poll(() => drawing.evaluate(
+      (element) => element.getAnimations({ subtree: true }).length,
+    )).toBe(0);
+    await page.mouse.move(355, 415);
+    await expect(drawing).toHaveCSS("transform", "none");
+    await page.locator(".hero").getByRole("link", { name: "How it works" }).tap();
+    await expect(page.locator("#how-it-works")).toBeInViewport();
   });
 });
 

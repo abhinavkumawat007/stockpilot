@@ -185,10 +185,6 @@ The reference review drew on how [Terminal Industries](https://terminal-industri
 | Capabilities | The roadmap is a read-only list of future tools. Keep these entries unlinked until their routes and functionality exist. |
 | Account access | Describe the available protected overview and connection checks. Create account and Sign in lead to the existing account pages. |
 
-### Future motion opportunities
-
-A later phase could trace the parcel leader lines, lift the selected parcel or highlight the corresponding layer for each workflow step. Keep the heading, actions and ordered list visible from first paint. Preserve the static composition under reduced motion, without scripts and while any enhancement loads. Leave scrolling and keyboard focus under the visitor’s control. Phase 3.1 uses only the existing entrance and control transitions.
-
 ### Landing page verification
 
 Full-page captures from the production build in Chromium on December 13, 2026 are stored outside the application bundle.
@@ -201,3 +197,30 @@ Full-page captures from the production build in Chromium on December 13, 2026 ar
 After building, run `npx playwright test tests/public.spec.ts --browser chromium` and repeat with `--browser webkit` from `frontend`. All 15 public tests passed in each run. They cover the seven widths from 320px to 1920px, both palettes, system changes, reduced motion, server-rendered content, menu keyboard interaction, in-page navigation and account destinations. All fragment targets were unique and all linked routes returned HTTP 200. No console or page errors appeared in the final capture run.
 
 Chromium axe-core 4.14.1 reported no violations for the sampled WCAG A and AA rules in dark and light desktop, mobile and open mobile menu states. These checks do not establish full WCAG compliance. Manual assistive technology testing remains open.
+
+### Cinematic hero
+
+Phase 3.2 keeps the [headline, actions](../frontend/components/landing/hero.tsx) and [inventory drawing](../frontend/components/inventory-art.tsx) server-rendered. The [scene controller](../frontend/components/landing/hero-scene.tsx) manages visibility, pointer input and a keyboard-accessible pause button. Keep the [hero styles](../frontend/app/home.css) scoped to this scene. The final account section shares the button layout and stays static.
+
+- The eyebrow, headline, introduction and two actions start at 0, 70, 150, 220 and 275 ms. The copy stays readable throughout. Five rows of parcels appear from back to front, spaced 60 ms apart. Transform the outer SVG groups to preserve each parcel’s position, scale and printed details.
+- The selected parcel rises above a warm pool of light. The dotted paths, focus brackets and annotation lines resolve in sequence. The scroll arrow moves once. After the entrance, only the selected parcel floats, moving seven SVG units over a five-second cycle. The grain filter stays static.
+- Above 980px on fine, hover-capable pointers, the control beside the figure caption pauses and resumes the illustration. Motion’s `inView` suspends animation outside the viewport. Mouse movement shifts the drawing against the fixed grid by up to 6px horizontally and 4px vertically. Pointer updates use a single scheduled animation frame. On exit, pause or unmount the controller detaches the pointer listeners and cancels pending work.
+- Touch-capable devices skip parallax. Small screens and coarse pointers get a short entrance with the illustration moving as one piece. Reduced motion and disabled scripting leave the full composition and both links available without animation. The workflow diagram stays static.
+
+#### Phase 3.2 verification
+
+The production public suite passed all 18 tests in each of Chromium and WebKit. Coverage includes stagger order, pointer movement at the 981px breakpoint, pause and resume, viewport changes, live reduced motion, touch, theme preferences, navigation and JavaScript-free registration access. The right-edge pointer check also passed at 1024, 1080, 1081 and 1440px in Chromium. No layout shifts, console errors or hydration errors appeared during these four Chromium captures.
+
+| Viewport | Dark | Light |
+| --- | --- | --- |
+| Desktop, 1440 × 900 | [Dark hero](screenshots/phase-3.2/desktop-dark.png) | [Light hero](screenshots/phase-3.2/desktop-light.png) |
+| Mobile, 390 × 844 | [Dark hero](screenshots/phase-3.2/mobile-dark.png) | [Light hero](screenshots/phase-3.2/mobile-light.png) |
+
+The measurements sum individually gzipped production chunks in KiB. Home counts unique JavaScript and CSS files referenced in the home HTML. All emitted chunks include deferred assets. Both measures exclude HTML, fonts and screenshots.
+
+| Scope | Phase 3.1 | Phase 3.2 | Change |
+| --- | ---: | ---: | ---: |
+| Home JavaScript | 179.17 | 180.36 | +1.19 |
+| Home CSS | 10.19 | 10.95 | +0.76 |
+| All emitted JavaScript | 256.00 | 257.49 | +1.49 |
+| All emitted CSS | 14.58 | 15.33 | +0.75 |

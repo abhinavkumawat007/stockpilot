@@ -88,7 +88,14 @@ Verified locally on December 12, 2026.
 - [x] Reviewed [desktop and mobile screenshots](docs/DESIGN.md#landing-page-verification) in both palettes. Adjusted headline tracking, small-screen heading sizes and the closing stripe placement.
 - [x] Strict TypeScript and production build passed. ESLint exited successfully with the existing TanStack warning. All 15 public tests passed in Chromium and all 15 passed in WebKit. Scoped Chromium axe checks found no violations in six sampled states.
 
-Work stops at Phase 3.1. The hero animation and interactive demo remain future work. Phase 1 hosted verification and the open Phase 2.7 audit items remain outstanding.
+### 3.2 Cinematic hero and illustration — verified December 13, 2026
+
+- [x] Staggered the hero copy and five parcel rows. Added the selected parcel lift and float, connection and annotation reveals, refined lighting, grid and scroll cue. Preserved the original parcel geometry, navigation, copy and account links.
+- [x] Verified desktop pointer movement, pause and resume, offscreen suspension, live reduced motion, the shorter touch entrance and JavaScript-free access. Reviewed [four hero captures](docs/DESIGN.md#cinematic-hero) in both themes. Corrected the headline timing and narrow desktop overflow at maximum pointer travel.
+- [x] Strict TypeScript and the production build passed. ESLint exited successfully with the existing TanStack warning. All 18 production public tests passed in Chromium and all 18 passed in WebKit.
+- [x] Compared individually gzipped home assets with Phase 3.1. JavaScript rose from 179.17 to 180.36 KiB and CSS from 10.19 to 10.95 KiB. No new dependencies.
+
+Work stops at Phase 3.2. The interactive demo and scroll storytelling remain future work. Phase 1 hosted verification and the open Phase 2.7 audit items remain outstanding.
 
 ## Later phases
 

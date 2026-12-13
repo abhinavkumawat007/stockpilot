@@ -1,6 +1,10 @@
 // Decorative isometric parcels. The illustration is independent of business data.
-const parcels = [
-  [0, 0], [0, 1], [1, 0], [0, 2], [2, 0], [1, 2], [2, 1], [2, 2],
+const layers = [
+  [[0, 0]],
+  [[0, 1], [1, 0]],
+  [[0, 2], [2, 0]],
+  [[1, 2], [2, 1]],
+  [[2, 2]],
 ];
 
 function Parcel({ highlighted = false }: { highlighted?: boolean }) {
@@ -75,7 +79,7 @@ export function InventoryArt() {
           opacity=".2" stroke="currentColor" strokeDasharray="3 5" />
         <ellipse cx="310" cy="390" rx="270" ry="130" fill="#000" opacity=".27" />
       </g>
-      <g fill="none" stroke="var(--accent)" strokeWidth="1.35">
+      <g className="parcel-links" fill="none" stroke="var(--accent)" strokeWidth="1.35">
         <path d="M25 335 91 370 189 319M421 173 502 130 583 173M420 401 501 444 589 398" strokeDasharray="4 4" />
         {[[25,335], [502,130], [501,444], [589,398]].map(([x, y]) => (
           <g key={x} transform={`translate(${x} ${y})`}>
@@ -83,20 +87,33 @@ export function InventoryArt() {
           </g>
         ))}
       </g>
-      {parcels.map(([x, y]) => (
-        <g key={x * 3 + y} transform={`translate(${310 + (x-y) * 80} ${154 + (x+y) * 42})`}>
-          <Parcel />
+      {layers.map((row, depth) => (
+        <g key={depth} className="parcel-layer" style={{ animationDelay: `${80 + depth * 60}ms` }}>
+          {row.map(([x, y]) => (
+            <g key={x} transform={`translate(${310 + (x-y) * 80} ${154 + (x+y) * 42})`}>
+              <Parcel />
+            </g>
+          ))}
         </g>
       ))}
-      <ellipse cx="310" cy="210" rx="190" ry="146" fill="url(#glow)" />
-      <g stroke="var(--accent)" fill="none" strokeDasharray="4 5">
+      <g className="parcel-light" fill="url(#glow)">
+        <ellipse cx="310" cy="210" rx="190" ry="146" />
+        <ellipse cx="310" cy="274" rx="96" ry="46" opacity=".48" />
+      </g>
+      <g className="parcel-projection" stroke="var(--accent)" fill="none" strokeDasharray="4 5">
         <path d="M230 164v112l80 42 80-42V164M310 199v119" />
       </g>
-      <g transform="translate(310 38) scale(1.14)">
-        <Parcel highlighted />
+      <g className="parcel-lift">
+        <g className="parcel-float">
+          <g transform="translate(310 38) scale(1.14)">
+            <Parcel highlighted />
+          </g>
+        </g>
       </g>
-      <path d="M195 91V72h19m192 0h19v19M195 179v19h19m192 0h19v-19"
-        fill="none" stroke="var(--accent)" strokeWidth="1.6" />
+      <g className="parcel-brackets" fill="none" stroke="var(--accent)">
+        <path d="M195 91V72h19m192 0h19v19M195 179v19h19m192 0h19v-19" strokeWidth="1.6" />
+        <path d="M190 135h10m220 0h10M310 15v10" />
+      </g>
       <rect width="620" height="530" filter="url(#grain)" opacity=".08" mask="url(#fade-out)" />
     </svg>
   );
