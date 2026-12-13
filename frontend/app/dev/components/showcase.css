@@ -1,0 +1,43 @@
+@reference "../../globals.css";
+
+.showcase { padding-block: var(--spacing-gutter); }
+.preview-data, .preview-metrics, .preview-panels, .preview-panel { display: grid; gap: --spacing(4); }
+.preview-data { margin-top: --spacing(6); grid-template-columns: minmax(0, 1.35fr) minmax(320px, 1fr); }
+.preview-metrics { grid-column: 1 / -1; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.preview-panels { margin-top: --spacing(4); grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.preview-panel { align-content: start; grid-template-columns: minmax(0, 1fr); }
+.preview-panel .card-footer { border-top: 1px solid var(--border); padding-top: --spacing(4); }
+.preview-row { display: flex; flex-wrap: wrap; gap: --spacing(3); align-items: center; }
+.preview-row [aria-pressed] { border-radius: var(--radius-inset); }
+.preview-row [aria-pressed="true"] .status-badge { border-color: currentColor; }
+.preview-row [aria-pressed]:hover { background: var(--hover); }
+.preview-data .chart-filters .field { display: flex; align-items: center; gap: --spacing(3); }
+.preview-data .chart-filters .input { padding-block: --spacing(1); }
+.preview-bars {
+  @apply text-caption font-mono tabular-nums;
+  display: flex;
+  height: --spacing(56);
+  color: var(--secondary);
+  background: repeating-linear-gradient(to top, var(--chart-grid) 0 1px, transparent 1px 25%) 0 -26px;
+}
+.preview-bars li { flex: 1; display: flex; align-items: center; gap: --spacing(2); flex-direction: column-reverse; }
+.preview-bars li div {
+  position: relative;
+  width: min(56%, 52px);
+  background: var(--input-border);
+  border-radius: 4px 4px 0 0;
+}
+.preview-bars li:last-child div { background: var(--chart-series); }
+.preview-bars li div span { position: absolute; bottom: 100%; left: 50%; transform: translateX(-50%); color: var(--text); }
+.preview-table { @apply text-nav tabular-nums; width: 100%; text-align: left; }
+.preview-table :is(th,td) { padding: --spacing(1); border-bottom: 1px solid var(--border); }
+.preview-table :is(th,td):last-child { text-align: right; }
+
+@media (width <= 850px) {
+  .preview-data, .preview-panels { grid-template-columns: minmax(0, 1fr); }
+}
+@media (width <= 680px) {
+  .preview-metrics { grid-template-columns: minmax(0, 1fr); }
+  .showcase .tabs-list [role="tab"] { padding-inline: --spacing(1.5); }
+  .preview-bars { font-size: var(--text-eyebrow); }
+}

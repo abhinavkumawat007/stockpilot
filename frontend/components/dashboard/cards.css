@@ -1,0 +1,88 @@
+@reference "../../app/globals.css";
+
+.dashboard-heading, .heading-actions, .chart-filters {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: --spacing(2);
+}
+
+.dashboard-heading { gap: --spacing(3); overflow-wrap: anywhere; }
+.dashboard-heading > :first-child { flex: 1 1 14rem; }
+.chart-card .dashboard-heading > :first-child { flex-basis: 11rem; }
+.dashboard-heading h1 { @apply text-page; }
+.dashboard-heading h2 { @apply text-section; }
+.heading-description { margin-top: --spacing(2); color: var(--secondary); }
+.dashboard-heading h2 + .heading-description { @apply text-description; margin-top: --spacing(1); }
+.heading-actions, .chart-filters { max-width: 100%; }
+
+.metric-card { overflow-wrap: anywhere; }
+.metric-card .card-header, .metric-card .card-content {
+  display: flex;
+  align-items: center;
+  gap: --spacing(2);
+}
+
+.metric-card .card-header { justify-content: space-between; }
+.metric-card h2, .dashboard-state h3 { @apply text-card-title; }
+.metric-icon, .state-icon { color: var(--accent-text); }
+.metric-card .card-content { flex-wrap: wrap; margin: --spacing(1.5) 0; }
+.metric-card .card-footer, .state-description { @apply text-description; color: var(--secondary); }
+.metric-change {
+  @apply text-caption tabular-nums;
+  display: inline-flex;
+  gap: --spacing(1);
+  align-items: center;
+  color: var(--secondary);
+}
+
+.metric-change[data-trend="up"] { color: var(--chart-positive); }
+.metric-change[data-trend="down"] { color: var(--chart-negative); }
+.metric-sparkline { margin-left: auto; max-width: 100%; }
+.metric-sparkline svg { max-width: 100%; }
+.metric-card .metric-label-placeholder { width: 60%; height: --spacing(4); margin-block: --spacing(.75); }
+.metric-card .metric-value-placeholder { width: 40%; height: calc(var(--text-metric) * var(--text-metric--line-height)); }
+
+.chart-filters, .chart-card > .card-content { margin-top: --spacing(4); }
+.chart-card .chart-placeholder { width: 100%; height: --spacing(52); }
+.dashboard-state {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  overflow-wrap: anywhere;
+  padding: --spacing(12) --spacing(4);
+  border-radius: var(--radius-control);
+  border: 1px dashed var(--border-strong);
+}
+
+.dashboard-state::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: var(--dots) center / 13px 13px;
+  mask-image: radial-gradient(ellipse, transparent 35%, black 90%);
+}
+
+.dashboard-state[role="alert"] .state-icon { color: var(--danger); }
+.dashboard-state h3 { margin: --spacing(2.5) 0 --spacing(1); }
+.state-description { max-width: 320px; text-wrap: pretty; }
+.state-action { margin-top: --spacing(4); }
+
+@media (width <= 740px) {
+  .panel.metric-card { padding: --spacing(4); }
+}
+
+@media (width <= 600px) {
+  .panel.metric-card { padding: --spacing(3.5) --spacing(4.5); }
+  .metric-card[data-missing="true"] { display: grid; grid-template-columns: minmax(0, 1fr) auto; }
+  .metric-card[data-missing="true"] .card-header { flex-direction: row-reverse; justify-content: flex-end; }
+  .metric-card[data-missing="true"] .card-content { grid-area: 1 / 2 / 3; }
+  .metric-card[data-missing="true"] .card-footer { margin-top: --spacing(1); }
+  .metric-card[data-missing="true"]:has(.metric-icon) .card-footer { margin-left: --spacing(6.5); }
+  .panel.chart-card { padding: --spacing(4.5); }
+  .dashboard-state { padding-block: --spacing(7); }
+}

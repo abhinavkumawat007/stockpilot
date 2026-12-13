@@ -1,0 +1,24 @@
+import type { Metadata } from "next";
+import { GeistSans } from "geist/font/sans";
+import { GeistMono } from "geist/font/mono";
+import { ThemeProvider } from "next-themes";
+import "./globals.css";
+import "@/components/ui/controls.css";
+import "@/components/ui/overlays.css";
+
+export const metadata: Metadata = {
+  title: { default: "StockPilot | Inventory intelligence", template: "%s | StockPilot" },
+  description: "Predict demand. Prevent stockouts. Optimize inventory.",
+};
+
+export default function RootLayout({ children }: { children: React.ReactNode }) {
+  return (
+    <html lang="en" suppressHydrationWarning className={`${GeistSans.variable} ${GeistMono.variable}`}>
+      <body>
+        <ThemeProvider attribute="class" defaultTheme="dark" enableSystem disableTransitionOnChange>
+          {children}
+        </ThemeProvider>
+      </body>
+    </html>
+  );
+}

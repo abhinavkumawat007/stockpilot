@@ -1,0 +1,63 @@
+import { parseOrigin } from "@/lib/origin";
+
+export type ApiRequestOptions = {
+  timeoutMs?: number;
+  signal?: AbortSignal;
+  accessToken?: string;
+};
+
+export class ApiError extends Error {
+  constructor(message: string, readonly status: number) {
+    super(message);
+    this.name = "ApiError";
+  }
+}
+
+const base = parseOrigin(process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000");
+
+export async function apiGet<T>(
+  path: `/api/v1/${string}`,
+  validate: (data: unknown) => data is T,
+  { timeoutMs = 8000, signal, accessToken }: ApiRequestOptions = {},
+): Promise<T> {
+  if (!base) throw new ApiError("Check NEXT_PUBLIC_API_URL.", 0);
+  const timeout = AbortSignal.timeout(timeoutMs);
+  try {
+    const response = await fetch(base.origin + path, {
+      cache: "no-store",
+      redirect: "error",
+      signal: signal ? AbortSignal.any([timeout, signal]) : timeout,
+      headers: {
+        Accept: "application/json",
+        ...(accessToken && { Authorization: `Bearer ${accessToken}` }),
+      },
+    });
+    if (!response.ok) throw new ApiError("API request failed.", response.status);
+    const data: unknown = await response.json();
+    if (!validate(data)) throw new ApiError("Unexpected API response.", response.status);
+    return data;
+  } catch (error) {
+    if (error instanceof ApiError) throw error;
+    if (timeout.aborted) throw new ApiError("API request timed out.", 0);
+    if (signal?.aborted) throw new ApiError("API request cancelled.", 0);
+    throw new ApiError("Couldn’t reach the API.", 0);
+  }
+}
+
+type Health = { status: "ok"; service: "stockpilot-api"; version: string };
+type Readiness = { status: "ok"; database: "connected" };
+
+export function checkHealth(signal: AbortSignal) {
+  return apiGet("/api/v1/health", (data): data is Health =>
+    typeof data === "object" && data !== null &&
+    "status" in data && data.status === "ok" &&
+    "service" in data && data.service === "stockpilot-api" &&
+    "version" in data && typeof data.version === "string", { signal });
+}
+
+export function checkReadiness(signal: AbortSignal) {
+  return apiGet("/api/v1/ready", (data): data is Readiness =>
+    typeof data === "object" && data !== null &&
+    "status" in data && data.status === "ok" &&
+    "database" in data && data.database === "connected", { signal });
+}

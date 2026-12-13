@@ -1,0 +1,63 @@
+@reference "../../app/globals.css";
+
+.dialog-overlay { position: fixed; inset: 0; z-index: 20; background: var(--scrim); }
+.dialog-content {
+  position: fixed;
+  z-index: 21;
+  padding: var(--spacing-panel);
+  overflow: auto;
+  overflow-wrap: anywhere;
+  background: var(--surface);
+  box-shadow: var(--shadow-raised);
+}
+.dialog-content:not([data-side]) {
+  inset: 50% auto auto 50%;
+  transform: translate(-50%, -50%);
+  width: min(440px, 92vw);
+  max-height: 90dvh;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-panel);
+}
+.dialog-content[data-side] { top: 0; width: min(400px, 92vw); height: 100dvh; }
+.dialog-content[data-side="left"] { left: 0; border-right: 1px solid var(--border); }
+.dialog-content[data-side="right"] { right: 0; border-left: 1px solid var(--border); }
+.dialog-close { position: absolute; top: --spacing(4); right: --spacing(4); }
+.dialog-title { @apply text-section; padding-right: --spacing(10); }
+.dialog-description { @apply text-description; color: var(--secondary); margin-top: --spacing(3); }
+
+.ui-tooltip, .ui-toast {
+  background: var(--elevated);
+  border: 1px solid var(--border-strong);
+  box-shadow: var(--shadow-raised);
+  overflow-wrap: anywhere;
+}
+.ui-tooltip {
+  @apply text-caption;
+  padding: --spacing(1.5) --spacing(2.5);
+  max-width: min(280px, 88vw);
+  border-radius: var(--radius-inset);
+  z-index: 30;
+}
+.toast-viewport {
+  position: fixed;
+  z-index: 40;
+  inset: auto --spacing(4) --spacing(4) auto;
+  width: min(360px, 100% - --spacing(8));
+  max-height: 90dvh;
+  overflow-y: auto;
+  display: grid;
+  gap: --spacing(2);
+  pointer-events: none;
+}
+.ui-toast {
+  display: flex;
+  gap: --spacing(2);
+  align-items: center;
+  justify-content: space-between;
+  padding: --spacing(3) --spacing(3) --spacing(3) --spacing(4);
+  border-radius: var(--radius-control);
+  border-left: 3px solid var(--tone);
+  pointer-events: auto;
+  touch-action: pan-y;
+}
+.ui-toast[data-swipe="move"] { transform: translateX(var(--radix-toast-swipe-move-x)); }

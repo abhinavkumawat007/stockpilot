@@ -1,0 +1,187 @@
+import { expect, test as base, type Page } from "@playwright/test";
+import { once } from "node:events";
+import { createServerClient } from "@supabase/ssr";
+import { authOrigin, createProvider, siteOrigin, testKey } from "./provider";
+
+type Account = ReturnType<typeof createProvider>["state"];
+
+const test = base.extend<{ account: Account }>({
+  account: async ({ baseURL, page }, provide) => {
+    if (baseURL !== siteOrigin) throw new Error("Run with tests/auth/playwright.config.ts");
+    const { server, state } = createProvider();
+    const { hostname, port } = new URL(authOrigin);
+    server.listen(Number(port), hostname);
+    await once(server, "listening");
+    try {
+      await page.route("**/*", (route) =>
+        new URL(route.request().url()).origin === siteOrigin ? route.continue() : route.abort(),
+      );
+      await provide(state);
+    } finally {
+      server.close();
+      server.closeAllConnections();
+    }
+  },
+});
+
+const button = (page: Page, name: string) => page.getByRole("button", { name, exact: true });
+
+async function signIn(page: Page, account: Account) {
+  await page.goto("/login?next=%2F%2Fexample.test");
+  await page.locator('input[name="email"]').fill(account.email);
+  await page.locator('input[name="password"]').fill(account.password);
+  await button(page, "Sign in").click();
+  await expect(page).toHaveURL("/dashboard");
+  await expect(button(page, "Account menu")).toBeVisible();
+}
+
+async function openEmailLink(page: Page, account: Account) {
+  await expect(page.getByRole("status").filter({ hasText: /email|inbox/i })).toBeVisible();
+  expect(account.callback).toMatch(/^http:\/\/127\.0\.0\.1:3101\/auth\/callback\?code=/);
+  await page.goto(account.callback);
+}
+
+test("registration requires email confirmation and a matching PKCE verifier", async ({ page, account }) => {
+  await page.goto("/register");
+  await page.locator('input[name="email"]').fill(account.email);
+  await page.locator('input[name="password"]').fill(account.password);
+  await page.locator('input[name="confirmPassword"]').fill(account.password);
+  await button(page, "Create account").click();
+  await openEmailLink(page, account);
+  await expect(page).toHaveURL("/dashboard");
+  await expect(button(page, "Account menu")).toBeVisible();
+});
+
+test("sign-in stays local, refresh persists and sign-out protects the dashboard", async ({ page, account }) => {
+  await signIn(page, account);
+  await page.reload();
+  await expect(button(page, "Account menu")).toBeVisible();
+  expect(account.refreshes).toBe(1);
+  await button(page, "Account menu").click();
+  await expect(page.getByText(account.email, { exact: true })).toBeVisible();
+  await button(page, "Sign out").click();
+  await expect(page).toHaveURL(/\/login(\?|$)/);
+  expect(account.logouts).toBe(1);
+  await page.goto("/dashboard");
+  await expect(page).toHaveURL(/\/login(\?|$)/);
+});
+
+test("only a recovery session can submit a new password", async ({ page, account }) => {
+  await page.goto("/forgot-password");
+  await page.locator('input[name="email"]').fill(account.email);
+  await button(page, "Send reset link").click();
+  await openEmailLink(page, account);
+  await expect(page).toHaveURL("/reset-password");
+  const changed = "New!" + account.password;
+  await page.locator('input[name="password"]').fill(changed);
+  await page.locator('input[name="confirmPassword"]').fill(changed);
+  await button(page, "Update password").click();
+  await expect(page).toHaveURL("/dashboard");
+  expect(account.password).toBe(changed);
+  await page.context().clearCookies();
+  await signIn(page, account);
+  await page.goto("/reset-password");
+  await expect(page.locator('input[name="password"]')).toHaveCount(0);
+});
+
+test("sidebar, mobile navigation and service status refresh", async ({ page, account }) => {
+  let ready = false;
+  await page.route("http://localhost:8000/api/v1/*", (route) => {
+    const health = route.request().url().endsWith("/health");
+    return route.fulfill({
+      headers: { "Access-Control-Allow-Origin": siteOrigin },
+      status: health || ready ? 200 : 503,
+      json: health
+        ? { status: "ok", service: "stockpilot-api", version: "0.1.0" }
+        : ready
+          ? { status: "ok", database: "connected" }
+          : { status: "unavailable", database: "unavailable" },
+    });
+  });
+  await signIn(page, account);
+  await expect(page.getByText("No forecast yet")).toBeVisible();
+  await expect(page.getByText("Inventory counts needed")).toBeVisible();
+  await expect(page.getByText("Unavailable", { exact: true })).toBeVisible();
+  ready = true;
+  await button(page, "Refresh service status").click();
+  await expect(page.getByText("Connected", { exact: true })).toHaveCount(2);
+  await button(page, "Collapse sidebar").click();
+  await button(page, "Expand sidebar").click();
+  await page.setViewportSize({ width: 390, height: 844 });
+  const root = page.locator("html");
+  await expect(root).toHaveClass(/\bdark\b/);
+  await expect.poll(() => root.evaluate((el) => el.scrollWidth)).toBeLessThanOrEqual(390);
+  await page.getByRole("radio", { name: "Dark" }).focus();
+  await page.keyboard.press("ArrowLeft");
+  await expect(root).toHaveClass(/\blight\b/);
+  await expect.poll(() => root.evaluate((el) => el.scrollWidth)).toBeLessThanOrEqual(390);
+  await page.setViewportSize({ width: 320, height: 760 });
+  await expect.poll(() => root.evaluate((el) => el.scrollWidth)).toBeLessThanOrEqual(320);
+  await button(page, "Open navigation").click();
+  await expect(page.getByRole("dialog", { name: "Navigation" })).toBeVisible();
+  await expect.poll(() => root.evaluate((el) => el.scrollWidth)).toBeLessThanOrEqual(320);
+  await expect(page.getByRole("link", { name: "Overview" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Suppliers" })).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  await expect(button(page, "Close navigation")).toBeHidden();
+  await expect(button(page, "Open navigation")).toBeFocused();
+});
+
+test("proxy persists rotated cookies on a direct dashboard request", async ({ page, account }) => {
+  // Ask the provider for a short-lived session outside the login action.
+  const client = createServerClient(authOrigin, testKey, {
+    cookies: {
+      getAll: () => [],
+      setAll: async (changes) => {
+        await page.context().addCookies(changes.map(({ name, value }) => ({
+          name, value, url: siteOrigin,
+        })));
+      },
+    },
+  });
+  const { error } = await client.auth.signInWithPassword({
+    email: account.email, password: account.password,
+  });
+  expect(error).toBeNull();
+  expect(account.refreshes).toBe(0);
+  await page.goto("/dashboard");
+  await expect(button(page, "Account menu")).toBeVisible();
+  expect(account.refreshes).toBe(1);
+  await page.reload();
+  await expect(button(page, "Account menu")).toBeVisible();
+  expect(account.refreshes).toBe(1);
+});
+
+test("password visibility, validation and safe login errors", async ({ page, account }) => {
+  await page.goto("/register");
+  await page.getByLabel("Email").fill(account.email);
+  const password = page.locator('input[name="password"]');
+  await password.fill("Example1!");
+  await button(page, "Show password").click();
+  await expect(password).toHaveAttribute("type", "text");
+  await button(page, "Hide password").click();
+  await expect(password).toHaveAttribute("type", "password");
+  await page.locator('input[name="confirmPassword"]').fill("Different1!");
+  await button(page, "Create account").click();
+  await expect(page.getByRole("main").getByRole("alert")).toContainText("Passwords do not match");
+  expect(account.callback).toBe("");
+  await page.goto("/login");
+  await page.getByLabel("Email").fill(account.email);
+  await password.fill("Incorrect1!");
+  await button(page, "Sign in").click();
+  await expect(page.getByRole("main").getByRole("alert")).toContainText("Incorrect email or password");
+  await expect(page.getByLabel("Email")).toHaveValue(account.email);
+});
+
+test("an email code without its verifier cannot create a session", async ({ page, account }) => {
+  await page.goto("/forgot-password");
+  await page.getByLabel("Email").fill(account.email);
+  await button(page, "Send reset link").click();
+  await expect(page.getByRole("status").filter({ hasText: /email/i })).toBeVisible();
+  await page.context().clearCookies();
+  await page.goto(account.callback);
+  await expect(page).toHaveURL("/login?error=callback");
+  await expect(page.getByRole("main").getByRole("alert")).toContainText("invalid or expired");
+  await page.goto("/dashboard");
+  await expect(page).toHaveURL(/\/login(\?|$)/);
+});

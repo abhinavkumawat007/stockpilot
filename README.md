@@ -1,0 +1,130 @@
+# StockPilot · Phase 1
+
+**Predict demand. Prevent stockouts. Optimize inventory.**
+
+StockPilot is an inventory and demand planning application for retailers. The foundation includes Supabase email accounts, a protected workspace, theme preferences, and live API and PostgreSQL checks. Inventory imports, business tables, analytics and model training are planned. The overview shows empty states until there is data.
+
+## Requirements
+
+- Node.js 22 LTS with npm. The lockfile pins Next.js 16, React 19, TypeScript, Tailwind CSS v4, next-themes, Geist, Lucide, Radix Dialog, the Supabase SDK and SSR helpers.
+- Docker Engine or Docker Desktop with Docker Compose v2 or later for the default setup.
+- Python 3.12 and PostgreSQL 17 for a container-free API. The backend uses FastAPI, Pydantic settings, SQLAlchemy, psycopg, Alembic, PyJWT and Uvicorn.
+- A Supabase project with email/password enabled to use accounts. The public pages, system API and automated tests can run without live credentials.
+
+## Local startup
+
+From the repository root, start the API and database in one terminal.
+
+```bash
+docker compose up --build
+```
+
+Compose waits for PostgreSQL, runs `alembic upgrade head`, then starts Uvicorn. The named `pgdata` volume persists across restarts. Use `docker compose stop` to stop the services while retaining data. The defaults and loopback port mappings are for local development only.
+
+In a second terminal, start the frontend. Skip the installation step if dependencies are already installed and current.
+
+```bash
+cd frontend
+npm ci
+test -f .env.local || cp .env.example .env.local
+npm run dev
+```
+
+Open [StockPilot](http://localhost:3000), [Swagger](http://localhost:8000/docs) or [database readiness](http://localhost:8000/api/v1/ready). The frontend runs on the host for hot reloading.
+
+## Configuration
+
+Keep real configuration files out of Git. Edit the existing file if present. A copied template still needs real values for account access.
+
+| File | Variables and purpose |
+| --- | --- |
+| `frontend/.env.local` | `NEXT_PUBLIC_API_URL` is the API origin without a path. The template uses the local API on port 8000. `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` identify the project. |
+| Frontend server | `SITE_URL` is the canonical HTTPS origin on hosted deployments. Local email actions can derive the loopback origin. |
+| Root `.env` for Compose | Optional `POSTGRES_PASSWORD` for a new local volume, plus `CORS_ORIGINS`, `SUPABASE_URL` and `SUPABASE_JWT_AUDIENCE` overrides. Use a URL-safe development password. |
+| `backend/.env` for native execution | Set `DATABASE_URL` to a postgresql+psycopg URL with host and database. `CORS_ORIGINS` is a JSON array of explicit browser origins. `ENVIRONMENT` and `LOG_LEVEL` control validation and logging. |
+
+The optional backend verifier uses `SUPABASE_URL` for the same HTTPS project and `SUPABASE_JWT_AUDIENCE` for its expected audience. It uses asymmetric public signing keys and fails closed when unconfigured. The system routes are public. Workspace authorization is required before private routes are added.
+
+### Configure Supabase Auth
+
+1. In the project's API settings, copy the project URL and **publishable** key into the frontend environment. The key must begin with `sb_publishable_`. Renaming a different key does not convert it. Never put a secret, service-role key, database password or JWT signing key into public configuration.
+2. Enable the email provider and email confirmation. Set the development Site URL to `http://localhost:3000` and allow the exact redirect `http://localhost:3000/auth/callback`. For each deployed origin set its own SITE_URL and exact callback. Keep the default confirmation and recovery templates using `{{ .ConfirmationURL }}`.
+3. Restart Next.js after changing environment variables. Public values are included at build time, so rebuild for deployed changes.
+4. Register with an authorized inbox and open the newest link in the same browser and device that requested it. This preserves the verifier used for the [PKCE exchange](https://supabase.com/docs/guides/auth/sessions/pkce-flow). Open the profile menu to sign out. To reset a password, request a link from the login page and use the reset form within 15 minutes of recovery authentication.
+
+## Routes
+
+| Route | Behavior |
+| --- | --- |
+| `/` | Product introduction, roadmap, registration, login and appearance |
+| `/login`, `/register` | Email and password authentication |
+| `/forgot-password`, `/reset-password` | Request recovery and choose a new password with a valid recovery session |
+| `/auth/callback` | Server-side email code exchange |
+| `/dashboard` | Protected overview, account menu, planned navigation and service refresh |
+| `GET /api/v1/health` | Process health, independent of the database |
+| `GET /api/v1/ready` | PostgreSQL connectivity, HTTP 503 on failure |
+| `/docs`, `/openapi.json` | FastAPI Swagger UI and API schema |
+
+## Run without Docker
+
+Start a native PostgreSQL service. For a new installation, use a local PostgreSQL administrator to create a dedicated role and database. Skip creation for an existing setup. Choose a password at the prompt.
+
+```bash
+createuser --pwprompt stockpilot
+createdb --owner=stockpilot stockpilot
+cd backend
+python3.12 -m venv .venv
+source .venv/bin/activate
+python -m pip install -r requirements-dev.txt
+test -f .env || cp .env.example .env
+```
+
+Edit `backend/.env` to match the native host, role and database. URL-encode special characters in the password. Then run the following from the activated environment.
+
+```bash
+alembic upgrade head
+alembic current
+uvicorn app.main:app --reload --no-access-log
+```
+
+The frontend commands are the same. On Windows, activate with `.venv\Scripts\Activate.ps1`. To use only the database container, run `docker compose up -d db` from the repository root in place of starting native PostgreSQL.
+
+## Tests and checks
+
+From the frontend directory, build before testing. The public suite starts the production server on 3100. The account suite starts a separate Next development server on 3101 and a test-only loopback Auth provider on 54321. It uses the installed Supabase clients and exercises cookies and code exchange without sending email.
+
+```bash
+npm run lint
+npx tsc --noEmit
+npm run build
+npx playwright install chromium
+npm run test:e2e
+```
+
+With Chrome installed, skip the Chromium download and run `PLAYWRIGHT_CHANNEL=chrome npm run test:e2e`. Use `npm run typecheck` for the equivalent strict TypeScript check. The existing ESLint 9 release is deprecated. Keep it until the React and import plugins support a tested upgrade.
+
+From an activated backend environment run `python -m pytest`. Alternatively, the following commands run Python 3.12 tests in a disposable image and check the running Compose services from the repository root.
+
+```bash
+docker build --target test -t stockpilot-api-test ./backend
+docker run --rm stockpilot-api-test python -m pytest
+docker compose config --quiet
+docker compose ps
+docker compose exec -T api alembic current
+docker compose exec -T api alembic check
+curl -fsS http://localhost:8000/api/v1/health
+curl -fsS http://localhost:8000/api/v1/ready
+```
+
+GitHub Actions uses npm ci and runs frontend checks, Playwright, pytest and migrations against an isolated PostgreSQL service. It does not deploy. See [PLAN.md](PLAN.md) for verification status.
+
+## Troubleshooting and production safeguards
+
+- **Account configuration error** — Check the publishable key type and HTTPS project origin. Restart the frontend. A missing project will never grant access to the dashboard.
+- **Invalid email link** — Confirm the exact origin, path and template. Opening several links or switching between localhost and 127.0.0.1 can lose the matching verifier. Request one fresh link from the intended browser.
+- **API unavailable** — Check `docker compose ps`, the API URL and the exact frontend origin in CORS_ORIGINS. If using a different Next.js port, update the CORS and Supabase redirect settings together.
+- **Readiness failure** — Check the PostgreSQL health check and database connection string. An existing volume retains its original credentials. Changing the environment alone cannot reset its password. Preserve the volume and fix the configuration.
+- **Port conflict** — Choose an unused host port or stop the conflicting local process after checking its owner. Keep the Compose internal database address at db on port 5432.
+- **Before deployment** — Use managed secrets, dedicated least-privilege roles, TLS, restricted HTTPS origins, secure backups and `ENVIRONMENT=production`. Exclude credentials and query strings from upstream logs. Configure trusted email delivery and review cookie and caching policies. The supplied Compose setup is development-only.
+
+See [product](docs/PRODUCT.md), [design](docs/DESIGN.md) and [architecture](docs/ARCHITECTURE.md) for scope and system boundaries.
