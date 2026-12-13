@@ -4,7 +4,7 @@ import { authOrigin, siteOrigin, testKey } from "./provider";
 
 export default defineConfig({
   testDir: "..",
-  testMatch: ["auth/auth.spec.ts", "components.spec.ts"],
+  testMatch: ["auth/auth.spec.ts", "components.spec.ts", "charts.spec.ts"],
   // One loopback Auth server per test. Never attach to a developer's Next.js process.
   workers: 1,
   timeout: 60_000,

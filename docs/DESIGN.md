@@ -88,7 +88,7 @@ Import from [components/dashboard](../frontend/components/dashboard). `PageHeade
 
 ## Motion and microinteractions
 
-[Motion Lab](http://localhost:3000/dev/components) is the last section of the development showcase. Use **Update sample** to change all four formats and the progress bar. Choose a preset with the arrow keys, replay it, or toggle the skeletons. The motion badge follows the operating system preference. The existing sheet, dialog, toast and feedback examples share this section.
+[Motion Lab](http://localhost:3000/dev/components) demonstrates animation in the development showcase. Use **Update sample** to change all four formats and the progress bar. Choose a preset with the arrow keys, replay it, or toggle the skeletons. The motion badge follows the operating system preference. The existing sheet, dialog, toast and feedback examples share this section.
 
 ### Choosing an animation
 
@@ -110,3 +110,11 @@ Use the [animation utilities](../frontend/components/animations/) with the Phase
 Use `animateValue` on `MetricCard` to opt numeric values into this behavior. Formatted strings, missing values and loading placeholders stay static. The protected overview has no sample counters.
 
 CSS respects `prefers-reduced-motion` and the React subscription responds to live preference changes. Reduced motion skips counters, movement and shimmer while preserving indicators, focus rings, control states and loading announcements. Keep animation tests tied to completion events, rendered values and focus.
+
+## Chart foundation
+
+Place `LineChart`, `BarChart` or `DonutChart` from `frontend/components/charts/charts.tsx` inside a `ChartCard`. Pass an ordered array of label and value pairs, a numerical column label with units, and a short summary of the trend or comparison. Donut segments use positive values and numbered labels matched to the wrapping legend. Each chart includes a visible summary and a keyboard-accessible data table. Use the card's existing empty, loading and error states while data is unavailable.
+
+The wrapper loads the modular ECharts SVG runtime after mount. It reads the resolved chart, border, surface and text tokens along with the inherited Geist font. Theme and system changes update the same chart instance. ResizeObserver tracks container dimensions, including resizing caused by adjacent panels. Unmount disconnects observers and listeners and disposes the instance. The brief entrance respects the OS motion setting.
+
+Open [Chart Lab](http://localhost:3000/dev/components) in development to see the three sample charts. Toggle **Show sample charts** to exercise the card empty states and chart disposal. The protected dashboard continues to show its existing missing-data states.

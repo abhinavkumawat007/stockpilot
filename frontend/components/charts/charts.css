@@ -1,0 +1,28 @@
+@reference "../../app/globals.css";
+
+.chart-figure { min-width: 0; }
+.chart-summary { @apply text-description text-secondary-foreground; }
+.echart-plot { overflow: hidden; width: 100%; height: clamp(220px, 30vw, 300px); margin-block: --spacing(2); }
+.chart-legend {
+  @apply text-nav;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 8.5rem), 1fr));
+  gap: --spacing(2);
+  list-style: decimal inside;
+  margin-bottom: --spacing(4);
+}
+.chart-legend li {
+  padding: --spacing(2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-inset);
+  background: var(--elevated);
+  overflow-wrap: anywhere;
+}
+.chart-legend li::marker { color: var(--chart-label); }
+.chart-legend strong { font-variant-numeric: tabular-nums; }
+.chart-data { @apply text-description; border-top: 1px solid var(--border); }
+.chart-data summary { color: var(--accent-text); cursor: pointer; padding: --spacing(2.5) 0; }
+.chart-data table { width: 100%; text-align: start; font-variant-numeric: tabular-nums; }
+.chart-data :is(th, td) { border-bottom: 1px solid var(--border); padding: --spacing(2); overflow-wrap: anywhere; }
+.chart-data th { text-align: start; font-weight: 500; }
+.chart-data tr > :last-child { text-align: end; }

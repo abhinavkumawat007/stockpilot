@@ -67,3 +67,9 @@
   .lab-steps { gap: --spacing(1.5); }
   .lab-steps > span:not(.sr-only) { flex-direction: column; gap: --spacing(1); }
 }
+
+.chart-lab { margin-top: var(--spacing-gutter); }
+.chart-lab-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: --spacing(4); margin-top: --spacing(4); }
+@media (width <= 900px) {
+  .chart-lab-grid { grid-template-columns: minmax(0, 1fr); }
+}

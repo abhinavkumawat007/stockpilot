@@ -46,7 +46,14 @@ Verified locally on December 12, 2026.
 - [x] Verified server-rendered sidebar preference persistence, collapsed tooltips, mobile keyboard focus and drawer dismissal, dark and light themes, reduced motion and mobile widths down to 320px in Chrome.
 - [x] ESLint, strict TypeScript and 10 targeted Playwright tests passed. The tests covered dashboard and account flows with the isolated local provider and the shared tooltip in the component showcase.
 
-Work stops at Phase 2.4. The Phase 1 hosted verification items remain open.
+### 2.5A ECharts foundation — verified December 13, 2026
+
+- [x] Added modular Apache ECharts 6.1.0 with reusable line, bar and donut charts, semantic theme tokens, summaries and keyboard-accessible tables. The development Chart Lab uses labeled sample data in ChartCards.
+- [x] Verified chart rendering, dark, light and live system theme changes, resizing down to 320px, empty states, disposal and remounting in Chrome. The protected dashboard still shows its existing missing-data states.
+- [x] ESLint, strict TypeScript, production build and all 33 frontend Playwright tests passed. Production returns 404 for the showcase, and the asset scan found neither Chart Lab nor ECharts runtime markers.
+- [x] Compared individually gzipped production assets with Phase 2.4. Home JavaScript stayed at 178.44 KiB and total emitted JavaScript at 253.63 KiB. Home CSS rose from 8.65 to 8.74 KiB and total emitted CSS from 12.37 to 12.46 KiB.
+
+Work stops at Phase 2.5A. The Phase 1 hosted verification items remain open.
 
 ## Later phases
 

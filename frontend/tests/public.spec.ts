@@ -93,7 +93,7 @@ test("the development showcase is unavailable and excluded from production asset
     .filter((file) => /\.(js|css)$/.test(file));
   expect(chunks.length).toBeGreaterThan(0);
   const leaks = chunks.filter((file) =>
-    /All examples use sample data|preview-bars|Motion Lab|lab-steps/.test(readFileSync(join(assets, file), "utf8")),
+    /All examples use sample data|preview-bars|Motion Lab|lab-steps|Chart Lab|echart-plot|_echarts_instance_/.test(readFileSync(join(assets, file), "utf8")),
   );
   expect(leaks).toEqual([]);
 });

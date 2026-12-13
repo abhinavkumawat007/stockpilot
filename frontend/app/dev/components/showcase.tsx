@@ -12,6 +12,7 @@ import { Input, Select } from "@/components/ui/input";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ToastProvider } from "@/components/ui/toast";
 import { Tooltip } from "@/components/ui/tooltip";
+import { ChartLab } from "./chart-lab";
 import { MotionLab } from "./motion-lab";
 import "./showcase.css";
 
@@ -157,6 +158,7 @@ export function Showcase() {
       <main className="container-width showcase">
         <DataExamples />
         <MotionLab />
+        <ChartLab />
       </main>
     </ToastProvider>
   );
