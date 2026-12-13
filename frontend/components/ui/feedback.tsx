@@ -22,6 +22,13 @@ export function Alert({
   );
 }
 
-export function Progress({ label, value, className = "", ...props }: ComponentProps<"progress"> & { label: string }) {
-  return <progress className={`ui-progress ${className}`} aria-label={label} max={100} value={value} {...props} />;
+export function Progress({ label, value, max = 100, className = "", ...props }: ComponentProps<"progress"> & { label: string }) {
+  const limit = Number(max) > 0 ? Number(max) : 1;
+  const fraction = value == null ? 1 : Math.min(1, Math.max(0, Number(value) / limit || 0));
+  return (
+    <span className="progress-track">
+      <progress className={`ui-progress ${className}`} aria-label={label} max={max} value={value} {...props} />
+      <span className="progress-fill" aria-hidden style={{ transform: `scaleX(${fraction})` }} />
+    </span>
+  );
 }

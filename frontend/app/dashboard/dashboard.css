@@ -3,8 +3,8 @@
 .dashboard-shell {
   min-height: 100svh;
   display: grid;
-  grid-template-columns: 262px minmax(0, 1fr);
-  transition: grid-template-columns var(--duration-layout);
+  grid-template-columns: 248px minmax(0, 1fr);
+  transition: grid-template-columns var(--duration-layout) var(--ease-control);
 }
 
 .skip-link { position: fixed; left: 12px; top: 12px; z-index: 5; background: var(--surface); padding: --spacing(2.5); }
@@ -12,40 +12,89 @@
 .dashboard-sidebar, .dialog-content.navigation-sheet {
   background: var(--bg);
   border-right: 1px solid var(--border);
-  padding: 0 --spacing(3.5) --spacing(5);
   height: 100dvh;
+  min-width: 0;
   display: flex;
   flex-direction: column;
-  overflow: auto;
+  overflow: hidden;
 }
 
 .dashboard-sidebar { position: sticky; top: 0; }
-.dialog-content.navigation-sheet { width: min(87vw, 290px); background: var(--surface); }
-.sidebar-brand { min-height: 72px; display: flex; align-items: center; padding-inline: --spacing(2.5); }
-.nav-group { margin-block: --spacing(6); }
-.nav-group .eyebrow { padding: 0 --spacing(2.5) --spacing(2); color: var(--secondary); }
+.dialog-content.navigation-sheet { width: min(90vw, 304px); padding: 0; background: var(--surface); }
+.navigation-sheet .dialog-close { top: 14px; right: --spacing(3); }
+.sidebar-brand {
+  flex: none;
+  display: flex;
+  align-items: center;
+  height: 72px;
+  padding-inline: --spacing(4.5);
+  border-bottom: 1px solid var(--border);
+}
+.sidebar-brand .brand { min-width: 0; flex-shrink: 1; border-radius: var(--radius-control); }
+.sidebar-brand .brand span { overflow: hidden; white-space: nowrap; }
+
+.sidebar-nav {
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  padding: --spacing(4) --spacing(3);
+}
+.nav-group + .nav-group {
+  margin-top: --spacing(3);
+  padding-top: --spacing(3);
+  border-top: 1px solid var(--border);
+}
+.nav-group .eyebrow { padding: 0 --spacing(3) --spacing(2); white-space: nowrap; }
+.nav-group ul { display: grid; gap: --spacing(.5); }
 .nav-item, .sidebar-note {
   @apply text-nav;
+  position: relative;
   display: flex;
   gap: --spacing(2.5);
   align-items: center;
-  min-height: 39px;
-  padding: --spacing(2) --spacing(2.5);
+  min-height: 36px;
+  padding: --spacing(2) --spacing(3);
   border-radius: var(--radius-control);
   color: var(--muted);
 }
-
-.nav-item svg { stroke-width: 1.6; }
-.nav-item .lock { margin-left: auto; }
-.nav-item.active { color: var(--text); background: var(--elevated); box-shadow: var(--shadow-card); font-weight: 550; }
-.nav-item.active:hover, .account-toggle:hover { background: var(--hover); }
-.nav-item.active svg { color: var(--accent-text); }
-.sidebar-note { @apply text-caption; margin-top: auto; color: var(--secondary); }
-.sidebar-collapsed { grid-template-columns: 72px minmax(0, 1fr); }
-.sidebar-collapsed .dashboard-sidebar { overflow-x: hidden; }
-.sidebar-collapsed .dashboard-sidebar :is(.nav-item, .sidebar-brand) { justify-content: center; }
-.sidebar-collapsed .dashboard-sidebar :is(.brand span, .nav-item span, .lock, .sidebar-note) { display: none; }
-.sidebar-collapsed .nav-group h2 { visibility: hidden; }
+.nav-label { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.nav-item svg { stroke-width: 1.65; }
+.nav-item .lock { margin-inline-start: auto; }
+.nav-item.active {
+  color: var(--accent-text);
+  background: var(--accent-soft);
+  font-weight: 620;
+}
+.nav-item.active::before {
+  content: "";
+  position: absolute;
+  inset: --spacing(2) auto --spacing(2) 0;
+  width: 2px;
+  background: currentColor;
+  border-radius: var(--radius-inset);
+}
+.nav-item.active:hover { background: color-mix(in srgb, var(--accent-soft) 91%, var(--accent-text)); }
+.nav-item:focus-visible { outline-offset: 1px; }
+.account-toggle:hover { background: var(--hover); }
+.sidebar-note {
+  @apply text-caption;
+  margin-top: auto;
+  flex: none;
+  margin-inline: --spacing(3);
+  padding-block: --spacing(3);
+  border-top: 1px solid var(--border);
+  border-radius: 0;
+}
+.sidebar-collapsed { grid-template-columns: 68px minmax(0, 1fr); }
+.sidebar-collapsed .dashboard-sidebar :is(.brand span, .nav-label, .eyebrow) { @apply sr-only; }
+.sidebar-collapsed .dashboard-sidebar .nav-item,
+.sidebar-collapsed .dashboard-sidebar .sidebar-note { padding-inline: 0; justify-content: center; }
+.sidebar-collapsed .dashboard-sidebar .future .lock {
+  position: absolute;
+  inset: auto 4px 4px auto;
+  width: 9px;
+  height: 9px;
+}
 .dashboard-topbar {
   @apply text-description;
   display: flex;
@@ -56,7 +105,17 @@
   padding: 0 clamp(1rem, 2.3vw, 2.25rem);
 }
 
-.breadcrumb, .account-toggle { display: inline-flex; align-items: center; gap: --spacing(3); color: var(--secondary); }
+.topbar-location, .topbar-actions, .breadcrumb, .breadcrumb li, .account-toggle {
+  display: flex;
+  align-items: center;
+}
+.topbar-location { gap: --spacing(4); }
+.topbar-actions { gap: --spacing(4); }
+.breadcrumb { @apply text-nav; gap: --spacing(2); white-space: nowrap; }
+.breadcrumb li { gap: --spacing(2); color: var(--muted); }
+.breadcrumb [aria-current] { color: var(--text); font-weight: 600; }
+.collapse-button { border-color: var(--border); background: var(--surface); }
+.account-toggle { color: var(--secondary); }
 .mobile-menu { display: none; }
 .account { position: relative; }
 .account-toggle { gap: --spacing(1.5); border-radius: var(--radius-control); padding: 3px; }
@@ -121,14 +180,20 @@
 }
 
 @media (width <= 600px) {
-  .breadcrumb { display: none; }
+  .breadcrumb .breadcrumb-parent { display: none; }
   .dashboard-topbar { padding-inline: --spacing(2.5); min-height: 64px; font-size: var(--text-nav); }
   .dashboard-topbar > div { gap: --spacing(1.5); }
   .summary-grid { grid-template-columns: minmax(0, 1fr); gap: --spacing(2.5); }
   .panel.connectivity { padding: --spacing(4.5); }
 }
 
-@media (height <= 760px) {
-  .nav-group { margin-block: --spacing(3); }
-  .nav-item { min-height: 36px; }
+@media (width <= 980px) {
+  .navigation-sheet .sidebar-brand { height: 64px; }
+  .navigation-sheet .nav-item { min-height: 44px; }
+  .navigation-sheet .sidebar-note { padding-bottom: max(--spacing(3), env(safe-area-inset-bottom)); }
+}
+
+@media (forced-colors: active) {
+  .nav-item.active { outline: 1px solid Highlight; }
+  .nav-item.active:focus-visible { outline-width: 2px; }
 }

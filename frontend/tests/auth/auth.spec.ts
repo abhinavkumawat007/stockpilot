@@ -127,6 +127,62 @@ test("sidebar, mobile navigation and service status refresh", async ({ page, acc
   await expect(button(page, "Open navigation")).toBeFocused();
 });
 
+test("desktop sidebar restores its preference and exposes collapsed labels", async ({ page, account }) => {
+  const errors: string[] = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  page.on("console", (message) => {
+    if (/hydrat/i.test(message.text())) errors.push(message.text());
+  });
+  await signIn(page, account);
+  const sidebar = page.locator("#sidebar");
+  const nav = sidebar.getByRole("navigation", { name: "Workspace navigation" });
+  await expect(page.getByRole("navigation", { name: "Breadcrumb" }).locator("[aria-current]")).toHaveText("Overview");
+  await expect(nav.getByRole("link")).toHaveCount(1);
+  await button(page, "Collapse sidebar").press("Enter");
+  await expect(button(page, "Expand sidebar")).toHaveAttribute("aria-expanded", "false");
+  const overview = nav.getByRole("link", { name: "Overview", exact: true });
+  await overview.focus();
+  await expect(page.getByRole("tooltip")).toHaveText("Overview");
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("tooltip")).toBeHidden();
+  await nav.locator(".future").filter({ hasText: "Suppliers" }).hover();
+  await expect(page.getByRole("tooltip")).toHaveText("Suppliers (planned)");
+
+  const response = await page.reload();
+  expect(await response?.text()).toContain('class="dashboard-shell sidebar-collapsed"');
+  await expect(sidebar).toHaveCSS("width", "68px");
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await expect(page.locator(".dashboard-shell")).toHaveCSS("transition-duration", "0s");
+  await button(page, "Expand sidebar").press("Enter");
+  await expect(sidebar).toHaveCSS("width", "248px");
+  await page.reload();
+  await expect(button(page, "Collapse sidebar")).toHaveAttribute("aria-expanded", "true");
+  expect(errors).toEqual([]);
+});
+
+test("mobile navigation closes on selection and returns focus when widened", async ({ page, account }) => {
+  await signIn(page, account);
+  await button(page, "Collapse sidebar").click();
+  await page.setViewportSize({ width: 320, height: 570 });
+  const trigger = button(page, "Open navigation");
+  const drawer = page.getByRole("dialog", { name: "Navigation" });
+  await trigger.press("Enter");
+  await expect(button(page, "Close navigation")).toBeFocused();
+  await page.keyboard.press("Shift+Tab");
+  const overview = drawer.getByRole("link", { name: "Overview" });
+  await expect(overview).toBeFocused();
+  await overview.press("Enter");
+  await expect(drawer).toBeHidden();
+  await expect(page.getByRole("main")).toBeFocused();
+  await trigger.press("Enter");
+  await expect(drawer).toBeVisible();
+
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await expect(drawer).toBeHidden();
+  await expect(button(page, "Expand sidebar")).toBeFocused();
+  await expect(page.locator("#sidebar")).toHaveCSS("width", "68px");
+});
+
 test("proxy persists rotated cookies on a direct dashboard request", async ({ page, account }) => {
   // Ask the provider for a short-lived session outside the login action.
   const client = createServerClient(authOrigin, testKey, {

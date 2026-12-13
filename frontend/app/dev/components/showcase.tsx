@@ -1,20 +1,18 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { BarChart3, Box, Clock3, Layers3, SlidersHorizontal, Table2, Tag, Trash2 } from "lucide-react";
+import { BarChart3, Box, Clock3, Layers3, Table2, Tag } from "lucide-react";
 import { Brand } from "@/components/brand";
 import { ThemeSwitch } from "@/components/theme-switch";
 import { ChartCard, MetricCard, PageHeader, SectionHeader } from "@/components/dashboard";
 import { Button, IconButton } from "@/components/ui/button";
 import { Card, CardContent, CardFooter, CardHeader } from "@/components/ui/card";
 import { Checkbox, Switch } from "@/components/ui/checkbox";
-import { Dialog, DialogClose, DialogContent, DialogTrigger } from "@/components/ui/dialog";
-import { Alert, Progress, StatusBadge, type Tone } from "@/components/ui/feedback";
 import { Input, Select } from "@/components/ui/input";
-import { Sheet, SheetClose, SheetContent, SheetTrigger } from "@/components/ui/sheet";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { ToastProvider, useToast } from "@/components/ui/toast";
+import { ToastProvider } from "@/components/ui/toast";
 import { Tooltip } from "@/components/ui/tooltip";
+import { MotionLab } from "./motion-lab";
 import "./showcase.css";
 
 const periods = {
@@ -147,83 +145,6 @@ function FieldExamples() {
   );
 }
 
-function Actions() {
-  const notify = useToast();
-  return (
-    <Card className="preview-panel">
-      <CardHeader><SectionHeader title="Actions and overlays" /></CardHeader>
-      <CardContent className="preview-row">
-        <Button onClick={() => notify({ title: "Preview saved", description: "Sample notification only.", tone: "success" })}>
-          Show toast
-        </Button>
-        <Sheet>
-          <SheetTrigger asChild>
-            <Button variant="secondary"><SlidersHorizontal size={16} /> Open sheet</Button>
-          </SheetTrigger>
-          <SheetContent title="Display options" description="Preview active and disabled selection controls.">
-            <div className="grid justify-items-start gap-3 mt-5">
-              <Switch label="Show totals" defaultChecked />
-              <Switch label="Automatic updates" disabled />
-              <Checkbox label="Group by week" />
-              <Checkbox label="Use sample data" defaultChecked disabled />
-              <SheetClose asChild><Button variant="secondary">Done</Button></SheetClose>
-            </div>
-          </SheetContent>
-        </Sheet>
-        <Dialog>
-          <DialogTrigger asChild>
-            <Button variant="destructive"><Trash2 size={16} /> Discard draft</Button>
-          </DialogTrigger>
-          <DialogContent title="Discard draft?" description="This example only dismisses the dialog.">
-            <div className="preview-row mt-6 justify-end">
-              <DialogClose asChild><Button variant="secondary">Cancel</Button></DialogClose>
-              <DialogClose asChild><Button variant="destructive">Discard</Button></DialogClose>
-            </div>
-          </DialogContent>
-        </Dialog>
-        <Button loading>Saving…</Button>
-        <Button variant="secondary" disabled>Disabled</Button>
-      </CardContent>
-      <CardFooter className="grid gap-3">
-        <div className="preview-row justify-between text-nav"><span>Determinate</span><span className="font-mono">64%</span></div>
-        <Progress label="Determinate" value={64} />
-        <span className="text-nav">Indeterminate</span>
-        <Progress label="Indeterminate" />
-      </CardFooter>
-    </Card>
-  );
-}
-
-const tones = ["neutral", "success", "warning", "danger", "info"] as const;
-const messages: Record<Tone, string> = {
-  neutral: "The preview is read-only.",
-  success: "The sample is ready.",
-  warning: "Some sample fields are missing.",
-  danger: "The sample could not be loaded.",
-  info: "Select a status to preview the corresponding alert.",
-};
-
-function Feedback() {
-  const [tone, setTone] = useState<Tone>("info");
-  const notify = useToast();
-  return (
-    <Card className="preview-panel">
-      <CardHeader><SectionHeader title="Status and feedback" /></CardHeader>
-      <CardContent className="preview-row">
-        {tones.map((item) => (
-          <button key={item} type="button" aria-pressed={item === tone} onClick={() => setTone(item)}>
-            <StatusBadge tone={item} className="capitalize">{item}</StatusBadge>
-          </button>
-        ))}
-      </CardContent>
-      <CardFooter className="grid gap-4 justify-items-start">
-        <Alert tone={tone}>{messages[tone]}</Alert>
-        <Button variant="outline" onClick={() => notify({ tone, title: messages[tone] })}>Preview notification</Button>
-      </CardFooter>
-    </Card>
-  );
-}
-
 export function Showcase() {
   return (
     <ToastProvider>
@@ -235,10 +156,7 @@ export function Showcase() {
       </header>
       <main className="container-width showcase">
         <DataExamples />
-        <div className="preview-panels">
-          <Actions />
-          <Feedback />
-        </div>
+        <MotionLab />
       </main>
     </ToastProvider>
   );

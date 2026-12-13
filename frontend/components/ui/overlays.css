@@ -12,15 +12,15 @@
 }
 .dialog-content:not([data-side]) {
   inset: 50% auto auto 50%;
-  transform: translate(-50%, -50%);
+  translate: -50% -50%;
   width: min(440px, 92vw);
   max-height: 90dvh;
   border: 1px solid var(--border-strong);
   border-radius: var(--radius-panel);
 }
 .dialog-content[data-side] { top: 0; width: min(400px, 92vw); height: 100dvh; }
-.dialog-content[data-side="left"] { left: 0; border-right: 1px solid var(--border); }
-.dialog-content[data-side="right"] { right: 0; border-left: 1px solid var(--border); }
+.dialog-content[data-side="left"] { --sheet-offset: -100%; left: 0; border-right: 1px solid var(--border); }
+.dialog-content[data-side="right"] { --sheet-offset: 100%; right: 0; border-left: 1px solid var(--border); }
 .dialog-close { position: absolute; top: --spacing(4); right: --spacing(4); }
 .dialog-title { @apply text-section; padding-right: --spacing(10); }
 .dialog-description { @apply text-description; color: var(--secondary); margin-top: --spacing(3); }
@@ -61,3 +61,16 @@
   touch-action: pan-y;
 }
 .ui-toast[data-swipe="move"] { transform: translateX(var(--radix-toast-swipe-move-x)); }
+
+/* Distinct animation names let Radix Presence defer unmount and restore focus on exit. */
+.dialog-overlay[data-state="open"] { animation: sp-fade-in var(--duration-layout) var(--ease-enter); }
+.dialog-overlay[data-state="closed"] { animation: sp-fade-out var(--duration-exit) var(--ease-exit); }
+.dialog-content[data-state="open"] { animation: sp-dialog-in var(--duration-layout) var(--ease-enter); }
+.dialog-content[data-state="closed"] { animation: sp-dialog-out var(--duration-exit) var(--ease-exit); }
+.dialog-content[data-side][data-state="open"] { animation: sp-sheet-in var(--duration-enter) var(--ease-enter); }
+.dialog-content[data-side][data-state="closed"] { animation-name: sp-sheet-out; }
+.ui-tooltip { animation: sp-scale var(--duration-fast) var(--ease-enter); transform-origin: var(--radix-tooltip-content-transform-origin); }
+.ui-toast[data-state="open"] { animation: sp-toast-in var(--duration-enter) var(--ease-enter); }
+.ui-toast[data-state="closed"] { animation: sp-toast-out var(--duration-exit) var(--ease-exit); pointer-events: none; }
+.ui-toast[data-swipe="cancel"] { transition: transform var(--duration-fast) var(--ease-control); }
+.ui-toast[data-swipe="end"] { animation: sp-toast-swipe var(--duration-exit) var(--ease-exit); }

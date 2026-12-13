@@ -1,11 +1,13 @@
 import type { ReactNode } from "react";
 import { Minus, TrendingDown, TrendingUp } from "lucide-react";
+import { AnimatedNumber } from "@/components/animations/animated-number";
 import { Card, CardContent, CardFooter, CardHeader } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 
 type MetricCardProps = {
   title: string;
   value?: string | number | null;
+  animateValue?: boolean;
   icon?: ReactNode;
   change?: number;
   comparison?: ReactNode;
@@ -48,7 +50,7 @@ export function MetricCardSkeleton({ title }: { title?: string }) {
 }
 
 export function MetricCard({
-  title, value, icon, change, comparison, trend, sparkline, loading, missingLabel = "No data available",
+  title, value, animateValue, icon, change, comparison, trend, sparkline, loading, missingLabel = "No data available",
 }: MetricCardProps) {
   if (loading) return <MetricCardSkeleton title={title} />;
   const missing = typeof value === "string" ? !value.trim() : !Number.isFinite(value);
@@ -61,7 +63,8 @@ export function MetricCard({
       </CardHeader>
       <CardContent>
         <div className="metric">
-          {missing ? <><span aria-hidden>—</span><span className="sr-only">No data</span></> : value}
+          {missing ? <><span aria-hidden>—</span><span className="sr-only">No data</span></>
+            : animateValue && typeof value === "number" ? <AnimatedNumber value={value} /> : value}
         </div>
         {!missing && <Change change={change} trend={trend} />}
         {!missing && sparkline && <div className="metric-sparkline">{sparkline}</div>}

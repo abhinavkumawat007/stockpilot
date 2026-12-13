@@ -93,7 +93,20 @@ test("the development showcase is unavailable and excluded from production asset
     .filter((file) => /\.(js|css)$/.test(file));
   expect(chunks.length).toBeGreaterThan(0);
   const leaks = chunks.filter((file) =>
-    /All examples use sample data|preview-bars/.test(readFileSync(join(assets, file), "utf8")),
+    /All examples use sample data|preview-bars|Motion Lab|lab-steps/.test(readFileSync(join(assets, file), "utf8")),
   );
   expect(leaks).toEqual([]);
+});
+
+test.describe("server-rendered entrances", () => {
+  test.use({ javaScriptEnabled: false });
+  test("the home and sign-in content stays readable without client scripts", async ({ page }) => {
+    for (const [path, selector] of [["/", ".hero-copy"], ["/login", ".auth-card"]]) {
+      await page.goto(path);
+      const content = page.locator(selector);
+      await expect(content.getByRole("heading", { level: 1 })).toBeVisible();
+      await expect(content).toHaveCSS("opacity", "1");
+      await expect(content).toHaveCSS("visibility", "visible");
+    }
+  });
 });

@@ -1,4 +1,19 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
+
+// Install listeners before interactions so even short CSS exits are observed after unmount.
+async function recordMotion(page: Page) {
+  await page.evaluate(() => {
+    document.addEventListener("animationend", (event) => performance.mark(event.animationName), true);
+    document.addEventListener("transitionend", (event) => {
+      if (event.target instanceof Element && event.propertyName === "transform") {
+        performance.mark(event.target.classList[0] + event.pseudoElement);
+      }
+    }, true);
+  });
+  return (name: string) => expect.poll(() =>
+    page.evaluate((key) => performance.getEntriesByName(key).length, name),
+  ).toBeGreaterThan(0);
+}
 
 test.beforeEach(async ({ page }) => {
   await page.goto("/dev/components");
@@ -20,16 +35,18 @@ test("busy and disabled buttons are inert and expose distinct states", async ({ 
   await expect(page.getByRole("progressbar", { name: "Indeterminate" })).not.toHaveAttribute("value");
 });
 
-for (const [trigger, title, close, last] of [
-  ["Discard draft", "Discard draft?", "Close dialog", "Discard"],
-  ["Open sheet", "Display options", "Close sheet", "Done"],
+for (const [trigger, title, close, last, preset] of [
+  ["Discard draft", "Discard draft?", "Close dialog", "Discard", "sp-dialog"],
+  ["Open sheet", "Display options", "Close sheet", "Done", "sp-sheet"],
 ]) {
   test(`${title} traps keyboard focus, closes on Escape and returns focus`, async ({ page }) => {
+    const completed = await recordMotion(page);
     const opener = page.getByRole("button", { name: trigger });
     await opener.press("Enter");
     const dialog = page.getByRole("dialog", { name: title });
     const first = dialog.getByRole("button", { name: close });
     await expect(first).toBeFocused();
+    await completed(preset + "-in");
     await page.keyboard.press("Shift+Tab");
     await expect(dialog.getByRole("button", { name: last, exact: true })).toBeFocused();
     await page.keyboard.press("Tab");
@@ -37,6 +54,7 @@ for (const [trigger, title, close, last] of [
     await page.keyboard.press("Escape");
     await expect(dialog).toBeHidden();
     await expect(opener).toBeFocused();
+    await completed(preset + "-out");
   });
 }
 
@@ -97,11 +115,14 @@ test("tabs switch metric and chart states with keyboard navigation and retry", a
 test("feedback changes tone and toast notifications can be dismissed", async ({ page }) => {
   await page.getByRole("button", { name: "Danger" }).click();
   await expect(page.getByRole("main").getByRole("alert")).toContainText("could not be loaded");
+  const completed = await recordMotion(page);
   await page.getByRole("button", { name: "Show toast" }).click();
   const dismiss = page.getByRole("button", { name: "Dismiss notification" });
   await expect(dismiss).toBeVisible();
+  await completed("sp-toast-in");
   await dismiss.press("Enter");
   await expect(dismiss).toBeHidden();
+  await completed("sp-toast-out");
 });
 
 test("controls follow dark, light and system with reduced motion at phone and desktop widths", async ({ page }) => {
@@ -129,4 +150,108 @@ test("controls follow dark, light and system with reduced motion at phone and de
   await page.emulateMedia({ colorScheme: "dark" });
   await expect(input).toHaveCSS("background-color", "rgb(16, 16, 16)");
   expect(errors).toEqual([]);
+});
+
+test("a sample update animates formatted numbers once, without changing their width", async ({ page }) => {
+  const lab = page.getByRole("region", { name: "Motion Lab" });
+  const values = lab.locator(".animated-number [aria-hidden=true]");
+  await expect(values).toHaveText(["1,284", "1.240,50", "$1,328.50", "64%"]);
+  await page.evaluate(() => document.fonts.ready);
+  await values.first().evaluate((element) => {
+    const counter = element.parentElement!;
+    const width = counter.getBoundingClientRect().width;
+    new MutationObserver(() => {
+      performance.mark("counter-frame", { detail: element.textContent });
+      if (counter.getBoundingClientRect().width !== width) performance.mark("counter-resized");
+    }).observe(element, { childList: true, characterData: true, subtree: true });
+  });
+  const completed = await recordMotion(page);
+  await lab.getByRole("button", { name: "Update sample" }).click();
+  await completed("progress-fill");
+  await expect(values).toHaveText(["1,862", "2.450,75", "$1,784.25", "87%"]);
+  await expect(lab.locator(".animated-number > :not([aria-hidden])")).toHaveText([
+    "1,862", "2.450,75", "$1,784.25", "87%",
+  ]);
+  const frames = () => page.evaluate(() => performance.getEntriesByName("counter-frame").length);
+  const count = await frames();
+  const intermediate = await page.evaluate(() => performance.getEntriesByName("counter-frame").some((entry) =>
+    entry instanceof PerformanceMark && !["1,284", "1,862"].includes(entry.detail),
+  ));
+  expect(intermediate).toBe(true);
+  expect(await page.evaluate(() => performance.getEntriesByName("counter-resized").length)).toBe(0);
+  await page.getByRole("radio", { name: "Dark" }).press("ArrowLeft");
+  await completed("theme-control::before");
+  await expect(page.locator("html")).toHaveClass(/\blight\b/);
+  expect(await frames()).toBe(count);
+  await lab.getByRole("button", { name: "Update sample" }).click();
+  await expect(values).toHaveText(["1,284", "1.240,50", "$1,328.50", "64%"]);
+});
+
+test("the active tab indicator follows the selection, and replay completes the chosen preset", async ({ page }) => {
+  const completed = await recordMotion(page);
+  const lab = page.getByRole("region", { name: "Motion Lab" });
+  await lab.getByRole("tab", { name: "Slide" }).press("ArrowRight");
+  await completed("sp-scale");
+  const scale = lab.getByRole("tab", { name: "Scale" });
+  await expect(scale).toBeFocused();
+  await expect.poll(() => scale.evaluate((tab) => {
+    const indicator = tab.querySelector(".tab-indicator")?.getBoundingClientRect();
+    const bounds = tab.getBoundingClientRect();
+    return indicator && Math.abs(bounds.left - indicator.left) < 1 && Math.abs(bounds.width - indicator.width) < 1;
+  })).toBe(true);
+  await page.evaluate(() => performance.clearMarks("sp-scale"));
+  await lab.getByRole("button", { name: "Replay" }).click();
+  await completed("sp-scale");
+  await lab.getByRole("switch", { name: "Show skeletons" }).check();
+  await expect(lab.getByRole("tabpanel").getByRole("status")).toHaveText("Loading sample");
+  const shimmer = () => lab.locator(".skeleton").first().evaluate((el) => getComputedStyle(el, "::after").animationName);
+  await expect.poll(shimmer).toBe("sp-shimmer");
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await expect.poll(shimmer).toBe("none");
+});
+
+test("reduced motion updates instantly and preserves overlay keyboard behavior", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  const lab = page.getByRole("region", { name: "Motion Lab" });
+  await expect(lab.getByText("Reduced motion", { exact: true })).toBeVisible();
+  await lab.getByRole("button", { name: "Update sample" }).press("Enter");
+  expect(await lab.locator(".animated-number [aria-hidden=true]").allTextContents()).toEqual([
+    "1,862", "2.450,75", "$1,784.25", "87%",
+  ]);
+  await lab.getByRole("tab", { name: "Stagger" }).click();
+  await lab.getByRole("button", { name: "Replay" }).press("Enter");
+  await expect(lab.locator(".lab-steps > span").first()).toHaveCSS("animation-name", "none");
+  await expect(lab.locator(".progress-fill").first()).toHaveCSS("transition-duration", "0s");
+  const opener = lab.getByRole("button", { name: "Open sheet" });
+  await opener.press("Enter");
+  const drawer = page.getByRole("dialog");
+  await expect(drawer).toHaveCSS("animation-name", "none");
+  await expect(drawer.getByRole("button", { name: "Close sheet" })).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(opener).toBeFocused();
+});
+
+test("hover elevation and press feedback apply to interactive controls only", async ({ page }) => {
+  const lab = page.getByRole("region", { name: "Motion Lab" });
+  const card = lab.getByRole("article").filter({ hasText: "Entrance presets" });
+  const replay = card.getByRole("button", { name: "Replay" });
+  const animated = await recordMotion(page);
+  await replay.hover();
+  await animated("panel");
+  await expect(card).not.toHaveCSS("transform", "none");
+  await page.mouse.down();
+  try {
+    await expect.poll(() => replay.evaluate((element) =>
+      new DOMMatrix(getComputedStyle(element).transform).a,
+    )).toBeLessThan(1);
+  } finally {
+    await page.mouse.up();
+  }
+  const staticCard = lab.getByRole("article", { name: "Currency" });
+  await staticCard.hover();
+  await expect(staticCard).toHaveCSS("transform", "none");
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await replay.hover();
+  await expect(card).toHaveCSS("transform", "none");
+  await expect(replay).toHaveCSS("transform", "none");
 });

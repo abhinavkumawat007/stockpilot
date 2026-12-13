@@ -1,7 +1,9 @@
 import { Boxes, ChartNoAxesCombined, ClipboardList, PackageOpen } from "lucide-react";
+import { cookies } from "next/headers";
 import { ChartCard, EmptyState, MetricCard, PageHeader } from "@/components/dashboard";
 import { DashboardShell } from "@/components/dashboard-shell";
 import { ServiceStatus } from "@/components/service-status";
+import { sidebarPreferenceCookie } from "@/lib/sidebar-preference";
 import { requireDashboardEmail } from "@/lib/supabase/server";
 import "./dashboard.css";
 
@@ -15,19 +17,20 @@ const sections = [
 
 export default async function Dashboard() {
   const email = await requireDashboardEmail();
+  const initialCollapsed = (await cookies()).get(sidebarPreferenceCookie)?.value === "collapsed";
   return (
-    <DashboardShell email={email}>
+    <DashboardShell email={email} initialCollapsed={initialCollapsed}>
       <PageHeader
-        className="welcome"
+        className="welcome motion-rise"
         title="Inventory overview"
         description="No data sources are connected. Dataset imports are coming in a later release."
       />
-      <div className="summary-grid">
+      <div className="summary-grid motion-stagger">
         {sections.map(({ name, Icon, missing }) => (
           <MetricCard key={name} title={name} icon={<Icon size={18} />} missingLabel={`${missing} needed`} />
         ))}
       </div>
-      <div className="dashboard-grid">
+      <div className="dashboard-grid motion-stagger">
         <ChartCard
           title="Demand forecast"
           emptyState={

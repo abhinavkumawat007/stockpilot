@@ -1,0 +1,50 @@
+/* Page content stays readable before hydration and at every point in the entrance. */
+:root {
+  --duration-press: 80ms;
+  --duration-enter: 220ms;
+  --duration-exit: 150ms;
+  --duration-step: 24ms;
+  --duration-shimmer: 1.6s;
+  --ease-enter: cubic-bezier(.22, 1, .36, 1);
+  --ease-exit: cubic-bezier(.4, 0, 1, 1);
+  --ease-control: cubic-bezier(.2, 0, 0, 1);
+}
+
+@keyframes sp-fade-in { from { opacity: 0; } }
+@keyframes sp-fade-out { to { opacity: 0; } }
+@keyframes sp-rise { from { opacity: .8; translate: 0 5px; } }
+@keyframes sp-scale { from { opacity: .8; scale: .985; } }
+@keyframes sp-dialog-in { from { opacity: 0; scale: .97; } }
+@keyframes sp-dialog-out { to { opacity: 0; scale: .98; } }
+@keyframes sp-sheet-in { from { translate: var(--sheet-offset) 0; } }
+@keyframes sp-sheet-out { to { translate: var(--sheet-offset) 0; } }
+@keyframes sp-toast-in { from { opacity: 0; translate: 0 8px; } }
+@keyframes sp-toast-out { to { opacity: 0; translate: 0 4px; } }
+@keyframes sp-toast-swipe {
+  from { transform: translateX(var(--radix-toast-swipe-end-x)); }
+  to { transform: translateX(100%); opacity: 0; }
+}
+@keyframes sp-shimmer {
+  from { transform: translateX(-100%); }
+  to { transform: translateX(100%); }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .motion-fade { animation: sp-fade-in var(--duration-layout) var(--ease-enter); }
+  .motion-fade-out { animation: sp-fade-out var(--duration-exit) var(--ease-exit) forwards; }
+  .motion-rise, .motion-stagger > *, .metric-card { animation: sp-rise var(--duration-enter) var(--ease-enter) backwards; }
+  .motion-scale { animation: sp-scale var(--duration-enter) var(--ease-enter); }
+  .motion-stagger > :nth-child(2) { animation-delay: var(--duration-step); }
+  .motion-stagger > :nth-child(n+3) { animation-delay: calc(2 * var(--duration-step)); }
+
+  /* Only explicitly interactive cards get elevation. The action stays a native control. */
+  .panel[data-interactive] {
+    transition: transform var(--duration-layout) var(--ease-enter), border-color var(--duration-fast);
+  }
+  .panel[data-interactive]:focus-within { transform: translateY(-2px); }
+  .button:active:not(:disabled) { transform: scale(.975); transition-duration: var(--duration-press); }
+  @media (hover: hover) {
+    .panel[data-interactive]:hover { transform: translateY(-2px); }
+    .button:hover:not(:active, :disabled) { transform: translateY(-1px); }
+  }
+}

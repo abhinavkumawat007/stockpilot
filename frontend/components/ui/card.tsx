@@ -1,7 +1,7 @@
 import type { ComponentProps } from "react";
 
-export function Card({ className = "", ...props }: ComponentProps<"article">) {
-  return <article className={`panel ${className}`} {...props} />;
+export function Card({ className = "", interactive, ...props }: ComponentProps<"article"> & { interactive?: boolean }) {
+  return <article data-interactive={interactive || undefined} className={`panel ${className}`} {...props} />;
 }
 
 export function CardHeader({ className = "", ...props }: ComponentProps<"div">) {

@@ -30,7 +30,7 @@ export default function Home() {
       </header>
       <main className="container-width">
         <section className="hero">
-          <div className="hero-copy">
+          <div className="hero-copy motion-rise">
             <p className="eyebrow"><span /> Inventory intelligence</p>
             <h1>Predict demand.<br />Prevent stockouts.<br /><span>Optimize inventory.</span></h1>
             <p className="intro">
@@ -47,7 +47,7 @@ export default function Home() {
         </section>
         <section className="roadmap" aria-labelledby="roadmap-title">
           <h2 id="roadmap-title" className="eyebrow">On the roadmap</h2>
-          <div className="feature-grid">
+          <div className="feature-grid motion-stagger">
             {roadmap.map(({ Icon, title, detail }) => (
               <Card key={title} className="feature">
                 <Icon aria-hidden size={23} strokeWidth={1.65} />

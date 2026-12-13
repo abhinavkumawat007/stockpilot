@@ -25,7 +25,7 @@ export function AuthPage({ title, description, children, footer }: AuthPageProps
         </div>
       </header>
       <main className="auth-content">
-        <Card className="auth-card">
+        <Card className="auth-card motion-scale">
           <h1>{title}</h1>
           <p className="auth-description">{description}</p>
           {isSupabaseConfigured() ? children : (
