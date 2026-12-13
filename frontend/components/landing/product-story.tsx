@@ -2,6 +2,7 @@ import Link from "next/link";
 import { ArrowUpRight, Boxes, ChartSpline, PackageCheck, SlidersHorizontal } from "lucide-react";
 import { buttonClassName } from "@/components/ui/button";
 import { PlanningDiagram } from "./planning-diagram";
+import { StoryMotionToggle } from "./scroll-story";
 
 export function Problem() {
   return (
@@ -33,12 +34,16 @@ export function Workflow() {
   return (
     <section className="landing-width story-split workflow" id="how-it-works" aria-labelledby="workflow-title">
       <div>
-        <p className="eyebrow"><span>02</span> How it works</p>
+        <div className="workflow-heading">
+          <p className="eyebrow"><span>02</span> How it works</p>
+          <StoryMotionToggle />
+        </div>
         <h2 id="workflow-title">From sale to reorder.</h2>
         <p className="story-detail">The planned workflow follows a single product through three steps.</p>
         <ol>
-          {steps.map(([title, detail]) => (
-            <li key={title}>
+          {steps.map(([title, detail], index) => (
+            <li key={title} data-step={index + 1}>
+              <span className="step-rule" aria-hidden />
               <h3>{title}</h3>
               <p>{detail}</p>
             </li>
@@ -82,6 +87,7 @@ export function Capabilities() {
 export function AccountAccess() {
   return (
     <section className="account-access" aria-labelledby="access-title">
+      <div className="account-stripes" aria-hidden />
       <div className="landing-width">
         <p className="eyebrow"><span className="landing-stripes" aria-hidden />Available now</p>
         <h2 id="access-title">Explore StockPilot.</h2>

@@ -181,7 +181,7 @@ The reference review drew on how [Terminal Industries](https://terminal-industri
 | Header and footer | Section anchors share the same destinations. At 980px and below, a native disclosure contains product and account links. The mobile enhancement closes on selection, outside interaction or Escape. Escape returns focus to the opener. Theme controls remain visible. |
 | Hero | “Know what sells. Before it sells.” pairs with the original inventory drawing. Get started opens registration. How it works jumps to the planned workflow. The hero stacks at 760px and below, with the actions before the drawing. |
 | The problem | A product selling out at noon illustrates why receipts can understate demand. The buying decision weighs missed sales against cash tied up in stock. |
-| How it works | An ordered list describes availability, demand estimation and ordering. `PlanningDiagram` reserves the future walkthrough area with a static, labeled illustration. The text explains every step independently. |
+| How it works | An ordered list describes availability, demand estimation and ordering. `PlanningDiagram` follows the three steps as the visitor scrolls. The text explains every step independently. The interactive demo remains planned. |
 | Capabilities | The roadmap is a read-only list of future tools. Keep these entries unlinked until their routes and functionality exist. |
 | Account access | Describe the available protected overview and connection checks. Create account and Sign in lead to the existing account pages. |
 
@@ -205,7 +205,7 @@ Phase 3.2 keeps the [headline, actions](../frontend/components/landing/hero.tsx)
 - The eyebrow, headline, introduction and two actions start at 0, 70, 150, 220 and 275 ms. The copy stays readable throughout. Five rows of parcels appear from back to front, spaced 60 ms apart. Transform the outer SVG groups to preserve each parcel’s position, scale and printed details.
 - The selected parcel rises above a warm pool of light. The dotted paths, focus brackets and annotation lines resolve in sequence. The scroll arrow moves once. After the entrance, only the selected parcel floats, moving seven SVG units over a five-second cycle. The grain filter stays static.
 - Above 980px on fine, hover-capable pointers, the control beside the figure caption pauses and resumes the illustration. Motion’s `inView` suspends animation outside the viewport. Mouse movement shifts the drawing against the fixed grid by up to 6px horizontally and 4px vertically. Pointer updates use a single scheduled animation frame. On exit, pause or unmount the controller detaches the pointer listeners and cancels pending work.
-- Touch-capable devices skip parallax. Small screens and coarse pointers get a short entrance with the illustration moving as one piece. Reduced motion and disabled scripting leave the full composition and both links available without animation. The workflow diagram stays static.
+- Touch-capable devices skip parallax. Small screens and coarse pointers get a short entrance with the illustration moving as one piece. Reduced motion and disabled scripting leave the full composition and both links available without animation.
 
 #### Phase 3.2 verification
 
@@ -224,3 +224,43 @@ The measurements sum individually gzipped production chunks in KiB. Home counts 
 | Home CSS | 10.19 | 10.95 | +0.76 |
 | All emitted JavaScript | 256.00 | 257.49 | +1.49 |
 | All emitted CSS | 14.58 | 15.33 | +0.75 |
+
+### Scroll-driven product story
+
+The [story wrapper](../frontend/components/landing/scroll-story.tsx) surrounds the problem, workflow, capabilities and account sections. Their HTML, links and SVG render on the server. The wrapper loads [story animations](../frontend/components/landing/story-animations.tsx) after its DOM node is attached and only when motion is enabled. Waiting for the node also handles a cached module on Back navigation. Keep these imports out of shared layouts and the hero.
+
+GSAP 3.15.1 supplies ScrollTrigger. The official `useGSAP` hook from `@gsap/react` 2.1.2 scopes the work to the wrapper. [GSAP matchMedia](https://gsap.com/docs/v3/GSAP/gsap.matchMedia%28%29/) groups each responsive configuration for cleanup. Reverting the context releases the story triggers, media queries and inline styles. The workflow cleanup removes its stage marker. Leave other components’ animation contexts alone.
+
+One reversible timeline pairs each numbered explanation with its [SVG plane](../frontend/components/landing/planning-diagram.tsx). The planes paint from bottom to top. Read them in reverse when pairing them with the ordered list. A shared emphasis value drives the rule, title, plane tint and annotation through the existing theme tokens. The stock records plane leads, the demand range draws the first connection, and the order plan completes the path. The labels describe planned functionality. No inventory data or predictions drive this figure.
+
+The problem copy, section numbers, capability rows and closing stripes use shorter scroll ranges. Keep their initial positions close to the resting layout and all copy readable. The hero keeps its separate Motion visibility observer, parallax and pause button.
+
+#### Layout and motion controls
+
+- At 1024px wide and 680px tall or larger, the figure uses native sticky positioning within the workflow. The outer planes move apart by 12 SVG units each. Text remains in normal flow.
+- Tablets and shorter desktop windows keep the linked highlights and connectors without sticky positioning or layer separation. At 760px and below, the list precedes the figure and progress follows the figure through the viewport.
+- **Story motion** beside **How it works** toggles the scroll effects for the current visit. The button exposes its pressed state and retains keyboard focus. Turning it off restores the complete static diagram. The OS reduced-motion preference disables both the hero and story animations. With scripting disabled, the page keeps all three explanations, diagram labels and native links.
+- Native scrolling remains in charge of history and anchors. Back to `/` restored the previous scroll position and stage in both tested engines. In Chromium, Back to `/#how-it-works` returned to the section start even after scrolling farther. No script overrides that fragment behavior.
+
+#### Phase 3.3 verification
+
+After a production build, run `npx playwright test tests/public.spec.ts --browser chromium` and repeat with `--browser webkit` from `frontend`. All 24 tests passed in each engine. The suite checks progression in both directions, keyboard controls, reduced motion, script-free content, responsive positioning, route teardown and remounting, and existing hero and account links. In a separate Chromium check the three story media listeners stayed constant across four resizes, dropped to zero on disable or navigation away and returned on remount. Switching system palettes preserved the active second stage. The full-page captures reported no initial layout shifts or console errors. Firefox and manual screen reader coverage remain open.
+
+| Production captures | Dark | Light |
+| --- | --- | --- |
+| Desktop full page, 1440 × 900 viewport | [Desktop](screenshots/phase-3.3/desktop-dark.png) | [Desktop](screenshots/phase-3.3/desktop-light.png) |
+| Mobile full page, 390 × 844 viewport | [Mobile](screenshots/phase-3.3/mobile-dark.png) | [Mobile](screenshots/phase-3.3/mobile-light.png) |
+| 01 Check availability | [Stock records](screenshots/phase-3.3/stage-1-dark.png) | [Stock records](screenshots/phase-3.3/stage-1-light.png) |
+| 02 Estimate demand | [Demand range](screenshots/phase-3.3/stage-2-dark.png) | [Demand range](screenshots/phase-3.3/stage-2-light.png) |
+| 03 Plan the next order | [Order plan](screenshots/phase-3.3/stage-3-dark.png) | [Order plan](screenshots/phase-3.3/stage-3-light.png) |
+
+The same per-file gzip method as Phase 3.2 gives the following sizes in KiB. The separate story chunk loads after hydration on motion-enabled visits to home. Fresh visits to login, registration and reduced-motion home did not request it. The all-chunks row already includes it.
+
+| Scope | Phase 3.2 | Phase 3.3 | Change |
+| --- | ---: | ---: | ---: |
+| JavaScript linked from home HTML | 180.36 | 181.91 | +1.55 |
+| CSS linked from home HTML | 10.95 | 11.50 | +0.55 |
+| Deferred story JavaScript | 0 | 44.52 | +44.52 |
+| Home JavaScript including story | 180.36 | 226.43 | +46.07 |
+| All emitted JavaScript | 257.49 | 303.59 | +46.10 |
+| All emitted CSS | 15.33 | 15.88 | +0.55 |

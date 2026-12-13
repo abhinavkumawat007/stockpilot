@@ -1,6 +1,7 @@
 import { LandingHeader, LandingFooter } from "@/components/landing/navigation";
 import { Hero } from "@/components/landing/hero";
 import { Problem, Workflow, Capabilities, AccountAccess } from "@/components/landing/product-story";
+import { ScrollStory } from "@/components/landing/scroll-story";
 import "./home.css";
 
 export const metadata = {
@@ -13,10 +14,12 @@ export default function Home() {
       <LandingHeader />
       <main id="main">
         <Hero />
-        <Problem />
-        <Workflow />
-        <Capabilities />
-        <AccountAccess />
+        <ScrollStory>
+          <Problem />
+          <Workflow />
+          <Capabilities />
+          <AccountAccess />
+        </ScrollStory>
       </main>
       <LandingFooter />
     </div>

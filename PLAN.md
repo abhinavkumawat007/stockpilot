@@ -95,7 +95,14 @@ Verified locally on December 12, 2026.
 - [x] Strict TypeScript and the production build passed. ESLint exited successfully with the existing TanStack warning. All 18 production public tests passed in Chromium and all 18 passed in WebKit.
 - [x] Compared individually gzipped home assets with Phase 3.1. JavaScript rose from 179.17 to 180.36 KiB and CSS from 10.19 to 10.95 KiB. No new dependencies.
 
-Work stops at Phase 3.2. The interactive demo and scroll storytelling remain future work. Phase 1 hosted verification and the open Phase 2.7 audit items remain outstanding.
+### 3.3 Scroll-driven product story — verified December 13, 2026
+
+- [x] Added GSAP 3.15.1 with ScrollTrigger and @gsap/react 2.1.2 for the [landing story](docs/DESIGN.md#scroll-driven-product-story). Matched the three planning layers to the ordered explanations and added restrained motion to the supporting sections. The hero remains independent.
+- [x] Verified forward and reverse scrolling, anchor links, Back navigation, resizing, system theme changes, motion controls, reduced motion and script-free content. Reviewed the desktop and mobile renderings and saved full pages and all three stages in both themes.
+- [x] ESLint completed with the existing TanStack warning. Strict TypeScript and the production build passed. All 24 public Playwright tests passed in Chromium and all 24 passed in WebKit.
+- [x] Home HTML references increased from 180.36 to 181.91 KiB of gzipped JavaScript and 10.95 to 11.50 KiB of CSS. The separate 44.52 KiB story chunk loaded on motion-enabled home visits. Confirmed it was absent on fresh login, registration and reduced-motion home visits.
+
+Work stops at Phase 3.3. The interactive demonstration remains future work. Phase 1 hosted verification and the open Phase 2.7 audit items remain outstanding.
 
 ## Later phases
 

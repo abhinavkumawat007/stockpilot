@@ -1,6 +1,6 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { expect, test } from "@playwright/test";
+import { expect, test, type Locator } from "@playwright/test";
 
 test("dark default, keyboard selection, persistence and system updates", async ({ page }) => {
   const errors: string[] = [];
@@ -102,8 +102,32 @@ test("the development showcase is unavailable and excluded from production asset
   expect(leaks).toEqual([]);
 });
 
+async function expectStaticWorkflow(workflow: Locator) {
+  await expect(workflow).not.toHaveAttribute("data-stage");
+  await expect(workflow.locator(".planning-diagram svg")).toBeVisible();
+  await expect(workflow.locator("li h3")).toHaveText([
+    "Check availability", "Estimate demand", "Plan the next order",
+  ]);
+  const descriptions = workflow.locator("li p");
+  await expect(descriptions).toHaveCount(3);
+  for (const description of await descriptions.all()) {
+    await expect(description).toBeVisible();
+    await expect(description).toHaveCSS("opacity", "1");
+  }
+}
+
 test.describe("server-rendered entrances", () => {
   test.use({ javaScriptEnabled: false });
+  test("the workflow anchor and all explanations work without JavaScript", async ({ page }) => {
+    await page.goto("/");
+    await page.locator(".hero").getByRole("link", { name: "How it works" }).click();
+    await expect(page).toHaveURL("/#how-it-works");
+    const workflow = page.locator("#how-it-works");
+    await expect(workflow).toBeInViewport();
+    await expectStaticWorkflow(workflow);
+    await expect(page.getByRole("button", { name: "Story motion" })).toBeHidden();
+  });
+
   test("the home and sign-in content stays readable without client scripts", async ({ page }) => {
     for (const [path, selector] of [["/", ".hero-copy"], ["/login", ".auth-card"]]) {
       await page.goto(path);
@@ -123,6 +147,86 @@ test.describe("server-rendered entrances", () => {
       }
     }
   });
+});
+
+test("the workflow follows the initial and live system motion preference", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/#how-it-works");
+  await expect(page.getByRole("radio", { name: "Dark" })).toBeChecked();
+  const workflow = page.locator("#how-it-works");
+  const toggle = page.getByRole("button", { name: "Story motion" });
+  await expectStaticWorkflow(workflow);
+  await expect(toggle).toBeHidden();
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await expect(workflow).toHaveAttribute("data-stage", /^[123]$/);
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await expectStaticWorkflow(workflow);
+  await expect(toggle).toBeHidden();
+});
+
+test("keyboard users can turn story motion off and on", async ({ page }) => {
+  await page.goto("/#how-it-works");
+  const toggle = page.getByRole("button", { name: "Story motion" });
+  const workflow = page.locator("#how-it-works");
+  await expect(workflow).toHaveAttribute("data-stage", /^[123]$/);
+  await expect(toggle).toHaveAttribute("aria-pressed", "true");
+  await toggle.press("Space");
+  await expect(toggle).toHaveAttribute("aria-pressed", "false");
+  await expectStaticWorkflow(workflow);
+  await expect(toggle).toBeFocused();
+  await toggle.press("Enter");
+  await expect(toggle).toHaveAttribute("aria-pressed", "true");
+  await expect(workflow).toHaveAttribute("data-stage", /^[123]$/);
+});
+
+test("scrolling in either direction synchronizes the workflow text, planes and connections", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/#how-it-works");
+  const workflow = page.locator("#how-it-works");
+  await expect(workflow).toBeInViewport();
+  await expect(workflow).toHaveAttribute("data-stage", "1");
+  await expect(workflow.locator("figure")).toHaveCSS("position", "sticky");
+  for (const step of [1, 2, 3, 2, 1]) {
+    const heading = workflow.locator("h3").nth(step - 1);
+    await heading.evaluate((el) => window.scrollBy(0, el.getBoundingClientRect().top - innerHeight * .45));
+    await expect(workflow).toHaveAttribute("data-stage", String(step));
+    await expect(workflow.locator(`[data-layer="${step}"] .layer-note`)).toHaveCSS("opacity", "1");
+    await expect(heading).toHaveCSS("--level", "1");
+    await expect.poll(() => workflow.locator(".layer-connections path").last().evaluate(
+      (el) => parseFloat(getComputedStyle(el).strokeDashoffset),
+    )).toBe(step === 3 ? 0 : 1);
+  }
+});
+
+test("the workflow releases desktop positioning and restores it across breakpoints", async ({ page }) => {
+  await page.goto("/#how-it-works");
+  const figure = page.locator(".planning-diagram");
+  await expect(figure).toHaveCSS("position", "sticky");
+  for (const width of [768, 390, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    await expect(figure).toHaveCSS("position", width === 1440 ? "sticky" : "relative");
+    await figure.evaluate((el) => el.scrollIntoView({ block: "center" }));
+    await expect(figure).toBeInViewport();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+  }
+});
+
+test("leaving home clears the workflow and Back restores its scroll position", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/");
+  const workflow = page.locator("#how-it-works");
+  await expect(workflow).toHaveAttribute("data-stage", "1");
+  await workflow.locator("h3").nth(1).evaluate((el) => el.scrollIntoView({ block: "center" }));
+  await expect(workflow).toHaveAttribute("data-stage", "2");
+  const previous = await workflow.elementHandle();
+  const y = await page.evaluate(() => scrollY);
+  // Activate the actual account link without Playwright scrolling it into view first.
+  await page.locator('.account-access a[href="/register"]').evaluate((el: HTMLAnchorElement) => el.click());
+  await expect(page).toHaveURL("/register");
+  await expect.poll(() => previous.evaluate((el) => el.hasAttribute("data-stage"))).toBe(false);
+  await page.goBack();
+  await expect(workflow).toHaveAttribute("data-stage", "2");
+  await expect.poll(() => page.evaluate(() => scrollY)).toBeCloseTo(y, 0);
 });
 
 test("hero motion follows the pointer, pause control and viewport", async ({ page }) => {
