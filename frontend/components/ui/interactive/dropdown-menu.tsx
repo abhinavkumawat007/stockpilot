@@ -12,7 +12,7 @@ export type DropdownEntry = { id: string } & (
 export function DropdownMenu({ trigger, items }: { trigger: ReactElement; items: readonly DropdownEntry[] }) {
   const keyboard = useRef(false);
   return (
-    <Menu.Root>
+    <Menu.Root modal={false}>
       <Menu.Trigger asChild onPointerDown={() => { keyboard.current = false; }} onKeyDown={(event) => {
         if (["ArrowDown", "Enter", " "].includes(event.key)) keyboard.current = true;
       }}>{trigger}</Menu.Trigger>

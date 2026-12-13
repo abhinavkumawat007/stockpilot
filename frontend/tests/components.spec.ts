@@ -88,7 +88,7 @@ test("selection controls, tooltip and chart table work from the keyboard", async
   await page.keyboard.press("Escape");
   await expect(page.getByRole("tooltip")).toBeHidden();
   await showTable.press("Enter");
-  await expect(page.getByRole("table").getByRole("row")).toHaveCount(5);
+  await expect(page.getByRole("article", { name: "Receiving volume" }).getByRole("table").getByRole("row")).toHaveCount(5);
 });
 
 test("tabs switch metric and chart states with keyboard navigation and retry", async ({ page }) => {
@@ -142,7 +142,7 @@ test("controls follow dark, light and system with reduced motion at phone and de
   ]) {
     await page.getByRole("radio", { name: theme }).press("Space");
     await expect(input).toHaveCSS("background-color", background);
-    for (const width of [320, 768, 1440]) {
+    for (const width of [320, 375, 390, 768, 1024, 1440, 1920]) {
       await page.setViewportSize({ width, height: 840 });
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
     }

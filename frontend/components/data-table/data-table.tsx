@@ -10,6 +10,7 @@ import { useState } from "react";
 import { EmptyState, ErrorState } from "@/components/dashboard/states";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
+import { ScrollRegion } from "@/components/ui/scroll-region";
 import { Tooltip } from "@/components/ui/tooltip";
 import { DataTablePagination } from "./data-table-pagination";
 import { DataTableToolbar } from "./data-table-toolbar";
@@ -100,7 +101,7 @@ export function DataTable<T>({
           action={onRetry && <Button variant="outline" onClick={onRetry}>Retry</Button>} /> :
         rows.length === 0 ? <EmptyState title={hasFilters ? "No matching rows" : "No rows available"}
           description={hasFilters ? "Try a different search or filter." : undefined} /> : (
-          <div className="data-table-scroll" tabIndex={0} role="region" aria-label={label + " scroll area"}>
+          <ScrollRegion className="data-table-scroll" label={label + " scroll area"}>
             <table>
               <caption className="sr-only">{label}</caption>
               <thead>
@@ -152,7 +153,7 @@ export function DataTable<T>({
                 ))}
               </tbody>
             </table>
-          </div>
+          </ScrollRegion>
         )}
       {!loading && !error && <DataTablePagination table={table} pageSizes={pageSizes} />}
     </section>

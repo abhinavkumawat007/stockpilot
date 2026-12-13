@@ -127,6 +127,28 @@ test("sidebar, mobile navigation and service status refresh", async ({ page, acc
   await expect(button(page, "Open navigation")).toBeFocused();
 });
 
+test("dashboard fits audit widths in light and dark themes", async ({ page, account }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await signIn(page, account);
+  await expect(page.getByText("No forecast yet")).toBeVisible();
+  await expect(page.getByText("Inventory counts needed")).toBeVisible();
+  await expect(page.getByRole("link", { name: "Inventory", exact: true })).toHaveCount(0);
+  await page.evaluate(() => document.fonts.ready);
+  for (const theme of ["Dark", "Light"]) {
+    await page.getByRole("radio", { name: theme, exact: true }).press("Space");
+    await expect(page.locator("html")).toHaveClass(new RegExp(theme.toLowerCase()));
+    for (const width of [320, 375, 390, 768, 1024, 1440, 1920]) {
+      await page.setViewportSize({ width, height: 840 });
+      const parts = await page.locator(".dashboard-topbar").evaluate((bar) => {
+        const [location, actions] = Array.from(bar.children, (element) => element.getBoundingClientRect());
+        return { page: document.documentElement.scrollWidth, locationEnd: location.right, actionsStart: actions.left };
+      });
+      expect(parts.page, theme + " at " + width + "px").toBeLessThanOrEqual(width);
+      expect(parts.locationEnd).toBeLessThanOrEqual(parts.actionsStart);
+    }
+  }
+});
+
 test("desktop sidebar restores its preference and exposes collapsed labels", async ({ page, account }) => {
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));

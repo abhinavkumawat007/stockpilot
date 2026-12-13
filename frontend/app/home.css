@@ -1,97 +1,242 @@
 @reference "./globals.css";
 
-.landing { min-height: 100svh; padding-bottom: --spacing(14); }
-.site-actions { gap: --spacing(6); }
-.sign-in { @apply text-description font-medium; }
-.sign-in:hover { color: var(--accent-text); }
-
-.hero {
-  position: relative;
-  display: grid;
-  grid-template-columns: 53% 47%;
-  align-items: center;
-  padding: clamp(68px, 6vw, 95px) 0;
+.landing {
+  --section-space: clamp(4rem, 8vw, 8.5rem);
+  --story-title: clamp(2.5rem, 4.5vw, 4.75rem);
 }
 
-.hero-copy { position: relative; z-index: 1; }
-.hero .eyebrow { color: var(--accent-text); margin-bottom: --spacing(6); }
-.hero .eyebrow span { width: 28px; height: 2px; background: var(--brand); }
-.hero h1 { @apply text-display; }
+.landing-width { width: min(89%, 90rem); margin-inline: auto; }
+.landing-skip { position: absolute; transform: translateY(-150%); padding: 12px 20px; }
+.landing-skip:focus { transform: none; z-index: 3; background: var(--surface); }
+.landing-nav, .product-links, .landing-actions, .account-links, .back-top {
+  display: flex;
+  align-items: center;
+}
+.landing-nav { @apply text-description font-medium; position: relative; justify-content: space-between; gap: 16px; }
+.product-links { color: var(--secondary); gap: clamp(22px, 2.6vw, 48px); }
+.landing-actions, .account-links { gap: --spacing(6); }
+.landing-nav a:not(.button, .brand) { padding-block: 10px; }
+.landing-nav a:not(.button, .brand):hover, .hero-baseline a:hover { color: var(--accent-text); }
+.landing-menu { display: none; }
+.landing-menu summary { cursor: pointer; list-style: none; }
+.landing-menu summary::-webkit-details-marker { display: none; }
+.landing-menu:not([open]) svg:last-child, .landing-menu[open] svg:first-of-type { display: none; }
+.landing-menu nav {
+  position: absolute;
+  z-index: 2;
+  top: calc(100% - 5px);
+  right: 0;
+  width: min(100%, 21rem);
+  max-height: calc(100dvh - 88px);
+  overflow-y: auto;
+  display: grid;
+  background: var(--surface);
+  box-shadow: var(--shadow-raised);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-panel);
+  padding: 12px 20px 20px;
+}
+.landing-menu a[href="/login"] { border-top: 1px solid var(--border); margin-block: 4px; }
+footer.landing-nav { min-height: 108px; border-top: 1px solid var(--border); }
+.back-top { gap: 12px; }
+
+/* The grid continues beyond the drawing without placing rules behind the copy. */
+.hero { position: relative; isolation: isolate; }
+.hero::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 0 35%;
+  z-index: -1;
+  background-image:
+    linear-gradient(to right, var(--border) 1px, transparent 1px),
+    linear-gradient(to bottom, var(--border) 1px, transparent 1px);
+  background-size: clamp(48px, 5vw, 82px) clamp(48px, 5vw, 82px);
+  mask-image: radial-gradient(ellipse 56% 72% at 65% 44%, black, transparent);
+}
+.hero-stage { position: relative; display: flex; align-items: center; min-height: min(46.5vw, 47rem); }
+.hero-copy { padding-block: clamp(4rem, 7.5vw, 8rem); position: relative; z-index: 1; width: 53%; }
+.landing-stripes {
+  width: 24px;
+  height: 12px;
+  display: block;
+  margin-inline: 3px;
+  transform: skew(-28deg);
+  background: repeating-linear-gradient(90deg, var(--mark) 0 5px, transparent 5px 9px);
+}
+.hero-copy .eyebrow, .account-access .eyebrow { color: var(--accent-text); }
+.hero h1 {
+  margin: .33em 0;
+  font-size: min(5.96vw, 6.04rem);
+  font-weight: 570;
+  line-height: 1.025;
+  letter-spacing: -.054em;
+}
 .hero h1 span {
+  display: block;
+  width: fit-content;
   color: var(--accent-text);
   background: var(--brand-text);
   background-clip: text;
   -webkit-text-fill-color: transparent;
 }
-
-.hero .intro {
+.intro, .story-detail {
   @apply text-lead;
   color: var(--secondary);
   letter-spacing: -.012em;
-  max-width: 475px;
-  margin: --spacing(6) 0 --spacing(8);
+  max-width: 28em;
   text-wrap: pretty;
 }
-
-.hero-actions { gap: --spacing(3); }
-.hero-actions .button { @apply text-body; min-height: 48px; padding-inline: --spacing(6); }
-.hero-actions .button-primary { gap: --spacing(5); }
-.hero-actions .button-primary svg { transition: transform var(--duration-layout); }
-@media (prefers-reduced-motion: no-preference) {
-  .hero-actions .button-primary:hover svg { transform: translateX(2px); }
-}
-
-.inventory-art {
-  --accent: var(--mark);
+.hero-actions { display: flex; flex-wrap: wrap; gap: 12px; margin-top: --spacing(9); }
+.hero-actions .button { @apply text-body; min-height: 50px; padding-inline: --spacing(5); gap: 16px; }
+.hero-actions .button-primary { gap: 24px; }
+.parcel-drawing {
   position: absolute;
   width: 54%;
-  right: -3.5%;
+  right: -3.8%;
   color: var(--muted);
+  pointer-events: none;
+}
+.inventory-art { --accent: var(--mark); width: 100%; }
+.parcel-leaders { position: absolute; inset: 0; width: 100%; }
+.parcel-label {
+  @apply font-mono text-eyebrow uppercase;
+  position: absolute;
+  letter-spacing: .06em;
+  color: var(--secondary);
+}
+.parcel-selected { top: 8%; left: 79.5%; transform: translateY(-50%); }
+.parcel-stock { top: 87%; left: 7%; }
+.hero-baseline { display: flex; align-items: center; gap: 28px; padding-bottom: clamp(24px, 3vw, 48px); }
+.hero-baseline a { padding-block: 12px; color: var(--secondary); }
+.hero-baseline svg, .hero-baseline span span { color: var(--accent-text); }
+.hero-scale {
+  height: 9px;
+  flex: 1;
+  background:
+    repeating-linear-gradient(90deg, var(--muted) 0 1px, transparent 1px 80px),
+    repeating-linear-gradient(90deg, var(--border-strong) 0 1px, transparent 1px 8px) center left / 100% 5px no-repeat;
 }
 
-.roadmap .eyebrow { margin-bottom: --spacing(5); gap: --spacing(4); color: var(--secondary); }
-.roadmap .eyebrow::after { content: ""; height: 1px; flex: 1; background: var(--border); }
-.feature-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: --spacing(4); }
-.feature { position: relative; isolation: isolate; padding: --spacing(6); overflow: hidden; }
-.feature::after {
+/* Full-width bands and numbered sections share one editorial measure. */
+.landing-band { background: var(--surface); border-block: 1px solid var(--border); }
+.story-split, .capability-layout {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8%;
+  padding-block: var(--section-space);
+}
+.story-split { align-items: center; }
+.story-split .eyebrow, .capability-layout .eyebrow { color: var(--secondary); }
+:is(.story-split, .capability-layout) .eyebrow span { color: var(--accent-text); }
+:is(.story-split, .capability-layout) .eyebrow span::after { content: " /"; padding-inline-start: 5px; }
+.landing h2 {
+  font-size: var(--story-title);
+  font-weight: 540;
+  line-height: 1.065;
+  letter-spacing: -.052em;
+  text-wrap: balance;
+  margin-top: .4em;
+}
+.problem-story h2 span { color: var(--secondary); }
+.problem-story > div:last-child { max-width: 32rem; }
+.problem-story > div:last-child p:first-child {
+  font-size: clamp(1.25rem, 1.8vw, 1.875rem);
+  line-height: 1.35;
+  letter-spacing: -.03em;
+  text-wrap: pretty;
+}
+.story-detail { margin-top: --spacing(5); }
+.workflow ol { margin-top: --spacing(9); counter-reset: step; }
+.workflow li {
+  counter-increment: step;
+  position: relative;
+  border-top: 1px solid var(--border);
+  padding: 20px 0 20px 48px;
+}
+.workflow li::before {
+  @apply font-mono text-caption;
+  content: counter(step, decimal-leading-zero);
+  color: var(--accent-text);
+  position: absolute;
+  top: 24px;
+  left: 0;
+}
+.workflow h3, .capability-layout dt { @apply text-section; }
+.workflow li p, .capability-layout dd { margin-top: 6px; color: var(--secondary); text-wrap: pretty; }
+.planning-diagram { grid-area: 1 / 1; position: relative; isolation: isolate; }
+.planning-diagram::before {
   content: "";
   position: absolute;
+  inset: 0;
+  background: var(--dots) 0 0 / 12px 12px;
+  mask-image: radial-gradient(ellipse, black 40%, transparent 75%);
   z-index: -1;
-  pointer-events: none;
-  width: 50%;
-  height: 100%;
-  top: 0;
-  right: 0;
-  background: var(--dots) 0 0 / 9px 9px;
-  mask-image: radial-gradient(ellipse at top right, black, transparent 66%);
+}
+.planning-diagram svg { @apply font-mono; width: 100%; color: var(--muted); }
+.planning-diagram figcaption { justify-content: center; }
+.capability-layout { grid-template-columns: 4fr 6fr; }
+.capability-layout dl { border-bottom: 1px solid var(--border-strong); }
+.capability-layout dl > div { border-top: 1px solid var(--border-strong); padding-block: --spacing(6); }
+.capability-layout dt { display: flex; align-items: center; gap: 20px; }
+.capability-layout svg { color: var(--accent-text); }
+.capability-layout dd { margin-left: 43px; }
+.account-access { padding-block: var(--section-space); position: relative; isolation: isolate; }
+.account-access h2 { font-size: min(6vw, 6rem); }
+.account-access::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 0 56%;
+  background: repeating-linear-gradient(118deg, var(--mark) 0 2px, transparent 2px 13px);
+  mask-image: linear-gradient(115deg, transparent 24%, black 95%);
+  z-index: -1;
 }
 
-.feature svg { color: var(--accent-text); }
-.feature h3 { @apply text-section; margin: --spacing(4) 0 --spacing(1.5); }
-.feature p { @apply text-description; color: var(--secondary); text-wrap: pretty; }
-
-@media (width <= 900px) {
-  .feature { padding: --spacing(5); }
-  .feature-grid { gap: --spacing(3); }
-  .hero .intro { width: 94%; }
+@media (width <= 1080px) {
+  .landing-width { width: 92%; }
+  .landing-actions, .account-links { gap: 16px; }
+  .parcel-label { font-size: .625rem; }
+  .story-split, .capability-layout { gap: 5%; }
 }
-
-@media (width <= 740px) {
-  .site-actions .register { display: none; }
-  .site-actions { gap: --spacing(3.5); }
-  .hero { grid-template-columns: 1fr; gap: --spacing(4); padding: --spacing(12) 0 --spacing(7); }
-  .hero .eyebrow { margin-bottom: --spacing(4); }
-  .hero .intro { margin: --spacing(5) 0 --spacing(6); width: auto; }
-  .inventory-art { position: static; width: min(106%, 460px); justify-self: center; }
-  .feature-grid { grid-template-columns: 1fr; }
-  .feature h3 { margin-top: --spacing(3); }
+@media (width <= 980px) {
+  header .product-links, .account-links { display: none; }
+  .landing-menu { display: block; }
+  .hero-actions .button { gap: 12px; padding-inline: 16px; }
+  .hero-stage .intro { max-width: 95%; }
+  .parcel-label, .parcel-leaders { display: none; }
+  .capability-layout { grid-template-columns: 2fr 3fr; }
 }
-
+@media (width <= 760px) {
+  .landing { --story-title: min(10.2vw, 3.375rem); }
+  .landing-width { width: 89%; }
+  .landing-nav, .landing-actions { gap: 10px; }
+  .hero-stage { flex-direction: column; }
+  .hero-copy { width: 100%; padding-block: clamp(44px, 9vw, 68px) 0; }
+  .hero h1 { font-size: min(11.9vw, 5rem); margin-block: .45em; }
+  .hero-stage .intro { max-width: 28em; }
+  .hero-actions { gap: 10px; margin-top: 24px; }
+  .hero-actions .button { @apply text-description; min-height: 46px; gap: 10px; }
+  .hero::before { inset: 36% 0 0; mask-image: radial-gradient(ellipse, black, transparent 72%); }
+  .parcel-drawing { position: relative; right: auto; width: min(109%, 32rem); margin-top: 16px; }
+  .hero-baseline { gap: 16px; }
+  .hero-baseline > span.eyebrow { display: none; }
+  .story-split, .capability-layout { grid-template-columns: 1fr; gap: 32px; }
+  .workflow li { padding-left: 36px; }
+  .workflow li:last-child { padding-bottom: 0; }
+  .planning-diagram { grid-area: auto; width: min(100%, 28rem); justify-self: center; }
+  .capability-layout dt { gap: 13px; }
+  .capability-layout dd { margin-left: 36px; }
+  .account-access h2 { font-size: 9.5vw; }
+  .account-access::before { inset: 0 0 0 55%; mask-image: linear-gradient(115deg, transparent 56%, black); }
+  .account-access .story-detail { max-width: min(85%, 28em); }
+  footer.landing-nav { flex-wrap: wrap; padding-block: 28px; }
+  footer .product-links { order: 1; width: 100%; flex-wrap: wrap; gap: 0 20px; }
+}
 @media (width <= 380px) {
-  .site-actions .sign-in { display: none; }
-  .hero-actions .button { padding-inline: --spacing(4); }
+  .landing-width { width: 91%; }
+  .landing-nav, .landing-actions { gap: 6px; }
+  .landing-actions .theme-control { --option-width: 27px; }
+  .hero-actions .button { padding-inline: 10px; gap: 6px; }
 }
-
 @media (forced-colors: active) {
   .hero h1 span { -webkit-text-fill-color: currentColor; }
 }

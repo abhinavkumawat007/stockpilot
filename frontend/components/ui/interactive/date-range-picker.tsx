@@ -1,5 +1,6 @@
 "use client";
 
+import { useId } from "react";
 import { Button } from "../button";
 import { Input } from "../input";
 import "./interactive.css";
@@ -29,6 +30,7 @@ export function DateRangePicker({ value, onChange, today }: {
   /** ISO calendar date for presets. Otherwise the current UTC day is used. */
   today?: string;
 }) {
+  const endId = useId();
   const error = validateDateRange(value);
   function rangeFor(days: number): DateRange | undefined {
     const end = today ?? new Date().toISOString().slice(0, 10);
@@ -60,8 +62,9 @@ export function DateRangePicker({ value, onChange, today }: {
       </div>
       <div className="interactive-dates">
         <Input label="Start date" type="date" value={value.start} aria-invalid={error ? true : undefined}
+          aria-describedby={error ? endId + "-error" : undefined}
           onChange={(event) => onChange({ ...value, start: event.target.value })} />
-        <Input label="End date" type="date" value={value.end} error={error}
+        <Input id={endId} label="End date" type="date" value={value.end} error={error}
           onChange={(event) => onChange({ ...value, end: event.target.value })} />
       </div>
     </fieldset>

@@ -71,7 +71,15 @@ Verified locally on December 12, 2026.
 - [x] Strict TypeScript, production build and nine targeted Chrome tests passed. Tests covered keyboard and focus behavior, date and file validation, sliders, confirmation, theme compatibility, reduced motion, 320px layouts, and the production 404 and asset checks. ESLint exited successfully with the existing TanStack React Compiler warning.
 - [x] Compared individually gzipped production assets with Phase 2.6A. Home JavaScript and CSS remained at 178.44 KiB and 8.74 KiB. Total emitted JavaScript rose from 253.63 to 255.22 KiB and CSS from 12.47 to 13.13 KiB.
 
-Work stops at Phase 2.6B. The Phase 1 hosted verification items remain open.
+### 2.7 Design system and accessibility audit — verified December 13, 2026
+
+- [x] Audited the Phase 2 design system across the landing, authentication, protected dashboard and showcase pages. Verified the seven requested widths, theme states, keyboard operation and reduced motion. Fixed horizontal keyboard scrolling in WebKit, background accessibility in dropdown menus, and date range error associations.
+- [x] ESLint exited successfully with the existing TanStack React Compiler warning. Strict TypeScript and the production build passed. All 50 Chromium regressions and 26 WebKit checks passed.
+- [x] Ran scoped Chromium axe-core checks on page and overlay states and measured representative text, input and focus contrast. The production showcase returned HTTP 404, and its assets stayed excluded. Dashboards retained authentication, missing-data messages and planned-module indicators.
+- [x] Compared individually gzipped production assets with Phase 2.6B. Total emitted JavaScript and CSS stayed at 255.22 KiB and 13.13 KiB.
+- [ ] Firefox browser coverage remains open. The Playwright binary exits during profile initialization on macOS 27.2.1. Manual assistive technology verification also remains open. See the [audit notes](docs/DESIGN.md#phase-2-design-system-audit).
+
+Work stops at Phase 2.7. The Phase 1 hosted verification items remain open.
 
 ## Later phases
 

@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { ScrollRegion } from "@/components/ui/scroll-region";
 
 export function ChartTable({ columns, rows, caption }: {
   columns: readonly string[];
@@ -8,7 +9,7 @@ export function ChartTable({ columns, rows, caption }: {
   return (
     <details className="chart-data">
       <summary>View data table</summary>
-      <div className="chart-table-scroll" tabIndex={0} role="region" aria-label={caption}>
+      <ScrollRegion className="chart-table-scroll" label={caption}>
         <table>
           <caption className="sr-only">{caption}</caption>
           <thead><tr>{columns.map((name, index) => <th key={index} scope="col">{name}</th>)}</tr></thead>
@@ -19,7 +20,7 @@ export function ChartTable({ columns, rows, caption }: {
             </tr>
           ))}</tbody>
         </table>
-      </div>
+      </ScrollRegion>
     </details>
   );
 }

@@ -40,6 +40,7 @@ test("date presets are inclusive and a reversed custom range is rejected", async
   await start.fill("2026-12-14");
   await expect(lab.getByRole("alert")).toContainText("End date must be on or after the start date.");
   await expect(end).toHaveAttribute("aria-invalid", "true");
+  await expect(start).toHaveAccessibleDescription("End date must be on or after the start date.");
   await end.fill("2026-12-14");
   await expect(lab.getByRole("alert")).toHaveCount(0);
   await expect(lab.getByRole("status")).toContainText("2026-12-14 through 2026-12-14");
@@ -74,6 +75,7 @@ test("dropdown keyboard navigation skips disabled items and restores focus", asy
   await trigger.press("ArrowDown");
   const menu = page.getByRole("menu");
   await expect(menu.getByRole("menuitem", { name: "Duplicate sample" })).toBeFocused();
+  await expect(page.getByRole("main")).toBeVisible();
   await expect(menu.getByRole("menuitem", { name: "Export sample" })).toHaveAttribute("aria-disabled", "true");
   await page.keyboard.press("ArrowDown");
   const discard = menu.getByRole("menuitem", { name: "Discard sample" });
