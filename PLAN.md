@@ -33,7 +33,20 @@ Verified locally on December 12, 2026.
 - [x] Verified dark, light and system themes, reduced motion, keyboard navigation, overlay focus return, field validation and responsive layouts in Chrome. Checked the showcase at 320px, 768px and 1440px. Sampled active text contrast reached at least 5.29:1 in dark and 4.67:1 in light.
 - [x] ESLint, strict TypeScript and the production build passed. All 23 Playwright tests passed across 8 production, 8 component and 7 local-provider account tests. All 30 offline pytest tests passed.
 
-Work stops at Phase 2.2. The Phase 1 hosted verification items remain open.
+### 2.3 Animations and microinteractions — verified December 13, 2026
+
+- [x] Added Motion 15.0.2, a reduced-motion provider, lazy tab layout features and [shared animation presets](docs/DESIGN.md#motion-and-microinteractions). Applied restrained entrances to page content and dashboard cards. The sidebar stays in place.
+- [x] Verified keyboard focus during dialog and drawer transitions, toast dismissal, tab selection, theme changes, hover and press feedback, loading shimmer and reduced motion in Chrome. The development Motion Lab demonstrates locale-aware numerical updates. The protected overview retains its missing-data states.
+- [x] Verified successful ESLint, strict TypeScript, production build and 28 Playwright tests (9 production, 12 component and 7 local-provider account tests). Covered rendering without JavaScript, hydration, responsive widths, production 404 and exclusion of showcase code and styles. Backend tests were outside this frontend-only change.
+- [x] Compared Phase 2.2 and 2.3 production builds by summing individually gzipped files. Home HTML references increased from 178.16 to 178.44 KiB of JavaScript and 7.40 to 8.65 KiB of CSS. Across all emitted chunks, including deferred code, JavaScript increased from 212.09 to 241.18 KiB and CSS from 10.68 to 11.93 KiB. These estimates exclude fonts and HTML.
+
+### 2.4 Sidebar and navigation refinement — verified December 13, 2026
+
+- [x] Refined navigation spacing, group dividers, the orange active state, breadcrumb and mobile drawer. Preserved the existing destinations and planned-module indicators.
+- [x] Verified server-rendered sidebar preference persistence, collapsed tooltips, mobile keyboard focus and drawer dismissal, dark and light themes, reduced motion and mobile widths down to 320px in Chrome.
+- [x] ESLint, strict TypeScript and 10 targeted Playwright tests passed. The tests covered dashboard and account flows with the isolated local provider and the shared tooltip in the component showcase.
+
+Work stops at Phase 2.4. The Phase 1 hosted verification items remain open.
 
 ## Later phases
 

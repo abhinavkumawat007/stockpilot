@@ -52,6 +52,9 @@ Use Tailwind’s 4px spacing unit, 16px grid gaps and 22px default panel padding
 - Use the 2px focus ring for keyboard navigation. The appearance fieldset accepts Tab and arrow keys. The mobile sheet traps focus while open and restores it on dismissal.
 - Use 140ms control transitions and 180ms layout transitions. Reduced motion disables transitions, animations and the action arrow movement.
 - The sidebar switches to a sheet at 980px. The home hero stacks at 740px and dashboard summary cards stack at 600px. Keep long labels legible and test down to 320px.
+- The desktop sidebar is 248px expanded and 68px collapsed. A dashboard-scoped preference cookie supplies the initial render state. The width transition uses the shared layout duration and respects reduced motion.
+- The collapsed rail keeps accessible names for each entry. Overview shows a tooltip on hover or keyboard focus. Planned modules expose their names and status to screen readers and show hover tooltips without adding links or tab stops. Use the orange accent and `aria-current="page"` on the active destination.
+- On mobile, the drawer has a separate scroll area for navigation, with the brand, close control and planned-module legend in view. Escape returns focus to the opener. Selecting Overview moves focus to the main content, and widening past 980px closes the drawer and focuses the desktop toggle.
 - Check normal text at 4.5:1 or higher and large text, control boundaries and focus indicators at 3:1 or higher. The light canvas needs darker muted text than #71717A. Small orange links use the stronger foreground token.
 - Future charts should read `--chart-series`, `--chart-comparison`, `--chart-grid`, `--chart-label`, `--chart-positive` and `--chart-negative` when the resolved theme changes. Include units, dates, accessible summaries and uncertainty when data becomes available.
 
@@ -82,3 +85,28 @@ Import from [components/dashboard](../frontend/components/dashboard). `PageHeade
 - `MetricCard` accepts a value, icon, signed percentage change, comparison, trend direction and sparkline slot. Zero is valid. Missing values display a dash with a reason and suppress trends. Loading renders `MetricCardSkeleton`.
 - `ChartCard` accepts header actions, filters and child content without a charting dependency. It displays loading, error, empty or content in that order. Use `EmptyState` to explain missing inputs and `ErrorState` for failures. Supply a retry handler only when an operation can be repeated.
 - Keep sample values out of the protected overview. Its metric and forecast panels explain the missing inputs. Connectivity badges reflect the existing service checks.
+
+## Motion and microinteractions
+
+[Motion Lab](http://localhost:3000/dev/components) is the last section of the development showcase. Use **Update sample** to change all four formats and the progress bar. Choose a preset with the arrow keys, replay it, or toggle the skeletons. The motion badge follows the operating system preference. The existing sheet, dialog, toast and feedback examples share this section.
+
+### Choosing an animation
+
+Use the [animation utilities](../frontend/components/animations/) with the Phase 2.1 theme tokens. Leave pages as Server Components. The root `AnimationProvider` sets `MotionConfig reducedMotion="user"`. Tabs load their layout features through `LazyMotion` only where a tab list is mounted. Radix continues to manage selection, focus and dismissal.
+
+| Interaction | Implementation |
+| --- | --- |
+| Page and card entrances | `motion-rise` moves 5px. `motion-scale` starts at 98.5%. Both start at 80% opacity and settle in 220ms. `motion-stagger` offsets direct children by 24ms, capped at 48ms. Keep these off the navigation shell. |
+| Visibility | `motion-fade` and `motion-fade-out` are for transient content. Remove exiting elements after completion. Keep important content visible in the server markup. |
+| Controls | Use the 140ms control transition, 180ms layout transition and 80ms press response. Only opt a `Card` into `interactive` styling if it contains a real action. Hover elevation conveys no additional functionality. |
+| Selection | The active tab underline uses a damped spring scoped to its list. The appearance indicator moves between the three native radios with a CSS transform. |
+| Overlays | Use distinct CSS keyframes for Radix open and closed states. The dialog scales around its center. Sheets follow their opening edge. Exits take 150ms. Toast dismissal waits for the actual exit animation before advancing the queue. |
+| Loading | Only active skeletons shimmer. The visible progress fill scales over a stationary native progress control. Forced colors use the native indicator. |
+
+### Numbers and reduced motion
+
+`AnimatedNumber` accepts a finite numeric `value`, an explicit `locale` (default `en-US`), `format` options for `Intl.NumberFormat` and a `duration` in seconds (default 0.55). Pass a fraction for percentage formatting. The first render shows the formatted value. Later changes animate from the current frame. The animation engine loads only on an eligible update. Tabular figures and the final label reserve the target width. Assistive technology receives the final label without intermediate frames.
+
+Use `animateValue` on `MetricCard` to opt numeric values into this behavior. Formatted strings, missing values and loading placeholders stay static. The protected overview has no sample counters.
+
+CSS respects `prefers-reduced-motion` and the React subscription responds to live preference changes. Reduced motion skips counters, movement and shimmer while preserving indicators, focus rings, control states and loading announcements. Keep animation tests tied to completion events, rendered values and focus.
