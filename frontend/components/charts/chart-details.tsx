@@ -26,11 +26,23 @@ export function ChartTable({ columns, rows, caption }: {
 }
 
 export function ChartLegend({ items }: {
-  items: readonly { label: string; mark: "solid" | "dashed" | "band" | "point" }[];
+  items: readonly {
+    label: string;
+    mark: "solid" | "dashed" | "band" | "point";
+    toggle?: { pressed: boolean; flip: () => void };
+  }[];
 }) {
   return (
     <ul className="chart-key" aria-label="Chart legend">
-      {items.map(({ label, mark }) => <li key={label}><span aria-hidden data-mark={mark} />{label}</li>)}
+      {items.map(({ label, mark, toggle }) => (
+        <li key={label}>
+          {toggle ? (
+            <button type="button" aria-pressed={toggle.pressed} onClick={toggle.flip}>
+              <span aria-hidden data-mark={mark} />{label}
+            </button>
+          ) : <><span aria-hidden data-mark={mark} />{label}</>}
+        </li>
+      ))}
     </ul>
   );
 }

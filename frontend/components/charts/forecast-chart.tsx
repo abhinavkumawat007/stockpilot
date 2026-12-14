@@ -48,19 +48,58 @@ function intervalBand(data: readonly ForecastPoint[], theme: ChartTheme): Custom
   };
 }
 
-export function ForecastChart({ data, summary, valueLabel }: ChartDescription & { data: readonly ForecastPoint[] }) {
+type Series = "actual" | "predicted" | "interval";
+
+export function ForecastChart({ data, summary, valueLabel, reporting }: ChartDescription & {
+  data: readonly ForecastPoint[];
+  /** Use the host's historical range and expose plot visibility controls. */
+  reporting?: { historyLabel: string; forecastLabel: string; forecastStart?: number };
+}) {
   const [recent, setRecent] = useState(false);
+  const [hidden, setHidden] = useState<ReadonlySet<Series>>(() => new Set());
+  const historyLabel = reporting?.historyLabel ?? "History";
+  const forecastLabel = reporting?.forecastLabel ?? "Forecast";
+  const start = reporting?.forecastStart;
   const ordered = useMemo(() => data
     .filter(({ timestamp }) => Number.isFinite(new Date(timestamp).getTime()))
     .sort((a, b) => a.timestamp - b.timestamp), [data]);
   const visible = useMemo(() => recent ? ordered.slice(-7) : ordered, [ordered, recent]);
   const showInterval = ordered.some(validInterval);
+  const hasHistory = visible.some((point) => point.actual !== undefined);
+  const historyColumn = !reporting || hasHistory;
+  const forecastColumn = !reporting || visible.some((point) => point.predicted !== undefined);
+  const cutoff = start === undefined || !hasHistory ? -1 : visible.findIndex(({ timestamp }) => timestamp === start);
+
+  function legendToggle(series: Series) {
+    if (!reporting) return undefined;
+    return {
+      pressed: !hidden.has(series),
+      flip: () => setHidden((current) => {
+        const next = new Set(current);
+        if (!next.delete(series)) next.add(series);
+        return next;
+      }),
+    };
+  }
+
+  function cell(value: number | null | undefined) {
+    return reporting && value === undefined ? "Outside period" : chartNumber(value);
+  }
+
   const options = useCallback((theme: ChartTheme, compact: boolean): ChartOption => {
     const axis = categoryAxis(theme, visible.map(({ timestamp }) => String(timestamp)), compact ? 48 : 72);
+    const [history, forecast] = forecastLines(visible, theme);
     return {
       grid: { left: 48, right: 24, top: 20, bottom: 36 },
       xAxis: { ...axis,
         boundaryGap: false,
+        splitLine: cutoff >= 0 ? {
+          show: true,
+          showMinLine: false,
+          showMaxLine: cutoff === visible.length - 1,
+          interval: (index: number) => index === cutoff,
+          lineStyle: { color: theme.label, type: "dashed" },
+        } : undefined,
         axisLabel: {
           ...axis.axisLabel,
           formatter: (value: string) => chartDate(Number(value), true),
@@ -73,27 +112,30 @@ export function ForecastChart({ data, summary, valueLabel }: ChartDescription & 
           const item = Array.isArray(params) ? params[0] : params;
           const point = item && visible[item.dataIndex];
           if (!point) return "";
-          const bounds = validInterval(point);
+          const bounds = hidden.has("interval") ? undefined : validInterval(point);
           return chartTooltip(chartDate(point.timestamp), [
-            ["History", chartNumber(point.actual)],
-            ["Forecast", chartNumber(point.predicted)],
+            ...(historyColumn && !hidden.has("actual") && (cutoff < 0 || point.actual !== undefined)
+              ? [[historyLabel, chartNumber(point.actual)] as const] : []),
+            ...(forecastColumn && !hidden.has("predicted") && (cutoff < 0 || point.predicted !== undefined)
+              ? [[forecastLabel, chartNumber(point.predicted)] as const] : []),
             ...(bounds ? [["Interval", bounds.map(chartNumber).join(" to ")] as const] : []),
           ]);
         },
       },
       series: [
-        ...(showInterval ? [intervalBand(visible, theme)] : []),
-        ...forecastLines(visible, theme),
+        ...(showInterval && !hidden.has("interval") ? [intervalBand(visible, theme)] : []),
+        ...(historyColumn && !hidden.has("actual") ? [history] : []),
+        ...(forecastColumn && !hidden.has("predicted") ? [forecast] : []),
       ],
     };
-  }, [visible, showInterval]);
+  }, [visible, showInterval, cutoff, hidden, historyColumn, forecastColumn, historyLabel, forecastLabel]);
 
   if (!ordered.some((point) => finite(point.actual) || finite(point.predicted))) return <EmptyState />;
 
   return (
     <figure className="chart-figure">
       <figcaption className="chart-summary">{summary} · {valueLabel}</figcaption>
-      {ordered.length > 7 && (
+      {!reporting && ordered.length > 7 && (
         <div className="chart-range">
           <Select label="Date range" value={recent ? "recent" : "all"} onChange={(event) => setRecent(event.target.value === "recent")}>
             <option value="all">All dates</option>
@@ -101,18 +143,23 @@ export function ForecastChart({ data, summary, valueLabel }: ChartDescription & 
           </Select>
         </div>
       )}
+      {start !== undefined && <p className="chart-summary forecast-cutoff">Forecast starts {chartDate(start)}</p>}
       <ChartLegend items={[
-        { label: "History", mark: "solid" },
-        { label: "Forecast", mark: "dashed" },
-        ...(showInterval ? [{ label: "Prediction interval", mark: "band" } as const] : []),
+        ...(historyColumn ? [{ label: historyLabel, mark: "solid", toggle: legendToggle("actual") } as const] : []),
+        ...(forecastColumn ? [{ label: forecastLabel, mark: "dashed", toggle: legendToggle("predicted") } as const] : []),
+        ...(showInterval ? [{
+          label: reporting ? "Prediction bounds" : "Prediction interval", mark: "band", toggle: legendToggle("interval"),
+        } as const] : []),
       ]} />
       <EChart options={options} />
       <ChartTable caption={`${valueLabel} by date`}
-        columns={["Date (UTC)", "History", "Forecast", ...(showInterval ? ["Lower", "Upper"] : [])]}
+        columns={["Date (UTC)", ...(historyColumn ? [historyLabel] : []), ...(forecastColumn ? [forecastLabel] : []),
+          ...(showInterval ? ["Lower", "Upper"] : [])]}
         rows={visible.map((point) => {
           const bounds = validInterval(point);
-          return [chartDate(point.timestamp), chartNumber(point.actual), chartNumber(point.predicted),
-            ...(showInterval ? [chartNumber(bounds?.[0]), chartNumber(bounds?.[1])] : [])];
+          const bound = (value: number | undefined) => cell(point.predicted === undefined ? undefined : value ?? null);
+          return [chartDate(point.timestamp), ...(historyColumn ? [cell(point.actual)] : []),
+            ...(forecastColumn ? [cell(point.predicted)] : []), ...(showInterval ? [bound(bounds?.[0]), bound(bounds?.[1])] : [])];
         })}
       />
     </figure>

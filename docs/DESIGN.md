@@ -440,7 +440,7 @@ When authorized data becomes available, populate each slot independently. Verify
 
 Run `npm run dev` in `frontend`. Choose **Open Dashboard Lab** in the component showcase or visit [the populated preview](http://localhost:3000/dev/components?lab=dashboard). The [development branch](../frontend/app/dev/components/page.tsx) imports the [lab](../frontend/app/dev/components/dashboard-lab.tsx) only for this query. It uses the same overview with an explicit sample workspace and illustrative data label. It has its own return link and theme switcher, with no account or service requests.
 
-**Sales dates** opens the shared `DateRangePicker` in a keyboard-accessible dialog. The inclusive UTC range filters the November 2026 sample sales, summary and table. Dates outside the sample produce an empty chart when there is no overlap. The inventory snapshot stays fixed. The existing ECharts `LineChart` and `HorizontalBarChart` include expandable tables. Horizontal risk bars keep all five category names legible at 320px. The illustrative quantities and activity are fixed examples. No forecasting, risk scoring or ordering logic runs.
+**Sales dates** opens the shared `DateRangePicker` in a keyboard-accessible dialog. The inclusive UTC range filters the November 2026 sample sales, summary and table. The December forecast horizon and inventory snapshot stay fixed. The [Demand intelligence panel](#demand-intelligence) uses `ForecastChart` for both sales-only and forecast views so changes keep the same plot instance. The existing `HorizontalBarChart` keeps all five risk category names legible at 320px.
 
 ### KPI definitions and comparisons
 
@@ -499,3 +499,35 @@ The updated captures use the local account provider, reduced motion and the same
 | Protected overview, mobile | [Mobile](screenshots/phase-4.2/mobile-dark.png) | [Mobile](screenshots/phase-4.2/mobile-light.png) |
 | Dashboard Lab, desktop | [Desktop](screenshots/phase-4.2/lab-desktop-dark.png) | [Desktop](screenshots/phase-4.2/lab-desktop-light.png) |
 | Dashboard Lab, mobile | [Mobile](screenshots/phase-4.2/lab-mobile-dark.png) | [Mobile](screenshots/phase-4.2/lab-mobile-light.png) |
+
+### Demand intelligence
+
+The protected overview shows the original parcel illustration and explains the required inputs. The Dashboard Lab offers **Sales only**, **Sales and forecast**, **Forecast with bounds**, and loading, unavailable and error previews. The December 1–10 forecast is illustrative. Choose a category, then a product if needed. Changing the category clears the product selection. When the selected sales window is empty, the forecast can still appear independently.
+
+The plot uses a solid line for recorded sales and a dashed line for forecasts. Optional bounds appear as a shaded band. When both periods are shown, the first forecast date has a vertical line and a text label. Keyboard-operable legend buttons toggle the layers. The totals and **View data table** retain all values in the current filters. Pointer tooltips show dates, visible values and bounds. The table distinguishes missing values from dates outside a series' period. At 320px the filters stack and wide tables scroll within the card.
+
+#### Data contract and calculations
+
+Product and category IDs identify the selected scope. Historical records carry UTC calendar dates and unit sales. A forecast run carries its generation date, inclusive horizon, target and optional model ID and evaluation metadata. Evaluation metadata identifies its own reporting window and metric, with MAE in units or WAPE in percent. Typed panel states cover ready, loading, unavailable and error. [Demand analytics contract](../frontend/lib/demand-analytics.ts)
+
+- Historical sales count fulfilled units and can be limited by available stock. An estimate of unconstrained demand is a separate quantity. A model's future forecast must declare whether its target is unit sales or unconstrained demand.
+- Supply at most one reading per product, series and UTC date. Invalid dates and observations outside their source period are ignored. A duplicate invalidates that product's reading for the day. An explicit zero is an observation. A missing, invalid or null reading leaves a gap.
+- Product and category filters intersect. A daily total requires a valid reading for every selected product. Period totals sum the complete days and show their coverage. The November aggregate covers 29 of 30 days because one sample reading is missing.
+- A forecast starts on or after its generation date and after the historical source period. Selecting a different historical range leaves its horizon intact. The view omits dates between the displayed periods. Bounds must bracket the forecast and leave visible gaps where missing. The application displays per-product bounds for a single product. A combined interval would require a separately validated forecast for that scope.
+
+Future FastAPI integration should verify the Supabase identity and authorize the workspace and selected resources. Validate units, dates, bounds and model metadata at the API boundary. Supply bounded reporting windows and one compatible forecast run for the selection. Use the existing versioned API. The protected overview currently renders the unavailable state without a chart engine.
+
+#### Phase 4.3 verification
+
+ESLint, strict TypeScript and the production build passed on December 14, 2026. ESLint reported the existing TanStack warning. All 18 targeted tests passed in each of Chromium and WebKit, including three pure analytics tests per run. The authenticated tests used a loopback provider. Tests checked missing and zero data, date boundaries, filtering, legend and tooltip behavior, cutoff rendering, chart resizing and disposal, themes, reduced motion and production exclusion.
+
+The production dashboard entry remained at 214.57 KiB JavaScript and 13.36 KiB CSS, individually gzipped. Total emitted browser assets changed from 530.11 to 530.15 KiB of JavaScript and 21.38 to 21.44 KiB of CSS. The production showcase returned HTTP 404 with and without the Dashboard Lab query. The asset scan found no demand lab fixtures or lab-only styles.
+
+Chromium axe-core reported zero violations in ten sampled states. The screenshots use reduced motion. The protected captures use the loopback account provider with external service requests blocked. The populated captures show the illustrative bounds for the Socket set.
+
+| View | Dark | Light |
+| --- | --- | --- |
+| Protected overview, desktop | [Desktop](screenshots/phase-4.3/desktop-dark.png) | [Desktop](screenshots/phase-4.3/desktop-light.png) |
+| Protected overview, mobile | [Mobile](screenshots/phase-4.3/mobile-dark.png) | [Mobile](screenshots/phase-4.3/mobile-light.png) |
+| Dashboard Lab, desktop | [Desktop](screenshots/phase-4.3/lab-desktop-dark.png) | [Desktop](screenshots/phase-4.3/lab-desktop-light.png) |
+| Dashboard Lab, mobile | [Mobile](screenshots/phase-4.3/lab-mobile-dark.png) | [Mobile](screenshots/phase-4.3/lab-mobile-light.png) |

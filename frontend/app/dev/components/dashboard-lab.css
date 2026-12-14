@@ -15,11 +15,29 @@
 }
 .dashboard-lab > header a:hover { color: var(--accent-text); }
 .lab-snapshot label { color: var(--secondary); }
-.dashboard-lab .overview-demand .chart-summary {
+.dashboard-lab .overview-demand .chart-figure > figcaption {
   padding-left: --spacing(2.5);
   border-left: 2px solid var(--accent);
   color: var(--text);
 }
+.lab-demand-filters {
+  display: grid;
+  width: 100%;
+  gap: --spacing(2);
+  grid-template-columns: 1.3fr repeat(2, minmax(0, 1fr));
+}
+.lab-demand-totals {
+  display: flex;
+  flex-wrap: wrap;
+  gap: --spacing(3) --spacing(6);
+  margin-bottom: --spacing(4);
+}
+.lab-demand-totals dt { @apply text-caption text-secondary-foreground; }
+.lab-demand-totals dd { @apply font-mono tabular-nums; }
+.lab-demand-totals small { @apply text-caption text-secondary-foreground; display: block; }
+.lab-demand-content .forecast-cutoff { margin-top: --spacing(1); }
+.dashboard-lab .overview-demand .chart-table-scroll { overflow: auto; }
+.dashboard-lab .overview-demand .chart-data table { min-width: max-content; }
 .dashboard-lab .overview-demand .chart-figure { display: flex; flex-direction: column; }
 .dashboard-lab .overview-demand .echart-plot { height: clamp(14rem, 26cqi, 20rem); flex-grow: 1; }
 .dashboard-lab .overview-risk .echart-plot { height: 10.5rem; }
@@ -48,6 +66,13 @@
   .lab-movements li { grid-template-columns: minmax(0, 1fr) auto; }
   .lab-movements strong { grid-area: 1 / 2; }
   .lab-movements time { text-align: right; }
+}
+@container overview (width < 33rem) {
+  .lab-demand-filters { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .lab-demand-filters > :first-child { grid-column: 1 / -1; }
+}
+@container overview (width < 24rem) {
+  .lab-demand-filters { grid-template-columns: minmax(0, 1fr); }
 }
 @media (width < 32rem) {
   .dashboard-lab > header { flex-wrap: wrap; }

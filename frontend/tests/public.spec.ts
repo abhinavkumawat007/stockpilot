@@ -102,6 +102,10 @@ test("the development showcase is unavailable and excluded from production asset
     /All examples use sample data|preview-bars|Motion Lab|lab-steps|Chart Lab|Demand forecast example|chart-lab-advanced|Product ranking example|North led the sample locations|Data Table Lab|data-table-shell|getToggleAllPageRowsSelectedHandler|Interactive Controls Lab|interactive-lab-grid|Sample resets completed|Dashboard Lab|dashboard-lab|lab-suggestions|LED workshop strip|Sample sales dates|October KPI snapshot|118460/.test(readFileSync(join(assets, file), "utf8")),
   );
   expect(leaks).toEqual([]);
+  const labFiles = chunks.filter((file) =>
+    /Demand preview|Illustrative forecast generated|lab-demand-filters/.test(readFileSync(join(assets, file), "utf8")),
+  );
+  expect(labFiles).toEqual([]);
 });
 
 async function expectStaticWorkflow(workflow: Locator) {

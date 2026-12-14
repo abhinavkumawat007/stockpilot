@@ -38,6 +38,20 @@
   color: var(--chart-label);
 }
 .chart-key li { display: inline-flex; gap: --spacing(1.5); align-items: center; }
+.chart-key button {
+  display: inline-flex;
+  gap: --spacing(1.5);
+  align-items: center;
+  padding: --spacing(1) --spacing(2);
+  min-height: 30px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-inset);
+  color: var(--text);
+  background: var(--elevated);
+}
+.chart-key button[aria-pressed="false"] { background: transparent; color: var(--muted); }
+.chart-key button[aria-pressed="false"] [data-mark] { opacity: .4; }
+.chart-key button [data-mark] { flex: none; }
 .chart-key [data-mark] { width: 16px; border-top: 2px solid var(--chart-series); }
 .chart-key [data-mark="dashed"] { border-top: 2px dashed var(--chart-comparison); }
 .chart-key [data-mark="band"] {

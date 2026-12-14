@@ -144,7 +144,14 @@ Verified locally on December 12, 2026.
 - [x] ESLint completed with the existing TanStack warning. Strict TypeScript and the production build passed. The full Chromium run passed 82 checks, and the targeted WebKit run passed 18. Ten sampled Chromium axe-core scans reported no violations.
 - [x] Dashboard entry JavaScript increased by 1.56 KiB to 214.57 KiB gzipped. CSS increased by 0.17 KiB to 13.36 KiB. No dependencies added.
 
-Work stops at Phase 4.2. The remaining dashboard work, Phase 1 hosted verification and the open Phase 2.7 audit items remain outstanding.
+### 4.3 Interactive demand analytics and forecasting charts — verified December 14, 2026
+
+- [x] Added [typed sales and forecast contracts](docs/DESIGN.md#demand-intelligence), separate reporting and forecast windows, filter-aware totals and observation coverage. Preserved genuine zeros and missing data.
+- [x] Extended Dashboard Lab with illustrative forecasts, optional product bounds, date and product filters, interactive legends and loading, unavailable and error previews. The protected overview retains the parcel illustration and disabled controls.
+- [x] ESLint, strict TypeScript and the production build passed with the existing TanStack warning. Chromium and WebKit passed 18 targeted checks each. Ten sampled Chromium axe scans found no violations. Reviewed desktop and mobile captures in both themes.
+- [x] Verified the showcase returned 404 with and without the lab query. Dashboard JS and CSS stayed at 214.57 and 13.36 KiB gzipped. No dependencies added.
+
+Work stops at Phase 4.3. Authorized data integration, the remaining dashboard work and the open accessibility and hosted account checks remain outstanding.
 
 ## Later phases
 

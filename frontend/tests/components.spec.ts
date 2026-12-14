@@ -28,7 +28,9 @@ test("Dashboard Lab labels its sample snapshot and scopes sales dates to demand"
   const demand = page.getByRole("article", { name: "Demand intelligence" });
   const risk = page.getByRole("article", { name: "Stockout risk" });
   await expect(demand.locator(".echart-plot svg")).toBeVisible();
-  await expect(demand.locator("figcaption")).toContainText("4,225 units sold");
+  await expect(demand.locator("dt").getByText("Recorded sales", { exact: true })).toBeVisible();
+  await expect(demand.getByText("4,113 units")).toBeVisible();
+  await expect(demand.getByText("29 of 30 days covered")).toBeVisible();
   await expect(page.locator(".health-legend dd")).toHaveText(["216", "26", "6"]);
   await page.getByRole("radio", { name: "Light" }).press("Space");
   for (const width of [1440, 768, 390, 320]) {
@@ -48,7 +50,7 @@ test("Dashboard Lab labels its sample snapshot and scopes sales dates to demand"
   await expect(dates).toBeFocused();
   await demand.getByText("View data table").press("Enter");
   await expect(demand.getByRole("row")).toHaveCount(8);
-  await expect(demand.getByRole("rowheader").first()).toHaveText("Nov 24");
+  await expect(demand.getByRole("rowheader").first()).toHaveText("Nov 24, 2026");
   await expect(page.getByRole("article", { name: "Products", exact: true })).toContainText("248");
   await dates.press("Enter");
   await dialog.getByLabel("Start date").fill("2026-12-01");
@@ -57,6 +59,87 @@ test("Dashboard Lab labels its sample snapshot and scopes sales dates to demand"
   await dialog.getByRole("button", { name: "Apply dates" }).press("Enter");
   await expect(demand.getByText("No sample sales in this range")).toBeVisible();
   await expect(risk.locator(".echart-plot svg")).toBeVisible();
+});
+
+test("Demand intelligence filters one plot, toggles series and preserves the complete table", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/dev/components?lab=dashboard");
+  const panel = page.getByRole("article", { name: "Demand intelligence" });
+  const plot = panel.locator(".echart-plot");
+  const svg = plot.locator("svg");
+  await expect(svg).toBeVisible();
+  const instance = await plot.getAttribute("_echarts_instance_");
+  const view = panel.getByLabel("Demand preview");
+  await view.selectOption("bounds");
+  await expect(panel.getByText("Forecast starts Dec 1, 2026")).toBeVisible();
+  await expect(panel.getByText("Select one product to see its illustrative bounds.")).toBeVisible();
+  await expect(panel.getByRole("button", { name: "Prediction bounds" })).toHaveCount(0);
+  await panel.getByLabel("Category", { exact: true }).selectOption("tools");
+  await expect(panel.getByLabel("Product", { exact: true }).locator("option")).toHaveText(["All products", "Socket set", "Bit driver"]);
+  await panel.getByLabel("Product", { exact: true }).selectOption("socket");
+  const interval = panel.getByRole("button", { name: "Prediction bounds" });
+  const forecast = panel.getByRole("button", { name: "Illustrative forecast" });
+  await expect(interval).toHaveAttribute("aria-pressed", "true");
+  await expect(svg.locator("path[fill-opacity='0.2']").first()).toBeAttached();
+  await expect.poll(() => svg.locator("path[stroke-dasharray]").evaluateAll((paths) =>
+    paths.filter((path) => /^M([\d.]+) [\d.]+L\1 [\d.]+$/.test(path.getAttribute("d") ?? "")).length)).toBe(1);
+  await plot.hover({ position: { x: Math.round((await plot.boundingBox())!.width * .9), y: 90 } });
+  await expect(svg.getByText(/Illustrative forecast: \d/)).toBeVisible();
+  await expect(svg.getByText(/Interval: \d+ to \d+/)).toBeVisible();
+  await interval.press("Space");
+  await expect(interval).toHaveAttribute("aria-pressed", "false");
+  await expect(svg.locator("path[fill-opacity='0.2']")).toHaveCount(0);
+  await forecast.press("Space");
+  await expect(forecast).toHaveAttribute("aria-pressed", "false");
+  await panel.getByText("View data table").press("Enter");
+  const table = panel.getByRole("table");
+  await expect(table.getByRole("row", { name: /^Nov 5, / }).getByRole("cell", { name: "0", exact: true })).toBeVisible();
+  await expect(table.getByRole("row", { name: /^Dec 1, / })).toContainText("Outside period");
+  await expect(table.getByRole("row", { name: /^Dec 4, / }).getByRole("cell", { name: "Missing", exact: true })).toHaveCount(2);
+  await expect(table.getByRole("row")).toHaveCount(41);
+  await expect(plot).toHaveAttribute("_echarts_instance_", instance!);
+  await page.emulateMedia({ colorScheme: "light" });
+  await page.getByRole("radio", { name: "System" }).press("Space");
+  await expect(page.locator("html")).toHaveClass(/\blight\b/);
+  await page.emulateMedia({ colorScheme: "dark" });
+  await expect(page.locator("html")).toHaveClass(/\bdark\b/);
+  await page.setViewportSize({ width: 320, height: 780 });
+  await expect.poll(async () => Number(await svg.getAttribute("width"))).toBeLessThan(320);
+  await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
+  await expect(plot).toHaveAttribute("_echarts_instance_", instance!);
+  await page.getByRole("button", { name: "Sales dates" }).press("Enter");
+  const dates = page.getByRole("dialog", { name: "Sample sales dates" });
+  await dates.getByLabel("Start date").fill("2026-12-01");
+  await dates.getByLabel("End date").fill("2026-12-05");
+  await dates.getByRole("button", { name: "Apply dates" }).press("Enter");
+  await expect(table.getByRole("row")).toHaveCount(11);
+  await expect(table.getByRole("columnheader", { name: "Recorded sales" })).toHaveCount(0);
+  await expect(plot).toHaveAttribute("_echarts_instance_", instance!);
+  await panel.getByLabel("Category", { exact: true }).selectOption("storage");
+  await expect(panel.getByText("No sample sales in this range")).toBeVisible();
+  await expect(plot).toHaveCount(0);
+});
+
+test("Demand intelligence shows loading, unavailable and error and disposes the plot", async ({ page }) => {
+  await page.goto("/dev/components?lab=dashboard");
+  const panel = page.getByRole("article", { name: "Demand intelligence" });
+  const plot = panel.locator(".echart-plot");
+  await expect(plot.locator("svg")).toBeVisible();
+  const oldPlot = await plot.elementHandle();
+  const view = panel.getByLabel("Demand preview");
+  await view.selectOption("loading");
+  await expect(panel).toHaveAttribute("aria-busy", "true");
+  await expect(plot).toHaveCount(0);
+  expect(await oldPlot?.getAttribute("_echarts_instance_")).toBe("");
+  await oldPlot?.dispose();
+  await view.selectOption("unavailable");
+  await expect(panel.getByText("No forecast yet")).toBeVisible();
+  await view.selectOption("error");
+  await expect(panel.getByRole("alert")).toContainText("The sales and forecast data could not be loaded");
+  await view.selectOption("forecast");
+  await expect(plot.locator("svg")).toBeVisible();
+  await expect(panel.getByRole("button", { name: "Prediction bounds" })).toHaveCount(0);
 });
 
 test("Dashboard Lab shows exact accessible values, semantic trends and reduced-motion snapshot updates", async ({ page }) => {
