@@ -27,7 +27,7 @@ Health reports process availability. Readiness runs SELECT 1 through SQLAlchemy 
 
 The unused private-route dependency in `app/core/auth.py` resolves the key ID against the configured project's [JWKS](https://supabase.com/docs/guides/auth/jwts), with a bounded timeout and cached keys. It requires a verified ES256 or RS256 signature, expiration, project issuer, matching audience and UUID subject. Missing configuration and unavailable signing service fail closed. No shared JWT secret is needed. Identity alone grants no access to a workspace.
 
-Future migrations should introduce a Supabase subject to profile mapping, workspaces and memberships first. Products, categories, suppliers, inventory movements, sales, purchase orders, forecasts and recommendations should carry a workspace key. Enforce membership and permissions for every operation and use workspace-scoped foreign keys. Avoid exposing any private endpoints before those checks and cross-workspace tests exist.
+Phase 5.1 adds single-owner workspaces linked to the Supabase subject, categories, products, balances and movements. Composite foreign keys enforce workspace-scoped references. Future inventory routes must authorize the verified identity against the workspace. The schema, transaction requirements and migration instructions are in the [inventory database design](INVENTORY_DATABASE.md).
 
 ## Future data science
 

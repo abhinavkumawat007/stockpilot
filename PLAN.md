@@ -171,11 +171,21 @@ Verified locally on December 12, 2026.
 - [x] ESLint, strict TypeScript, production build and Git diff checks passed. Chromium passed all 91 checks in the full frontend run. WebKit passed 18 representative checks. Six scoped axe scans found no violations.
 - [x] Production returned 404 for the showcase and lab query and excluded their fixtures. Dashboard JavaScript grew by 0.03 KiB gzipped and CSS was unchanged.
 
-Phase 4 is closed. Phase 5 implementation, hosted account checks, Firefox coverage and manual screen-reader verification remain open.
+Phase 4 is closed. Hosted account checks, Firefox coverage and manual screen-reader verification remain open.
+
+## 5. Inventory management
+
+### 5.1 PostgreSQL inventory database foundation
+
+- [x] Added workspace ownership, categories, products, one balance per product and stock movements in [revision 0002_inventory](backend/migrations/versions/0002_inventory.py). Composite keys restrict category, product and actor references to the same workspace.
+- [x] Verified PostgreSQL 17.12 connectivity before applying the additive migration to the existing local Compose database. Upgraded from `0001_baseline`, found no Alembic model drift and confirmed API readiness with empty inventory tables.
+- [x] Verified a fresh upgrade and a disposable downgrade/re-upgrade. The migration test preserved an unrelated existing record. All 37 backend tests passed, including seven PostgreSQL integration tests. The CI backend job enables those tests against its isolated PostgreSQL service.
+- [x] Documented [schema, authorization and ledger requirements](docs/INVENTORY_DATABASE.md), including integer base quantities, exact decimal costs, restrictive deletes and the dashboard data mapping.
+
+Work stops at Phase 5.1. Workspace provisioning, authorized inventory endpoints and transactional movement posting remain open.
 
 ## Later phases
 
-5. Inventory management with authenticated workspace authorization
 6. Data science pipeline and chronological feature preparation
 7. Machine learning, rolling evaluation and model comparison
 8. Forecasting integration

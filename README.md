@@ -1,8 +1,8 @@
-# StockPilot · Phase 1
+# StockPilot
 
 **Predict demand. Prevent stockouts. Optimize inventory.**
 
-StockPilot is an inventory and demand planning application for retailers. The foundation includes Supabase email accounts, a protected workspace, theme preferences, and live API and PostgreSQL checks. Inventory imports, business tables, analytics and model training are planned. The overview shows empty states until there is data.
+StockPilot is an inventory and demand planning application for retailers. The foundation includes Supabase email accounts, a protected dashboard, theme preferences and live API and PostgreSQL checks. The inventory schema is migration-managed. Inventory operations and data connections remain planned, and the overview shows empty states until there is authorized business data.
 
 ## Requirements
 
@@ -116,7 +116,7 @@ curl -fsS http://localhost:8000/api/v1/health
 curl -fsS http://localhost:8000/api/v1/ready
 ```
 
-GitHub Actions uses npm ci and runs frontend checks, Playwright, pytest and migrations against an isolated PostgreSQL service. It does not deploy. See [PLAN.md](PLAN.md) for verification status.
+The inventory integration tests run when `INVENTORY_TEST_DATABASE_URL` points to the disposable loopback database described in the [inventory database design](docs/INVENTORY_DATABASE.md#migration-and-tests). GitHub Actions uses npm ci and runs frontend checks, Playwright, pytest and migrations against an isolated PostgreSQL service. It does not deploy. See [PLAN.md](PLAN.md) for verification status.
 
 ## Troubleshooting and production safeguards
 
