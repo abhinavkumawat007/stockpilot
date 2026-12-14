@@ -6,6 +6,15 @@ from sqlalchemy.orm import Session
 
 from app.core.auth import get_current_user
 from app.core.database import get_db
+from app.schemas.catalog import WorkspaceRead
+from app.services.workspace import resolve_workspace
 
 DatabaseSession = Annotated[Session, Depends(get_db)]
 CurrentUserId = Annotated[UUID, Depends(get_current_user)]
+
+
+def get_authenticated_workspace(subject: CurrentUserId, db: DatabaseSession) -> WorkspaceRead:
+    return resolve_workspace(db, subject)
+
+
+AuthenticatedWorkspace = Annotated[WorkspaceRead, Depends(get_authenticated_workspace)]

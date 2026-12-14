@@ -21,13 +21,13 @@ The host runs Next.js App Router. The browser uses the Next application for acco
 
 ## API and storage
 
-`backend/app/main.py` registers only the system router and docs. Settings validate the PostgreSQL DSN, explicit origins and optional HTTPS Supabase project. Production mode requires HTTPS origins and a dedicated database password. Application logs are JSON and request failures return sanitized errors. Keep access logs free of tokens and query strings at any upstream proxy.
+`backend/app/main.py` registers the public system probes and the authenticated catalog router under `/api/v1`. Settings validate the PostgreSQL DSN, explicit origins and optional HTTPS Supabase project. Production mode requires HTTPS origins and a dedicated database password. Application logs are JSON and request failures return sanitized errors. Keep access logs free of tokens and query strings at any upstream proxy.
 
 Health reports process availability. Readiness runs SELECT 1 through SQLAlchemy and returns 503 on failure. The SQLAlchemy engine is cached per process and sessions close after each dependency invocation. Alembic uses the same DSN and metadata. The initial revision intentionally defines no business tables. Compose waits for pg_isready, applies migrations and starts Uvicorn. The API container runs as a non-root user.
 
-The unused private-route dependency in `app/core/auth.py` resolves the key ID against the configured project's [JWKS](https://supabase.com/docs/guides/auth/jwts), with a bounded timeout and cached keys. It requires a verified ES256 or RS256 signature, expiration, project issuer, matching audience and UUID subject. Missing configuration and unavailable signing service fail closed. No shared JWT secret is needed. Identity alone grants no access to a workspace.
+The private-route dependency in `app/core/auth.py` resolves the key ID against the configured project's [JWKS](https://supabase.com/docs/guides/auth/jwts), with a bounded timeout and cached keys. It requires a verified ES256 or RS256 signature, expiration, project issuer, matching audience and UUID subject. Missing configuration and unavailable signing service fail closed. No shared JWT secret is needed. Identity alone grants no access to a workspace.
 
-Phase 5.1 adds single-owner workspaces linked to the Supabase subject, categories, products, balances and movements. Composite foreign keys enforce workspace-scoped references. Future inventory routes must authorize the verified identity against the workspace. The schema, transaction requirements and migration instructions are in the [inventory database design](INVENTORY_DATABASE.md).
+Phase 5.1 adds single-owner workspaces, categories, products, balances and movements. Phase 5.2 resolves ownership from the verified subject and provisions workspaces on demand with a unique PostgreSQL constraint. All catalog reads and writes use that scope. Composite foreign keys enforce workspace-scoped references. Product responses include a read-only balance, with null for missing stock. Catalog writes handle constraint conflicts and roll back on failure. See the [catalog API](INVENTORY_API.md) and [inventory database design](INVENTORY_DATABASE.md).
 
 ## Future data science
 

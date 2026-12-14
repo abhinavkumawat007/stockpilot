@@ -70,7 +70,7 @@ The category relationship uses `(workspace_id, category_id)`. Balance and moveme
 | `inventory_balances` | Composite primary key permits one balance per product in its workspace. The initial model has one location per workspace. On-hand quantity is required on a balance row. A missing row means unknown, while an explicit zero means confirmed out of stock. |
 | `stock_movements` | Database-generated UUID, product in the same workspace, signed delta, required occurrence time, creation time, optional transaction reference up to 120 characters, optional reason and optional actor. A populated actor must match the workspace owner. A null actor can represent a future trusted import without a recorded user. References are informational and may recur across lines. |
 
-Normalization trims leading and trailing ASCII spaces and uses PostgreSQL's lowercase mapping under the database collation. Stored values retain their spelling. Internal whitespace and Unicode normalization forms are preserved. Future writes and lookups should use the same normalization rule.
+Normalization trims leading and trailing ASCII spaces and uses PostgreSQL's lowercase mapping under the database collation. Stored values retain their spelling. Internal whitespace and Unicode normalization forms are preserved. Catalog writes trim surrounding ASCII spaces and enforce the database uniqueness rules.
 
 ## Quantities, costs and dates
 
@@ -81,7 +81,7 @@ Normalization trims leading and trailing ASCII spaces and uses PostgreSQL's lowe
 
 ## Authorization, indexing and deletion
 
-Future routes must use the existing verified Supabase JWT subject, resolve it to the authorized workspace, and include the workspace scope in every object lookup and write. The API must set the actor from verified identity. A supplied workspace ID, product ID, or user ID does not establish authority. Phase 5.1 adds no inventory routes or workspace provisioning. Composite foreign keys enforce relationship integrity, while access control and least-privilege runtime roles are still required. This schema does not install PostgreSQL row-level policies.
+The catalog routes use the existing verified Supabase JWT subject, resolve it to the authorized workspace, and include its scope in every lookup and write. The API must set the actor from verified identity. A supplied workspace ID, product ID, or user ID does not establish authority. Phase 5.2 adds workspace provisioning and [product and category endpoints](INVENTORY_API.md). Composite foreign keys enforce relationship integrity, while access control and least-privilege runtime roles are still required. This schema does not install PostgreSQL row-level policies.
 
 Normalized category name and SKU indexes support workspace-scoped exact lookups. Products also have workspace/category and workspace/name/ID indexes for filtering and ordered lists. Stock movement indexes cover workspace history and workspace/product history ordered by occurrence time and UUID as a stable tie-breaker. The balance primary key supports the workspace/product lookup.
 

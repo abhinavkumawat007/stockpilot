@@ -2,7 +2,7 @@
 
 **Predict demand. Prevent stockouts. Optimize inventory.**
 
-StockPilot is an inventory and demand planning application for retailers. The foundation includes Supabase email accounts, a protected dashboard, theme preferences and live API and PostgreSQL checks. The inventory schema is migration-managed. Inventory operations and data connections remain planned, and the overview shows empty states until there is authorized business data.
+StockPilot is an inventory and demand planning application for retailers. The foundation includes Supabase email accounts, a protected dashboard, theme preferences and live API and PostgreSQL checks. The inventory schema is migration-managed and the API supports authenticated product and category operations. The dashboard continues to show empty states until the catalog and movement data are integrated.
 
 ## Requirements
 
@@ -43,7 +43,7 @@ Keep real configuration files out of Git. Edit the existing file if present. A c
 | Root `.env` for Compose | Optional `POSTGRES_PASSWORD` for a new local volume, plus `CORS_ORIGINS`, `SUPABASE_URL` and `SUPABASE_JWT_AUDIENCE` overrides. Use a URL-safe development password. |
 | `backend/.env` for native execution | Set `DATABASE_URL` to a postgresql+psycopg URL with host and database. `CORS_ORIGINS` is a JSON array of explicit browser origins. `ENVIRONMENT` and `LOG_LEVEL` control validation and logging. |
 
-The optional backend verifier uses `SUPABASE_URL` for the same HTTPS project and `SUPABASE_JWT_AUDIENCE` for its expected audience. It uses asymmetric public signing keys and fails closed when unconfigured. The system routes are public. Workspace authorization is required before private routes are added.
+The optional backend verifier uses `SUPABASE_URL` for the same HTTPS project and `SUPABASE_JWT_AUDIENCE` for its expected audience. It uses asymmetric public signing keys and fails closed when unconfigured. The system routes are public. Catalog routes verify bearer tokens and resolve the workspace from the verified subject. See the [catalog API contract](docs/INVENTORY_API.md).
 
 ### Configure Supabase Auth
 
@@ -63,6 +63,7 @@ The optional backend verifier uses `SUPABASE_URL` for the same HTTPS project and
 | `/dashboard` | Protected overview, account menu, planned navigation and service refresh |
 | `GET /api/v1/health` | Process health, independent of the database |
 | `GET /api/v1/ready` | PostgreSQL connectivity, HTTP 503 on failure |
+| `/api/v1/workspace`, `/api/v1/categories`, `/api/v1/products` | Authenticated workspace provisioning and catalog operations. See the [endpoint list](docs/INVENTORY_API.md#endpoints). |
 | `/docs`, `/openapi.json` | FastAPI Swagger UI and API schema |
 
 ## Run without Docker

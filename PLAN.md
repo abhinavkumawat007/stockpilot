@@ -182,7 +182,14 @@ Phase 4 is closed. Hosted account checks, Firefox coverage and manual screen-rea
 - [x] Verified a fresh upgrade and a disposable downgrade/re-upgrade. The migration test preserved an unrelated existing record. All 37 backend tests passed, including seven PostgreSQL integration tests. The CI backend job enables those tests against its isolated PostgreSQL service.
 - [x] Documented [schema, authorization and ledger requirements](docs/INVENTORY_DATABASE.md), including integer base quantities, exact decimal costs, restrictive deletes and the dashboard data mapping.
 
-Work stops at Phase 5.1. Workspace provisioning, authorized inventory endpoints and transactional movement posting remain open.
+### 5.2 Authenticated product and category APIs
+
+- [x] Added idempotent workspace provisioning from the verified Supabase subject and scoped [catalog endpoints](docs/INVENTORY_API.md) for category CRUD and product create, edit, archive and restore.
+- [x] Added validated search, filtering, sorting and pagination. Preserved exact decimal costs, missing balances and inventory history. Catalog writes roll back on failure, and errors expose only a safe detail.
+- [x] Passed all 49 backend tests with real isolated PostgreSQL, including concurrent ownership provisioning, uniqueness races, cross-workspace denial and rollback. Auth tests used locally signed tokens and a test JWKS.
+- [x] Verified Alembic consistency at `0002_inventory`, Compose configuration, readiness and the new OpenAPI routes. Confirmed a 401 for the unauthenticated catalog over loopback HTTP. Python compilation and Git diff checks passed.
+
+Work stops at Phase 5.2. Live Supabase catalog acceptance, frontend integration and transactional stock movement posting remain open.
 
 ## Later phases
 

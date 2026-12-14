@@ -41,9 +41,26 @@ def test_cors_disallowed():
 def test_documented_endpoints_only():
     assert client.get("/docs").status_code == 200
     paths = client.get("/openapi.json").json()["paths"]
-    assert set(paths) == {"/api/v1/health", "/api/v1/ready"}
+    assert set(paths) == {"/api/v1/" + path for path in (
+        "health", "ready", "workspace", "categories", "categories/{category_id}",
+        "products", "products/{product_id}", "products/{product_id}/archive", "products/{product_id}/restore",
+    )}
+    for path, methods in paths.items():
+        for operation in methods.values():
+            assert bool(operation.get("security")) == (path not in {"/api/v1/health", "/api/v1/ready"})
     assert "503" in paths["/api/v1/ready"]["get"]["responses"]
     assert client.get("/api/v1/inventory").status_code == 404
+
+
+def test_catalog_preflight_accepts_configured_origin():
+    for method in ("POST", "PATCH", "DELETE"):
+        response = client.options("/api/v1/categories", headers={
+            "Origin": "http://localhost:3000",
+            "Access-Control-Request-Method": method,
+            "Access-Control-Request-Headers": "authorization,content-type",
+        })
+        assert response.status_code == 200
+        assert response.headers["access-control-allow-origin"] == "http://localhost:3000"
 
 
 def test_validation_and_server_errors_do_not_expose_values():

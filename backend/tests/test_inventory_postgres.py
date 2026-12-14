@@ -1,6 +1,5 @@
 """Run against a disposable local stockpilot_test database with INVENTORY_TEST_DATABASE_URL."""
 
-import os
 from datetime import datetime, timedelta, timezone
 from decimal import Decimal
 from pathlib import Path
@@ -9,41 +8,11 @@ from uuid import uuid4
 import pytest
 from alembic import command
 from alembic.config import Config
-from sqlalchemy import create_engine, inspect, text
-from sqlalchemy.engine import make_url
+from sqlalchemy import inspect, text
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.models import Category, InventoryBalance, Product, StockMovement, Workspace
-
-
-@pytest.fixture(scope="module")
-def postgres():
-    dsn = os.getenv("INVENTORY_TEST_DATABASE_URL")
-    if not dsn:
-        pytest.skip("Set INVENTORY_TEST_DATABASE_URL for isolated PostgreSQL tests")
-    url = make_url(dsn)
-    if (
-        url.drivername != "postgresql+psycopg"
-        or url.database != "stockpilot_test"
-        or url.host not in {"localhost", "127.0.0.1", "::1"}
-        or url.query
-    ):
-        pytest.fail("Inventory tests require a loopback PostgreSQL stockpilot_test database")
-    engine = create_engine(url, connect_args={"connect_timeout": 3}, hide_parameters=True)
-    try:
-        with engine.connect() as connection:
-            tables = set(inspect(connection).get_table_names())
-            if tables - {"alembic_version"}:
-                pytest.fail("Use an empty or baseline-only disposable test database")
-            if tables and connection.execute(text("SELECT version_num FROM alembic_version")).scalars().all() not in (
-                [], ["0001_baseline"]
-            ):
-                pytest.fail("Expected the empty baseline revision")
-            assert connection.scalar(text("SELECT 1")) == 1
-        yield engine
-    finally:
-        engine.dispose()
 
 
 @pytest.fixture
