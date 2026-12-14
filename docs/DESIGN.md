@@ -228,7 +228,7 @@ The measurements sum individually gzipped production chunks in KiB. Home counts 
 
 ### Scroll-driven product story
 
-The [story wrapper](../frontend/components/landing/scroll-story.tsx) surrounds the problem, workflow, capabilities and account sections. Their HTML, links and SVG render on the server. The wrapper loads [story animations](../frontend/components/landing/story-animations.tsx) after its DOM node is attached and only when motion is enabled. Waiting for the node also handles a cached module on Back navigation. Keep these imports out of shared layouts and the hero.
+The [story wrapper](../frontend/components/landing/scroll-story.tsx) surrounds the problem, workflow, demo, capabilities and account sections. Their HTML, links and SVG render on the server. With motion enabled, an intersection observer loads the [story animations](../frontend/components/landing/story-animations.tsx) when the story reaches the top 80% of the viewport. Observing the whole story supports direct anchors and Back navigation to lower sections. Keep these imports out of shared layouts and the hero.
 
 GSAP 3.15.1 supplies ScrollTrigger. The official `useGSAP` hook from `@gsap/react` 2.1.2 scopes the work to the wrapper. [GSAP matchMedia](https://gsap.com/docs/v3/GSAP/gsap.matchMedia%28%29/) groups each responsive configuration for cleanup. Reverting the context releases the story triggers, media queries and inline styles. The workflow cleanup removes its stage marker. Leave other components’ animation contexts alone.
 
@@ -290,7 +290,7 @@ This is a simplified planning illustration. There is no inventory optimization, 
 #### Rendering and interaction
 
 - [DemandPreview](../frontend/components/landing/demand-preview.tsx) shares [forecast series](../frontend/components/charts/forecast-lines.ts) with `ForecastChart`. A fixed 0–35 unit axis covers the highest possible sample day of 33 units. Only the drawing connects the last historical point to the scenario. Each date counts once.
-- The server renders the default worked example, SVG lines, summary and 28-row table with disabled scenario controls. Hydration enables the native sliders. An intersection observer with a 400px margin, focus or pointer activation loads the modular line renderer and Radix tooltip. The SVG stays until the chart is available. The existing `EChart` wrapper merges updates on the same instance and handles theme, resize and disposal.
+- The server renders the default worked example, SVG lines, summary and 28-row table with disabled scenario controls. Hydration enables the native sliders and calculation button. An intersection observer with a 400px margin, focus or pointer activation loads the modular line renderer. The SVG stays until the chart is available. The existing `EChart` wrapper merges options on the same instance, skips resize when dimensions are unchanged, redraws on theme changes and disposes on navigation.
 - Hover or focus **Inspect daily demand**. Arrow keys move by day, Home and End jump to the bounds, and Escape hides the tooltip. The range announces the date, period and value. **View data table** uses the same space as the plot to preserve scroll positions. The explanation announces the calculated result independently of the animated frames. Reduced motion updates the numbers immediately.
 
 #### Phase 3.4 verification
@@ -350,3 +350,64 @@ The same per-file gzip comparison uses KiB. The drawings are inline SVG in the s
 | Deferred story, motion enabled | 44.52 | 44.52 |
 | Deferred chart and tooltip | 195.99 | 195.99 |
 | First animated metric change | 28.02 | 28.02 |
+
+### Final landing page audit
+
+Phase 3 is complete as of December 14, 2026. The final pass retains the cinematic hero, three-stage GSAP workflow, sample forecast and simulator, illustrated roadmap, closing CTA and footer. The skip link now focuses the main landmark. The formula toggle has a visible **Calculation** label. It remains a pressed button and updates the existing explanation. The forecast inspector and data table keep their keyboard controls.
+
+#### Production measurements
+
+Built Phase 3.5 at `5f100b1` and Phase 3.6 with the same Next.js 16.5.1, Node.js 26.15.0 and dependency lockfile. Served each build with `npm run start -- --hostname 127.0.0.1 --port 3114`. Lighthouse 13.8.0 ran three serial cold navigations per profile in fresh headless Chrome 159 processes on arm64 macOS 27.2.1. Desktop used 1350 × 940 with simulated 40 ms RTT, 10,240 Kbps and 1× CPU. Mobile used 412 × 823 with simulated 150 ms RTT, 1,638 Kbps and 4× CPU slowdown.
+
+The table shows medians. These are local lab results. Hosted latency, caching, device performance and field Core Web Vitals require deployment measurements.
+
+| Lighthouse measurement | Desktop 3.5 | Desktop 3.6 | Mobile 3.5 | Mobile 3.6 |
+| --- | ---: | ---: | ---: | ---: |
+| Performance score | 100 | 100 | 100 | 100 |
+| Accessibility score | 100 | 100 | 100 | 100 |
+| Best Practices score | 100 | 100 | 100 | 100 |
+| SEO score | 100 | 100 | 100 | 100 |
+| First Contentful Paint (ms) | 285 | 285 | 1,054 | 1,054 |
+| Largest Contentful Paint (ms) | 285 | 285 | 1,054 | 1,054 |
+| Cumulative Layout Shift | 0 | 0 | 0 | 0 |
+| Total Blocking Time (ms) | 0 | 0 | 15.5 | 3.5 |
+| Speed Index (ms) | 496 | 285 | 1,663 | 1,054 |
+| Navigation requests | 24 | 15 | 22 | 15 |
+| Transferred KiB | 396.68 | 329.22 | 395.04 | 329.22 |
+
+The final cold navigation requested the HTML, two local font preloads, three CSS files, eight scripts and the favicon. Phase 3.5 also downloaded GSAP after hydration and prefetched landing or account data and assets. Landing links now fetch account routes when selected. Scroll approach requests GSAP. Approaching the demo requests three chart chunks, and the first animated number change requests the Motion counter chunk. Direct jumps into the story can request GSAP alongside ECharts. Fresh login and registration loads stayed free of ECharts.
+
+Lighthouse reported the hero introduction as the LCP element. It renders in server HTML alongside the inline SVG hero. The two Geist font preloads total 137.66 KiB of font files. Both fonts appear above the fold and the audit recorded zero layout shift. Lighthouse still identifies stylesheet blocking and the request dependency tree. CSS remains linked to preserve the themed first paint and shared styles. The inline artwork caused no additional image requests. The decorative roadmap and conveyor reuse SVG paths and the selected parcel. The hero grain is static.
+
+| Home assets, individually gzipped KiB | Phase 3.5 | Phase 3.6 |
+| --- | ---: | ---: |
+| HTML | 19.37 | 19.61 |
+| HTML-linked JavaScript, including legacy polyfill | 188.32 | 188.89 |
+| HTML-linked CSS | 15.83 | 15.84 |
+| GSAP, after story approach | 44.52 | 44.52 |
+| ECharts line renderer | 175.67 | 169.58 |
+| Calculation help tooltip | 20.32 | 0 |
+| First animated metric change | 28.02 | 28.02 |
+
+The Turbopack analysis traced one browser copy of ECharts core and one ZRender SVG renderer to the line chart. The line entry registers line, simple grid and SVG rendering. The demo's keyboard and pointer inspector supplies its own chart tooltip, so the full grid's axis-pointer registration stays in the full chart entry via its tooltip component. Bar, custom, heatmap, pie and scatter installers also stay in that entry. The responsive observer skips unchanged dimensions. Lead time changes the highlight, table labels and totals while reusing the same options callback and plotted data. Demand adjustments update the data on the existing chart instance. Shared chart tests exercised the full registry.
+
+#### Interaction and accessibility checks
+
+Three cold Chromium runs at 390 × 844 used actual DevTools throttling at 4× CPU, 150 ms latency, 200,000 bytes/s download and 84,000 bytes/s upload. After the story loaded, the median jump-to-plot time was 1,293 ms on the baseline and 1,291 ms after the changes. Jumping straight from the hero in the final build took a median of 1,339 ms with both runtimes loading. Median input-to-second-animation-frame time over 24 lead-time adjustments ranged from 26 to 27 ms. An 80-frame scripted workflow scroll peaked at 19 ms per frame in the baseline and final runs. These timings describe the scripted interactions and the local machine.
+
+Both engines suspended the hero float offscreen, detached the two hero pointer listeners on pause, viewport exit and navigation, and restored them when appropriate. GSAP's route cleanup removed the active stage marker. The simulator disposed its chart on navigation. The 4× and throttled runs recorded no unexpected layout shifts. The browser tests also checked dark, light and live system themes, direct section links, workflow progress and reverse scrolling, and widths from 320px to 1920px.
+
+Full-page axe-core 4.14.1 checks reported zero violations in sampled desktop and 320px dark and light states, including the open mobile menu, chart data table and calculation disclosure. Keyboard checks covered the skip link, menus, focus rings, motion controls, sliders, chart inspector, calculation and table controls. Sampled text contrasts were at least 5.72:1 for the hero introduction and 5.70:1 for the primary CTA at its gradient endpoints. The lower of the sampled slider track contrasts was 3.45:1, and its focus ring reached 5.70:1. Visible interactive targets in those sampled layouts reached 24 × 24 CSS pixels. Manual screen reader verification is still open.
+
+From `frontend`, `npm run lint`, `npm run typecheck` and `npm run build` passed. The existing TanStack React Compiler warning remains. `npm run test:e2e` passed 37 Chromium production tests and 38 local-provider and component tests. `npx playwright test --browser webkit` passed 37 production tests. Firefox exited with “Could not find profile folder” before opening the page. The suites verified the dashboard redirect and signed-in missing-data states, auth flows through the local provider, and the development showcase's production 404 and asset exclusion.
+
+#### Metadata and final captures
+
+Home provides a descriptive title, description, Open Graph title, description, type and site name, and the StockPilot SVG favicon. The hero H1, section H2s, landmarks and public links render in the document response. Account routes use `noindex, follow` and the protected dashboard uses `noindex, nofollow` alongside session checks. A canonical URL, absolute Open Graph URL and image, sitemap and social previews need the production origin. Verify them during deployment along with hosted Lighthouse and field measurements.
+
+All four full-page captures use the reduced-motion setting to show the complete illustrations and workflow labels.
+
+| Viewport | Dark | Light |
+| --- | --- | --- |
+| Desktop, 1440 × 900 | [Desktop](screenshots/phase-3.6/desktop-dark.png) | [Desktop](screenshots/phase-3.6/desktop-light.png) |
+| Mobile, 390 × 844 | [Mobile](screenshots/phase-3.6/mobile-dark.png) | [Mobile](screenshots/phase-3.6/mobile-light.png) |

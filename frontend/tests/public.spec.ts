@@ -233,7 +233,7 @@ test("leaving home clears the workflow and Back restores its scroll position", a
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/");
   const workflow = page.locator("#how-it-works");
-  await expect(workflow).toHaveAttribute("data-stage", "1");
+  await expect(workflow).not.toHaveAttribute("data-stage");
   await workflow.locator("h3").nth(1).evaluate((el) => el.scrollIntoView({ block: "center" }));
   await expect(workflow).toHaveAttribute("data-stage", "2");
   const previous = await workflow.elementHandle();
@@ -245,6 +245,25 @@ test("leaving home clears the workflow and Back restores its scroll position", a
   await page.goBack();
   await expect(workflow).toHaveAttribute("data-stage", "2");
   await expect.poll(() => page.evaluate(() => scrollY)).toBeCloseTo(y, 0);
+});
+
+test("home exposes crawlable metadata and keyboard skip navigation", async ({ page, request, browserName }) => {
+  const html = await (await request.get("/")).text();
+  expect(html).toContain("StockPilot | Inventory and demand planning");
+  expect(html).toContain('property="og:type" content="website"');
+  expect(html).toContain('property="og:description"');
+  expect(html).not.toContain('name="robots" content="noindex');
+  expect(html).toContain("What-if scenario planning");
+  await page.goto("/");
+  await expect(page.locator('link[rel="icon"]')).toHaveAttribute("href", /\/icon\.svg/);
+  await page.keyboard.press(browserName === "webkit" && process.platform === "darwin" ? "Alt+Tab" : "Tab");
+  await expect(page.getByRole("link", { name: "Skip to content" })).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("main")).toBeFocused();
+  for (const path of ["/login", "/register", "/forgot-password", "/reset-password"]) {
+    const reply = await request.get(path, { headers: { "User-Agent": "Googlebot" } });
+    expect(await reply.text()).toContain('name="robots" content="noindex, follow"');
+  }
 });
 
 test("hero motion follows the pointer, pause control and viewport", async ({ page }) => {

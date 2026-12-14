@@ -7,7 +7,7 @@ import { sidebarPreferenceCookie } from "@/lib/sidebar-preference";
 import { requireDashboardEmail } from "@/lib/supabase/server";
 import "./dashboard.css";
 
-export const metadata = { title: "Overview" };
+export const metadata = { title: "Overview", robots: { index: false, follow: false } };
 
 const sections = [
   { name: "Products", Icon: Boxes, missing: "Product catalog" },

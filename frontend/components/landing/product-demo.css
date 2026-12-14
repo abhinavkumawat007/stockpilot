@@ -191,10 +191,25 @@
 .demo-results .card-footer { @apply text-description; color: var(--secondary); margin-left: 8px; }
 .demo-results .metric { margin-top: 4px; font-size: clamp(1.75rem, 3vw, 2.875rem); letter-spacing: -.06em; line-height: 1.12; }
 .demo-results .metric-card:nth-child(2) .metric { color: var(--accent-text); }
-.demo-explanation { @apply text-description; gap: 6px; color: var(--secondary); max-width: 29em; justify-self: end; }
+.demo-explanation {
+  @apply text-description;
+  flex-direction: column;
+  align-items: start;
+  gap: 4px;
+  color: var(--secondary);
+  max-width: 29em;
+  justify-self: end;
+}
 .demo-explanation strong { color: var(--text); font-weight: 550; }
-.demo-help { flex: 0 0 36px; }
-.demo-help button[aria-pressed="true"] { color: var(--accent-text); background: var(--accent-soft); }
+.demo-help.button {
+  @apply text-nav;
+  min-height: 32px;
+  padding-inline: 8px;
+  margin-left: -8px;
+  gap: 6px;
+  color: var(--accent-text);
+}
+.demo-help[aria-pressed="true"] { background: var(--accent-soft); }
 .demo-note { margin-top: 16px; text-wrap: pretty; }
 
 @media (width <= 1100px) {
@@ -210,7 +225,7 @@
   .demo-stock div { gap: 8px; }
   .demo-plot { min-height: 190px; }
   .demo-results { grid-template-columns: 1fr 1fr; gap: 16px 0; padding-block: var(--inset); border: 0; }
-  .demo-explanation { grid-column: 1 / -1; justify-self: start; max-width: none; margin-left: -10px; }
+  .demo-explanation { grid-column: 1 / -1; justify-self: start; max-width: none; }
 }
 @media (width <= 760px) {
   .demo-heading { display: block; }
@@ -246,11 +261,11 @@
   .demo-controls .slider-control span { font-size: .875rem; }
   .demo-controls h3 { @apply text-card-title; gap: 8px; }
   .demo-results .card-footer { display: block; margin: 0; }
-  .demo-explanation { min-height: 3lh; }
+  .demo-explanation p { min-height: 3lh; }
 }
 @media (width <= 370px) {
   .demo-grid time:is(:nth-of-type(2), :nth-of-type(4)) { display: none; }
-  .demo-explanation { min-height: 4lh; }
+  .demo-explanation p { min-height: 4lh; }
 }
 @media (forced-colors: active) {
   .demo-range input { appearance: auto; }

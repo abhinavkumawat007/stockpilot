@@ -29,7 +29,7 @@ export function Hero() {
           StockPilot will use sales history and stock levels to help retailers decide what to reorder, how much, and when.
         </p>
         <div className="hero-actions">
-          <Link href="/register" className={buttonClassName()}>
+          <Link href="/register" prefetch={false} className={buttonClassName()}>
             Get started <ArrowRight size={18} aria-hidden />
           </Link>
           <a href="#how-it-works" className={buttonClassName("secondary")}>

@@ -88,9 +88,8 @@ test("slider endpoints, focus, reduced motion and responsive themes keep one plo
   await expect(section.getByRole("status")).toContainText("319.5 demand + 48 safety stock − 120 on hand");
   await calculation.press("Space");
   await expect(calculation).toHaveAttribute("aria-pressed", "false");
-  await calculation.hover();
-  await expect(page.getByRole("tooltip")).toContainText("Show reorder calculation");
-  await page.keyboard.press("Escape");
+  await expect(calculation).toHaveText("Calculation");
+  await expect(calculation).toBeFocused();
   await page.getByRole("radio", { name: "Light" }).press("Space");
   await expect(line).not.toHaveAttribute("stroke", dark!);
   await page.getByRole("radio", { name: "System" }).press("Space");

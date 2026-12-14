@@ -39,9 +39,16 @@ export function EChart({ options, size = "regular", lineOnly = false }: {
     let frame = 0;
     let initialize: typeof import("./engine").init | undefined;
     let compact: boolean;
+    let width = 0;
+    let height = 0;
 
     function resize() {
-      if (!element || !initialize || !element.clientWidth || !element.clientHeight) return;
+      if (!element || !initialize) return;
+      const nextWidth = element.clientWidth;
+      const nextHeight = element.clientHeight;
+      if (!nextWidth || !nextHeight || (nextWidth === width && nextHeight === height)) return;
+      width = nextWidth;
+      height = nextHeight;
       if (!chart.current) {
         chart.current = initialize(element, undefined, { renderer: "svg" });
         compact = chart.current.getWidth() < 420;

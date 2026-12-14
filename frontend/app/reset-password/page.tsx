@@ -4,7 +4,7 @@ import { AuthForm } from "@/components/auth-form";
 import { AuthPage } from "@/components/auth-page";
 import { canResetPassword } from "@/lib/supabase/server";
 
-export const metadata = { title: "Reset password" };
+export const metadata = { title: "Reset password", robots: { index: false, follow: true } };
 
 export default async function ResetPasswordPage() {
   const canReset = await canResetPassword();

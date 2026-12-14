@@ -115,10 +115,10 @@ export function AccountAccess() {
           Try the demo with sample data. Create an account to open your private overview and check service connections.
         </p>
         <div className="hero-actions">
-          <Link className={buttonClassName()} href="/register">
+          <Link className={buttonClassName()} href="/register" prefetch={false}>
             Create account <ArrowUpRight size={18} aria-hidden />
           </Link>
-          <Link className={buttonClassName("secondary")} href="/login">Sign in</Link>
+          <Link className={buttonClassName("secondary")} href="/login" prefetch={false}>Sign in</Link>
           <a className="demo-link" href="#demo">Try demo <ArrowUpRight size={16} aria-hidden /></a>
         </div>
       </div>

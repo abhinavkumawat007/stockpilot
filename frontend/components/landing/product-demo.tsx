@@ -1,21 +1,19 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import dynamic from "next/dynamic";
 import { Info, RotateCcw, SlidersHorizontal } from "lucide-react";
 import { MetricCard } from "@/components/dashboard/metric-card";
-import { Button, IconButton } from "@/components/ui/button";
+import { Button } from "@/components/ui/button";
 import { Slider } from "@/components/ui/interactive/slider";
 import { chartNumber } from "@/components/charts/format";
-import { calculateScenario, defaults, inventory } from "./demo-scenario";
+import { prepareScenario, defaults, inventory } from "./demo-scenario";
 import { DemandPreview } from "./demand-preview";
 import "./product-demo.css";
 
 const percent = new Intl.NumberFormat("en-US", { signDisplay: "exceptZero" });
-const Tooltip = dynamic(() => import("@/components/ui/tooltip").then((mod) => mod.Tooltip), { ssr: false });
 
-function Explanation({ active, leadTime, demand, reorder }: {
-  active: boolean;
+function Explanation({ ready, leadTime, demand, reorder }: {
+  ready: boolean;
   leadTime: number;
   demand: number;
   reorder: number;
@@ -24,15 +22,6 @@ function Explanation({ active, leadTime, demand, reorder }: {
   const quantity = `${chartNumber(reorder)} ${reorder === 1 ? "unit" : "units"}`;
   return (
     <div className="demo-explanation">
-      <div className="demo-help">
-        {active && (
-          <Tooltip content={showMath ? "Show explanation" : "Show reorder calculation"}>
-            <IconButton label="Reorder calculation" aria-pressed={showMath} onClick={() => setShowMath(!showMath)}>
-              <Info size={17} aria-hidden />
-            </IconButton>
-          </Tooltip>
-        )}
-      </div>
       <p role="status" aria-atomic="true">
         {showMath ? (
           <>{chartNumber(demand)} demand + {inventory.safetyStock} safety stock − {inventory.onHand} on hand.
@@ -43,6 +32,10 @@ function Explanation({ active, leadTime, demand, reorder }: {
           <><strong>No reorder needed.</strong> Stock covers {chartNumber(demand)} units of demand over {leadTime} days with at least {inventory.safetyStock} in reserve.</>
         )}
       </p>
+      <Button variant="ghost" className="demo-help" aria-label="Reorder calculation"
+        disabled={!ready} aria-pressed={showMath} onClick={() => setShowMath(!showMath)}>
+        <Info size={15} aria-hidden /> Calculation
+      </Button>
     </div>
   );
 }
@@ -52,7 +45,8 @@ export function ProductDemo() {
   const [active, setActive] = useState(false);
   const [change, setChange] = useState(defaults.change);
   const [leadTime, setLeadTime] = useState(defaults.leadTime);
-  const { points, demand, reorder } = useMemo(() => calculateScenario(change, leadTime), [change, leadTime]);
+  const { points, totals } = useMemo(() => prepareScenario(change), [change]);
+  const { demand, reorder } = totals(leadTime);
 
   useEffect(() => {
     if (!panel || active || !("IntersectionObserver" in window)) return;
@@ -106,7 +100,7 @@ export function ProductDemo() {
         <div className="demo-results">
           <MetricCard title="Lead-time demand" heading="h3" value={demand} animateValue comparison="units" />
           <MetricCard title="Reorder quantity" heading="h3" value={reorder} animateValue comparison={reorder === 1 ? "unit" : "units"} />
-          <Explanation active={active} leadTime={leadTime} demand={demand} reorder={reorder} />
+          <Explanation ready={!!panel} leadTime={leadTime} demand={demand} reorder={reorder} />
         </div>
       </div>
       <p className="demo-note">This simplified example uses sample data. It makes no model predictions and places no orders.</p>

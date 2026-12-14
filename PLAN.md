@@ -117,7 +117,16 @@ Verified locally on December 12, 2026.
 - [x] All 36 production Playwright checks passed in Chromium and all 36 passed in WebKit. Strict TypeScript and production build passed. ESLint exited successfully with the existing TanStack warning.
 - [x] Home JavaScript stayed at 188.32 KiB gzipped. CSS increased from 15.17 to 15.83 KiB. The existing deferred JavaScript sizes held steady. No dependencies added.
 
-Work stops at Phase 3.5. Phase 1 hosted verification and the open Phase 2.7 audit items remain outstanding.
+### 3.6 Performance, accessibility and final landing polish — verified December 14, 2026
+
+- [x] Closed Phase 3. The cinematic hero, scroll-driven workflow, forecast demonstration, illustrated roadmap, CTA and footer passed the final review. Captured the full desktop and mobile pages in both palettes.
+- [x] Compared cold production builds with Lighthouse 13.8.0. The desktop and mobile performance medians stayed at 100. Startup requests fell from 24 to 15 on desktop and from 22 to 15 on mobile. See the [audit measurements](docs/DESIGN.md#final-landing-page-audit).
+- [x] Deferred the story until scroll approach, disabled automatic landing link prefetch, and reduced the demo download from 195.99 to 169.58 KiB gzipped. Lead-time adjustments reuse the demand series.
+- [x] Added home Open Graph metadata and noindex metadata to account and dashboard pages. Verified keyboard skip navigation, the labeled calculation button, theme switching, reduced motion, and JavaScript-free content. The development showcase returned 404 and the authenticated overview displayed its missing-data states.
+- [x] The full Chromium frontend suite passed 75 checks, including 38 with the local test provider. WebKit passed 37 production checks. ESLint, strict TypeScript and the production build passed with the existing TanStack lint warning. The Firefox binary exited during profile initialization.
+- [ ] Verify with screen readers and rerun performance and social-preview checks on the deployed site. Add deployment-dependent URLs and preview imagery when the canonical origin is known.
+
+Work stops at Phase 3.6. Phase 1 hosted verification and the open Phase 2.7 audit items remain outstanding.
 
 ## Later phases
 

@@ -2,7 +2,7 @@ import Link from "next/link";
 import { AuthForm } from "@/components/auth-form";
 import { AuthPage } from "@/components/auth-page";
 
-export const metadata = { title: "Forgot password" };
+export const metadata = { title: "Forgot password", robots: { index: false, follow: true } };
 
 export default function ForgotPasswordPage() {
   return (

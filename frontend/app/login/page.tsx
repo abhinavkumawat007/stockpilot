@@ -3,7 +3,7 @@ import { AuthForm } from "@/components/auth-form";
 import { AuthPage } from "@/components/auth-page";
 import { getAuthErrorMessage, getSafeRedirect } from "@/lib/auth";
 
-export const metadata = { title: "Sign in" };
+export const metadata = { title: "Sign in", robots: { index: false, follow: true } };
 
 type LoginPageProps = {
   searchParams: Promise<{ next?: string | string[]; error?: string | string[] }>;
