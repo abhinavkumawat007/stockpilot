@@ -31,7 +31,7 @@ test("Dashboard Lab labels its sample snapshot and scopes sales dates to demand"
   await expect(demand.locator("dt").getByText("Recorded sales", { exact: true })).toBeVisible();
   await expect(demand.getByText("4,113 units")).toBeVisible();
   await expect(demand.getByText("29 of 30 days covered")).toBeVisible();
-  await expect(page.locator(".health-legend dd")).toHaveText(["216", "26", "6"]);
+  await expect(page.locator(".health-legend dd > span:first-child")).toHaveText(["216", "26", "6", "0"]);
   await page.getByRole("radio", { name: "Light" }).press("Space");
   for (const width of [1440, 768, 390, 320]) {
     await page.setViewportSize({ width, height: 760 });
@@ -59,6 +59,45 @@ test("Dashboard Lab labels its sample snapshot and scopes sales dates to demand"
   await dialog.getByRole("button", { name: "Apply dates" }).press("Enter");
   await expect(demand.getByText("No sample sales in this range")).toBeVisible();
   await expect(risk.locator(".echart-plot svg")).toBeVisible();
+});
+
+test("Inventory health and stockout risk preview coverage, empty and unavailable states", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 780 });
+  await page.emulateMedia({ reducedMotion: "reduce", colorScheme: "light" });
+  await page.goto("/dev/components?lab=dashboard");
+  const health = page.getByRole("article", { name: "Inventory health" });
+  const risk = page.getByRole("article", { name: "Stockout risk" });
+  const preview = health.getByLabel("Health and risk sample");
+  await expect(health.getByText("248 total products")).toBeVisible();
+  await expect(health.getByText("87.1%")).toBeVisible();
+  await expect(risk.getByText("Sample assessments cover 248 of 248 products", { exact: false })).toBeVisible();
+  await expect(risk.locator(".echart-plot svg")).toBeVisible();
+  const help = health.getByRole("button", { name: "About inventory health" });
+  await help.scrollIntoViewIfNeeded();
+  await help.press("Enter");
+  await expect(page.getByRole("tooltip")).toContainText("Zero stock is out of stock");
+  await help.press("Escape");
+  await expect(page.getByRole("tooltip")).toHaveCount(0);
+  await preview.selectOption("partial");
+  await expect(health.getByText("0.8%")).toBeVisible();
+  await expect(health.locator(".health-track > [data-band=unknown]")).toHaveCount(1);
+  await risk.getByText("View data table").press("Enter");
+  const storage = risk.getByRole("row").filter({ hasText: "Storage" });
+  await expect(storage.getByRole("cell", { name: "Missing", exact: true })).toBeVisible();
+  await expect(storage).toContainText("0 of 49 assessed");
+  await page.getByRole("radio", { name: "System" }).press("Space");
+  await expect(page.locator("html")).toHaveClass(/\blight\b/);
+  await page.emulateMedia({ colorScheme: "dark" });
+  await expect(page.locator("html")).toHaveClass(/\bdark\b/);
+  await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
+  await preview.selectOption("empty");
+  await expect(health.getByText("0 total products")).toBeVisible();
+  await expect(health.getByText("No products in this catalog.")).toBeVisible();
+  await expect(risk.getByText("Risk not assessed")).toBeVisible();
+  await expect(risk.locator(".echart-plot")).toHaveCount(0);
+  await preview.selectOption("unavailable");
+  await expect(health.getByText("Requires counts and stock thresholds.")).toBeVisible();
+  await expect(health.getByText("0 total products")).toHaveCount(0);
 });
 
 test("Demand intelligence filters one plot, toggles series and preserves the complete table", async ({ page }) => {

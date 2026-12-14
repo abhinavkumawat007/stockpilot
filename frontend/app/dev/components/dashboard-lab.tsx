@@ -3,7 +3,6 @@
 import Link from "next/link";
 import { useState } from "react";
 import { ArrowLeft, CalendarDays, Package, Warehouse } from "lucide-react";
-import { HorizontalBarChart } from "@/components/charts/horizontal-bar-chart";
 import { Overview } from "@/components/dashboard/overview";
 import { ThemeSwitch } from "@/components/theme-switch";
 import { Button } from "@/components/ui/button";
@@ -14,6 +13,7 @@ import { DateRangePicker, validateDateRange, type DateRange } from "@/components
 import type { MetricReading, OverviewMetric, OverviewMetrics } from "@/lib/dashboard-metrics";
 import { DemandLabPanel } from "./demand-lab-panel";
 import { sampleSalesPeriod } from "./sample-demand";
+import { inventoryLabPanels, type InventoryPreview } from "./inventory-lab-panels";
 import "./dashboard-lab.css";
 
 const monthEnds = ["2026-07-31", "2026-08-31", "2026-09-30", "2026-10-31", "2026-11-30"] as const;
@@ -22,10 +22,6 @@ function sampleMetric(values: readonly [number, number | null, number, number, n
   const readings: MetricReading[] = monthEnds.map((asOf, point) => ({ asOf, value: values[point] }));
   return { status: "ready", current: readings[index], previous: readings[index - 1], history: readings.slice(0, index + 1) };
 }
-const risks = [
-  { label: "Tools", value: 4 }, { label: "Lighting", value: 7 },
-  { label: "Safety", value: 3 }, { label: "Parts", value: 5 }, { label: "Storage", value: 2 },
-];
 const suggestions = [
   ["LED workshop strip", "Lighting", 96],
   ["Insulated gloves", "Safety", 54],
@@ -58,13 +54,14 @@ function SalesDates({ range, apply }: { range: DateRange; apply: (dates: DateRan
 export function DashboardLab() {
   const [range, setRange] = useState(sampleSalesPeriod);
   const [october, setOctober] = useState(false);
+  const [inventoryPreview, setInventoryPreview] = useState<InventoryPreview>("assessed");
   const values: OverviewMetrics = {
     products: sampleMetric([216, 225, 231, 240, 248], october),
     stock: sampleMetric([104500, null, 112310, 109230, 118460], october),
     low: sampleMetric([28, 23, 25, 19, 26], october),
     orders: sampleMetric([10, 13, 7, 0, 14], october),
   };
-  const levels = october ? { healthy: 216, low: 19, out: 5 } : { healthy: 216, low: 26, out: 6 };
+  const panels = inventoryLabPanels(inventoryPreview, setInventoryPreview, october);
 
   return (
     <main className="dashboard-lab">
@@ -80,10 +77,9 @@ export function DashboardLab() {
           <StatusBadge tone="warning">Illustrative data only</StatusBadge>
         </>}
         dateControl={<SalesDates range={range} apply={setRange} />}
-        levels={levels}
+        {...panels}
         values={values}
         demandPanel={<DemandLabPanel period={range} />}
-        risk={<HorizontalBarChart data={risks} valueLabel="Products at risk" summary="Sample categories" />}
         replenishment={
           <ul className="lab-suggestions" aria-label="Illustrative reorder quantities">
             {suggestions.map(([product, category, quantity]) => (

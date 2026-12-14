@@ -151,7 +151,14 @@ Verified locally on December 12, 2026.
 - [x] ESLint, strict TypeScript and the production build passed with the existing TanStack warning. Chromium and WebKit passed 18 targeted checks each. Ten sampled Chromium axe scans found no violations. Reviewed desktop and mobile captures in both themes.
 - [x] Verified the showcase returned 404 with and without the lab query. Dashboard JS and CSS stayed at 214.57 and 13.36 KiB gzipped. No dependencies added.
 
-Work stops at Phase 4.3. Authorized data integration, the remaining dashboard work and the open accessibility and hosted account checks remain outstanding.
+### 4.4 Inventory health and stockout risk
+
+- [x] Added [stock counts, percentage shares and risk assessment coverage](docs/DESIGN.md#inventory-health-and-stockout-risk). Kept unknown stock, empty catalogs and unavailable data distinct.
+- [x] Verified four labeled Lab states and the protected dashboard's unavailable states. The production showcase returned 404 and its assets contained no sample inventory or risk fixtures.
+- [x] ESLint passed with the existing TanStack warning. Strict TypeScript, production build and eight targeted checks per browser passed across Chromium and WebKit after the tooltip test was stabilized.
+- [x] Dashboard JavaScript held at 214.57 KiB gzipped. Dashboard CSS grew from 13.36 to 13.41 KiB. No dependencies added.
+
+Work stops at Phase 4.4. Authorized data integration, the remaining dashboard work and the open accessibility and hosted account checks remain outstanding.
 
 ## Later phases
 

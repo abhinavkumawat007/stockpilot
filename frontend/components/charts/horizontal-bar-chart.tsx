@@ -10,7 +10,10 @@ import { chartNumber, finite } from "./format";
 import type { ChartTheme } from "./theme";
 import type { ChartOption } from "./types";
 
-export function HorizontalBarChart({ data, summary, valueLabel }: ChartDescription & { data: readonly LabeledValue[] }) {
+export function HorizontalBarChart({ data, summary, valueLabel, detailLabel }: ChartDescription & {
+  data: readonly (LabeledValue & { detail?: string })[];
+  detailLabel?: string;
+}) {
   const ranked = useMemo(() => [...data].sort((a, b) => {
     if (finite(a.value) && finite(b.value)) return b.value - a.value;
     return Number(finite(b.value)) - Number(finite(a.value));
@@ -33,8 +36,8 @@ export function HorizontalBarChart({ data, summary, valueLabel }: ChartDescripti
     <figure className="chart-figure">
       <figcaption className="chart-summary">{summary} · {valueLabel}</figcaption>
       <EChart options={options} />
-      <ChartTable caption={valueLabel} columns={["Item", valueLabel]}
-        rows={ranked.map(({ label, value }) => [label, chartNumber(value)])} />
+      <ChartTable caption={valueLabel} columns={["Item", valueLabel, ...(detailLabel ? [detailLabel] : [])]}
+        rows={ranked.map(({ label, value, detail }) => [label, chartNumber(value), ...(detailLabel ? [detail] : [])])} />
     </figure>
   );
 }

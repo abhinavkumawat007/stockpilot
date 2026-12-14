@@ -101,11 +101,13 @@
 .overview-health [data-band="healthy"] { background: var(--success); }
 .overview-health [data-band="low"] { background: var(--warning); }
 .overview-health [data-band="out"] { background: var(--danger); }
+.overview-health [data-band="unknown"] { background: var(--input-border); }
 .health-legend { @apply text-nav; display: grid; gap: --spacing(1.5); }
 .health-legend > div, .health-legend dt { display: flex; align-items: center; gap: --spacing(2); }
 .health-legend dt { font-weight: 400; color: var(--secondary); }
-.health-legend dt span { width: 7px; height: 7px; border-radius: 2px; }
-.health-legend dd { @apply font-mono tabular-nums; margin-left: auto; }
+.health-legend dt span { width: 7px; height: 7px; flex: none; border-radius: 2px; }
+.health-legend dd { @apply font-mono tabular-nums; margin-left: auto; display: flex; align-items: center; gap: --spacing(2); }
+.health-share { min-width: 5.4ch; text-align: end; color: var(--secondary); }
 
 :is(.overview-risk, .overview-operations) .dashboard-state {
   border: 0;
