@@ -457,7 +457,7 @@ All four values are workspace-scoped snapshots. The cards use the same definitio
 
 Compare the current snapshot with the preceding period's closing snapshot using `(current − previous) / previous × 100`. An earlier snapshot with a positive denominator supports a percentage. Equal counts yield 0%. A drop to zero yields −100% from a positive baseline. A zero baseline shows the dated prior count and omits the percentage. Missing history shows “No prior reading”. Direction describes the movement. The warning tone highlights an increase in low-stock products. Other movements use neutral styling, including decreases in low stock, since a decrease can also follow stockouts.
 
-The cards use tabular numerals and abbreviate values from 100,000 upward. The definition and accessible value retain the exact count. The lab’s **October KPI snapshot** switch exercises changes to the month-end KPIs and inventory health totals. Its fixed July–November series includes a missing August balance and zero October orders. The SVG sparklines preserve gaps and expose the dated readings in their captions. The existing number animation runs on value updates and settles immediately under reduced motion. The demand chart, risk chart and activity retain their original sample periods.
+The cards use tabular numerals and abbreviate values from 100,000 upward. The definition and accessible value retain the exact count. The lab’s **October KPI snapshot** switch changes the month-end KPIs, inventory health totals and sample risk snapshot date. Its fixed July–November KPI series includes a missing August balance and zero October orders. The SVG sparklines preserve gaps and expose the dated readings in their captions. The existing number animation runs on value updates and settles immediately under reduced motion. Demand, replenishment and activity keep their own sample periods.
 
 ### Phase 4.1 verification
 
@@ -555,3 +555,39 @@ The [operations contracts](../frontend/lib/inventory-operations.ts) describe the
 The development-only Dashboard Lab uses fixed illustrative assessments and movements. **Replenishment preview** switches between five states. **Sample movement type** filters receipts, shipments or adjustments independently. The protected dashboard continues to show the original unavailable messages.
 
 Lint, strict TypeScript and the production build passed. ESLint reported the existing TanStack warning. Four focused tests passed per browser in Chromium and WebKit, checking keyboard disclosure, all recommendation states, filtering, 320px layouts, system themes, reduced motion and authenticated unavailable states. Fixed UTC formatting resolved a server and WebKit punctuation difference during hydration. Both showcase URLs returned HTTP 404 and the production asset scan found no operations fixtures. Dashboard JavaScript remained at 214.57 KiB gzipped and CSS grew from 13.41 to 13.68 KiB.
+
+### Phase 4 closeout and Phase 5 handoff
+
+Phase 4 delivers the protected dashboard shell, the six independently populated panel areas and their development previews. The production page still renders the unavailable business states. Its health and readiness probes are independent. Successful probes confirm the API and its database connection while business data may still be unavailable. If readiness fails, the database badge reads **Not verified** because an HTTP or transport failure cannot confirm the database's condition. The checks send no account token and never change business data.
+
+#### Frontend contract boundaries
+
+| Area | Inputs and rules for the integration |
+| --- | --- |
+| KPI cards | Use one workspace-scoped snapshot date for comparable cards. Compare periods with the same filters and base units. An omitted metric or a null value is unavailable. Use zero when the source confirms zero. [Metric contract](../frontend/lib/dashboard-metrics.ts) |
+| Demand Intelligence | Supply at most one recorded-sales observation per product and UTC day. Return the historical reporting period and the forecast horizon independently. Specify the forecast target, generation date, and bounds and evaluation metadata when available. Unknown observations remain gaps. Recorded sales describe completed sales even when stock constraints limit those sales. [Demand contract](../frontend/lib/demand-analytics.ts) |
+| Inventory Health | Supply one reading per active product, with stock rolled up across the selected locations and a threshold in the same base unit. Missing stock is unknown. Zero stock is out of stock. Positive stock at or below its threshold is low stock. A positive balance with a missing threshold has unknown classification. [Inventory contract](../frontend/lib/inventory-health.ts) |
+| Stockout Risk | Supply assessed or unassessed records scoped to a shared date and forward horizon. Show coverage independently of high-risk counts. Current low stock supplies one input to an assessment and does not establish future risk. [Risk contract](../frontend/lib/inventory-health.ts) |
+| Replenishment Insights | Supply an assessed quantity, method and evidence with the underlying forecast, safety stock, on-hand and incoming quantities. A ready response with no recommendations is an empty assessment. Unavailable inputs and read failures retain their own states. [Operations contract](../frontend/lib/inventory-operations.ts) |
+| Recent Inventory Activity | Supply posted movements with immutable IDs, product ID and SKU, occurrence time, movement type and signed change in base units. Sort newest first with a stable tie-breaker. A receipt, shipment or adjustment changes stock. A recommendation has no effect on the movement ledger. [Movement contract](../frontend/lib/inventory-operations.ts) |
+
+Use stable product and category IDs across payloads. Names and SKUs are display fields. Use ISO UTC calendar dates for snapshots and inclusive reporting boundaries, and ISO 8601 timestamps with an explicit offset for events and recommendation assessments. Normalize inventory inputs to one base unit per product and validate quantity limits. KPI counts and recorded daily sales use non-negative safe integers. Forecast expectations may be fractional. If future products require fractional physical stock, the API and KPI contract need an agreed precision before accepting it. At the UI boundary, use a ready state only after a successful scoped read. Empty collections represent a known absence, while partial results carry coverage and unavailable values. Map request progress and failures to loading and error states.
+
+Introduce any private `/api/v1` read or write only after FastAPI verifies the Supabase JWT and authorizes workspace membership and resource access. Validate the DTOs with Pydantic. Derive quantities from scoped records and return explicit timestamps and coverage. The dashboard should receive a consistent snapshot after a posted movement and should never use Lab fixtures as fallback data.
+
+| Dashboard values | Earliest real inputs |
+| --- | --- |
+| Products | Phase 5 can populate the count once authorized product records and active status exist. |
+| Stock on hand | Phase 5 can populate it after opening balances or complete movements establish physical stock. Incomplete balances stay unavailable. |
+| Low stock and Inventory Health | Phase 5 can populate health counts and coverage once the catalog and balances exist. The low-stock KPI requires usable thresholds for classifiable positive balances across its scope. |
+| Recent Inventory Activity | Phase 5 can display recorded receipts, shipments and adjustments once movement history is posted and queryable. |
+| Open orders | Requires purchase order lines, states and receipts. Inventory balances alone cannot supply it. |
+| Demand Intelligence, Stockout Risk and Replenishment | Sales history can appear when dated sales records are integrated. Forecasts, forward risk and recommendations still require validated model outputs and the relevant stock, supplier and order inputs. |
+
+#### Final verification
+
+ESLint, strict TypeScript and the production build passed. The existing TanStack React Compiler warning remains. One full Chromium run passed 45 public and calculation checks plus 46 local-provider and component checks. WebKit passed two production checks and 16 representative dashboard checks. Together the checks covered unavailable, loading, empty, partial and error states, service failure and recovery, widths down to 320px, themes, reduced motion, keyboard navigation, hydration and chart disposal. The production showcase returned HTTP 404 with and without the Dashboard Lab query, and the production asset scan confirmed fixture exclusion.
+
+Chromium axe-core found zero violations across six sampled states. These were the protected desktop dark and 320px light dashboard, the mobile navigation drawer, the command palette, and the Lab in partial-data and error states. Manual screen-reader testing remains open. Firefox was not rerun because Playwright previously failed during profile initialization on this host. See the [Phase 2 audit](#phase-2-design-system-audit).
+
+Compared with Phase 4.5 at `ef4677f`, dashboard entry JavaScript grew from 214.57 to 214.60 KiB gzipped. Dashboard CSS held at 13.68 KiB. Total emitted JavaScript grew from 530.15 to 530.18 KiB and CSS held at 21.77 KiB, using the same per-file gzip method. Git diff checks passed.

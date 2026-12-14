@@ -8,26 +8,29 @@ import { Card, CardHeader } from "@/components/ui/card";
 import { StatusBadge } from "@/components/ui/feedback";
 
 type Status = "Checking…" | "Connected" | "Unavailable";
+type DatabaseStatus = "Checking…" | "Connected" | "Not verified";
 
 export function ServiceStatus() {
   const [api, setApi] = useState<Status>("Checking…");
-  const [db, setDb] = useState<Status>("Checking…");
+  const [db, setDb] = useState<DatabaseStatus>("Checking…");
   const [attempt, setAttempt] = useState(0);
   const checking = api === "Checking…" || db === "Checking…";
 
   useEffect(() => {
     const controller = new AbortController();
     const { signal } = controller;
-    async function check(request: Promise<unknown>, update: (value: Status) => void) {
+    async function check<T extends "Unavailable" | "Not verified">(
+      request: Promise<unknown>, update: (value: "Connected" | T) => void, failure: T,
+    ) {
       try {
         await request;
         if (!signal.aborted) update("Connected");
       } catch {
-        if (!signal.aborted) update("Unavailable");
+        if (!signal.aborted) update(failure);
       }
     }
-    void check(checkHealth(signal), setApi);
-    void check(checkReadiness(signal), setDb);
+    void check(checkHealth(signal), setApi, "Unavailable");
+    void check(checkReadiness(signal), setDb, "Not verified");
     return () => controller.abort();
   }, [attempt]);
 
@@ -51,15 +54,17 @@ export function ServiceStatus() {
       ].map(({ name, Icon, state }) => (
         <div className="service-row" key={name}>
           <Icon size={16} aria-hidden /> {name}
-          <StatusBadge role="status" tone={state === "Connected" ? "success" : state === "Unavailable" ? "danger" : "neutral"}>
+          <StatusBadge role="status" aria-label={name}
+            tone={state === "Connected" ? "success" : state === "Unavailable" ? "danger" : state === "Not verified" ? "warning" : "neutral"}>
             {state}
           </StatusBadge>
         </div>
       ))}
       <p>
-        {api === "Unavailable" ? "Check that the API is running and accessible from this site."
-          : db === "Unavailable" ? "The database readiness check failed. Check PostgreSQL and the API connection settings."
-          : "Checks API health and the connection to PostgreSQL on page load and refresh."}
+        {api === "Unavailable" ? "The FastAPI health check failed. "
+          : db === "Not verified" ? "The API readiness check could not confirm PostgreSQL connectivity. "
+          : "Checks API health and PostgreSQL connectivity on page load and refresh. "}
+        Service checks are independent of workspace data availability.
       </p>
     </Card>
   );

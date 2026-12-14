@@ -86,7 +86,9 @@ test("only a recovery session can submit a new password", async ({ page, account
 
 test("sidebar, mobile navigation and service status refresh", async ({ page, account }) => {
   let ready = false;
+  let reachable = true;
   await page.route("http://localhost:8000/api/v1/*", (route) => {
+    if (!reachable) return route.abort();
     const health = route.request().url().endsWith("/health");
     return route.fulfill({
       headers: { "Access-Control-Allow-Origin": siteOrigin },
@@ -101,10 +103,17 @@ test("sidebar, mobile navigation and service status refresh", async ({ page, acc
   await signIn(page, account);
   await expect(page.getByText("No forecast yet")).toBeVisible();
   await expect(page.getByText("Inventory counts needed")).toBeVisible();
-  await expect(page.getByText("Unavailable", { exact: true })).toBeVisible();
+  await expect(page.getByRole("status", { name: "FastAPI" })).toHaveText("Connected");
+  await expect(page.getByRole("status", { name: "PostgreSQL" })).toHaveText("Not verified");
   ready = true;
   await button(page, "Refresh service status").click();
   await expect(page.getByText("Connected", { exact: true })).toHaveCount(2);
+  await expect(page.getByText("No data connected", { exact: true })).toBeVisible();
+  reachable = false;
+  await button(page, "Refresh service status").click();
+  await expect(page.getByRole("status", { name: "FastAPI" })).toHaveText("Unavailable");
+  await expect(page.getByRole("status", { name: "PostgreSQL" })).toHaveText("Not verified");
+  await expect(page.getByText("No data connected", { exact: true })).toBeVisible();
   await button(page, "Collapse sidebar").click();
   await button(page, "Expand sidebar").click();
   await page.setViewportSize({ width: 390, height: 844 });

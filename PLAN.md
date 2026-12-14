@@ -164,7 +164,14 @@ Verified locally on December 12, 2026.
 - [x] ESLint, strict TypeScript, production build and four targeted checks each in Chromium and WebKit passed. Verified 320px layouts, system themes, reduced motion and production showcase exclusion. Corrected a WebKit timestamp hydration mismatch.
 - [x] Dashboard JavaScript held at 214.57 KiB gzipped and CSS grew from 13.41 to 13.68 KiB. No dependencies added. See the [operations notes](docs/DESIGN.md#replenishment-insights-and-inventory-activity).
 
-Work stops at Phase 4.5. Authorized data integration, the remaining dashboard work and the open accessibility and hosted account checks remain outstanding.
+### 4.6 Final dashboard integration and verification
+
+- [x] Reviewed all six dashboard areas and documented the [Phase 5 contract handoff](docs/DESIGN.md#phase-4-closeout-and-phase-5-handoff).
+- [x] Corrected the service status so a failed API readiness probe leaves PostgreSQL connectivity unverified. Verified service recovery independently of the workspace's missing-data state.
+- [x] ESLint, strict TypeScript, production build and Git diff checks passed. Chromium passed all 91 checks in the full frontend run. WebKit passed 18 representative checks. Six scoped axe scans found no violations.
+- [x] Production returned 404 for the showcase and lab query and excluded their fixtures. Dashboard JavaScript grew by 0.03 KiB gzipped and CSS was unchanged.
+
+Phase 4 is closed. Phase 5 implementation, hosted account checks, Firefox coverage and manual screen-reader verification remain open.
 
 ## Later phases
 
