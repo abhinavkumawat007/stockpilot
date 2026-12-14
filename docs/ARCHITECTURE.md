@@ -49,6 +49,12 @@ FastAPI resolves the workspace and actor from the authenticated subject in the p
 
 History is a server-paginated inventory view with workspace and product scopes. Review the immutable movement for its posted balance, timestamps, actor and evidence. Displayed product metadata comes from the current catalog. See [ledger and reconciliation](INVENTORY_DATABASE.md#ledger-and-reconciliation) and the [stock movement API](INVENTORY_API.md#stock-movements).
 
+### Purchasing
+
+The protected Suppliers and Purchase Orders pages share the dashboard shell and the same-origin inventory proxy. The proxy allowlists supplier, order, association and receipt actions. Draft orders store exact decimal cost and unit snapshots. Order status and cancellation audit fields track commercial commitments, while stock changes only through receipt posting.
+
+Receiving uses one caller-owned transaction. FastAPI resolves the verified workspace, serializes the receipt key, locks the order and its lines, and locks affected products in UUID order. The shared stock movement service appends the physical receipt movements while holding those locks. The receipt lines, stock projections, received quantities and order status commit together. The original receipt is recoverable by retrying with the same key after a lost response. The browser can recover the key from a fingerprint stored in the same tab. See [supplier and purchasing records](INVENTORY_DATABASE.md#supplier-and-purchasing-records).
+
 ## Future data science
 
 Keep source data and derived datasets out of Git. Later work will validate inputs, define chronological cutoffs, produce features available at prediction time, compare seasonal baselines, StatsForecast and LightGBM, and assess error and interval coverage on rolling backtests. Track runs and versioned artifacts separately from API serving. Planned tools include pandas, NumPy, scikit-learn, SHAP and MLflow. Production inference will consume validated artifacts. Replenishment additionally requires stock and supplier information. Phase 1 only preserves the directory structure.

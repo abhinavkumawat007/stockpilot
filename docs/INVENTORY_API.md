@@ -112,3 +112,25 @@ A successful POST returns the immutable movement ID, product ID, movement type, 
 History lists use `page` and `page_size` and return `total` like the catalog lists. Filter with `product_id`, literal name or SKU substring `q`, `movement_type` (including `opened`), and optional timestamp bounds `from_at` (inclusive) and `before_at` (exclusive). Product history fixes the product scope to the path. Lists sort by descending occurrence time and descending movement UUID as the stable tie-breaker. History responses include current product name, SKU and base unit. Older rows can return null for actor and posted balance.
 
 The Next.js proxy checks write origin and forwards the original JSON text so strict integer validation can reject fractional literals near the numeric limit. See the [stock ledger design](INVENTORY_DATABASE.md#ledger-and-reconciliation).
+
+## Suppliers and purchase orders
+
+All paths below use the `/api/v1` prefix and the same verified workspace identity as the catalog.
+
+| Method | Path | Behavior |
+| --- | --- | --- |
+| GET, POST | `/suppliers` | List or create suppliers. Filter by active or archived status, search names, contact names and email, or sort by name or creation date. |
+| GET, PATCH | `/suppliers/{supplier_id}` | Read or update supplier contact details. |
+| POST | `/suppliers/{supplier_id}/archive`, `/restore` | Make a supplier unavailable or available for new purchasing. |
+| GET | `/suppliers/{supplier_id}/products` | Page through associated product terms by product name, SKU or vendor reference. |
+| PATCH, DELETE | `/suppliers/{supplier_id}/products/{product_id}` | Create or replace product terms, or remove the association. |
+| GET, POST | `/purchase-orders` | List by reference, supplier name, status or supplier ID, or create a draft. |
+| GET, PATCH | `/purchase-orders/{order_id}` | Read order and items, or replace the draft and its item list. |
+| POST | `/purchase-orders/{order_id}/submit`, `/cancel` | Submit a draft or cancel outstanding units. |
+| GET, POST | `/purchase-orders/{order_id}/receipts` | List historical receipts and their movement IDs, or post a delivery. |
+
+Supplier creation requires `name` and accepts optional `contact_name`, `email`, `phone`, `address` and `notes`. Supplier terms accept an optional `supplier_reference`, optional `lead_time_days` from 0 to 3,650, `minimum_order_quantity` of at least one (default one), and paired `unit_cost` and `currency`. Lists use `q`, `page`, `page_size` and `total` as in the catalog.
+
+Send an order draft with `supplier_id`, `reference`, `currency`, `order_date`, optional `expected_delivery_date` and `notes`, and 1–50 distinct product lines. Each line has `product_id`, `ordered_quantity` and `unit_cost`. Dates use YYYY-MM-DD. Prices are decimal strings of up to 14 integer and four fractional digits. Use whole positive JSON integer quantities within the stock limit. Order responses include ordered, received, cancelled and outstanding quantities per line, exact line and original order totals, and the recorded lifecycle timestamps.
+
+Send receipt `items` with distinct `order_item_id` and `quantity` pairs, a UUID `idempotency_key`, and optional `reference` and `notes`. A receipt response includes the order ID, actor, time, resulting order status and the committed stock movement ID for each received line. Identical retries return the original 201 receipt. A different payload using the same key returns 409. Unknown balances, inactive receiving products, invalid transitions and deliveries beyond outstanding quantities also return 409. Foreign resource IDs return 404. Workspace and actor fields come from the server. [State transitions and locking](INVENTORY_DATABASE.md#supplier-and-purchasing-records)

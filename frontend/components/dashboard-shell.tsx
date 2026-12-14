@@ -30,17 +30,19 @@ const groups = [
     ["Alerts", Bell],
   ] },
   { name: "Management", modules: [
-    ["Suppliers", Truck],
-    ["Purchase Orders", ClipboardList],
     ["Datasets", Database],
     ["Settings", Settings],
   ] },
 ] as const;
 
 const implemented = [
-  { label: "Overview", href: "/dashboard", keywords: "dashboard workspace", Icon: LayoutDashboard },
-  { label: "Inventory", href: "/dashboard/inventory", keywords: "products categories stock", Icon: Boxes },
+  { label: "Overview", href: "/dashboard", keywords: "dashboard workspace", group: "Workspace", Icon: LayoutDashboard },
+  { label: "Inventory", href: "/dashboard/inventory", keywords: "products categories stock", group: "Workspace", Icon: Boxes },
+  { label: "Suppliers", href: "/dashboard/suppliers", keywords: "vendors contacts terms", group: "Management", Icon: Truck },
+  { label: "Purchase Orders", href: "/dashboard/purchase-orders", keywords: "procurement delivery receiving", group: "Management", Icon: ClipboardList },
 ] as const;
+
+type DashboardDestination = (typeof implemented)[number]["label"];
 
 const destinations: CommandDestination[] = [
   ...implemented.map(({ label, href, keywords }) => ({ label, href, keywords })),
@@ -49,7 +51,7 @@ const destinations: CommandDestination[] = [
 ];
 
 function Navigation({ collapsed = false, current, onNavigate }: {
-  collapsed?: boolean; current: "Overview" | "Inventory"; onNavigate?: () => void;
+  collapsed?: boolean; current: DashboardDestination; onNavigate?: () => void;
 }) {
   return (
     <>
@@ -59,7 +61,7 @@ function Navigation({ collapsed = false, current, onNavigate }: {
           <div key={name} className="nav-group">
             <h2 className="eyebrow">{name}</h2>
             <ul>
-              {name === "Workspace" && implemented.map(({ label, href, Icon }) => {
+              {implemented.filter((entry) => entry.group === name).map(({ label, href, Icon }) => {
                 const active = current === label;
                 const link = (
                   <Link href={href} className={active ? "nav-item active" : "nav-item"}
@@ -95,7 +97,7 @@ function Navigation({ collapsed = false, current, onNavigate }: {
 export function DashboardShell({ email, initialCollapsed, current = "Overview", children }: {
   email: string;
   initialCollapsed: boolean;
-  current?: "Overview" | "Inventory";
+  current?: DashboardDestination;
   children: ReactNode;
 }) {
   const [collapsed, setCollapsed] = useState(initialCollapsed);
@@ -123,7 +125,7 @@ export function DashboardShell({ email, initialCollapsed, current = "Overview", 
 
   return (
     <div className={collapsed ? "dashboard-shell sidebar-collapsed" : "dashboard-shell"}>
-      <a className="skip-link" href="#overview">{current === "Overview" ? "Skip to overview" : "Skip to inventory"}</a>
+      <a className="skip-link" href="#overview">{current === "Overview" ? "Skip to overview" : "Skip to " + current.toLowerCase()}</a>
       <aside id="sidebar" className="dashboard-sidebar">
         <Navigation current={current} collapsed={collapsed} />
       </aside>
@@ -167,7 +169,7 @@ export function DashboardShell({ email, initialCollapsed, current = "Overview", 
             <nav aria-label="Breadcrumb">
               <ol className="breadcrumb">
                 <li className="breadcrumb-parent">Workspace <ChevronRight size={12} aria-hidden /></li>
-                {current === "Inventory" && <li className="breadcrumb-parent"><Link href="/dashboard">Overview</Link><ChevronRight size={12} aria-hidden /></li>}
+                {current !== "Overview" && <li className="breadcrumb-parent"><Link href="/dashboard">Overview</Link><ChevronRight size={12} aria-hidden /></li>}
                 <li aria-current="page">{current}</li>
               </ol>
             </nav>

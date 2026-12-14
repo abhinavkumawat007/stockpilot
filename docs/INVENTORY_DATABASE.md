@@ -129,3 +129,29 @@ The PostgreSQL tests require `INVENTORY_TEST_DATABASE_URL` pointing to a loopbac
 | Low stock and inventory health | Compare positive stock with a known threshold. Zero stock is out of stock. Positive stock without a threshold and missing balances are unknown. |
 | Recent Inventory Activity | Read workspace movements newest first, with the product ID and display metadata. |
 | Open orders, Demand Intelligence, Stockout Risk and Replenishment Insights | Require additional order, dated sales, supplier or validated model inputs. A shipment movement alone does not establish a sale. |
+
+## Supplier and purchasing records
+
+Revision `0004_purchasing` adds suppliers, supplier-product terms, purchase orders and their lines, and purchase receipts and their lines. Workspace-scoped foreign keys constrain supplier and product references. A receipt line also references an item on the same order and a stock movement for the same workspace and product. Reference constraints restrict deletion. The migration preserves prior stock rows and its downgrade refuses when procurement records exist.
+
+A product can have multiple suppliers or no supplier. Supplier terms are keyed by workspace, supplier and product, and may include a vendor reference, lead time in whole days, a minimum order quantity and a cost/currency pair. A null lead time means unknown. Submission checks the current supplier minimum for each configured product. Products without supplier terms have a one-unit minimum. Costs in supplier terms are optional and an order stores the agreed cost and base unit on each line. Updating terms leaves existing draft and submitted line costs intact. A product with order lines cannot change its base unit.
+
+Purchase order references are unique within the workspace after trimming ASCII spaces and applying the database's lowercase comparison. Each order has one currency. Order and line amounts use exact decimal arithmetic and are serialized as strings. The displayed original order total includes the original ordered quantities. It remains an audit amount after cancellation. Taxes, freight allocation, multi-currency totals, conversions and pack-size rounding are outside this phase.
+
+### State transitions
+
+| Current state | Operation | Next state and result |
+| --- | --- | --- |
+| Draft | Edit | Draft with updated order lines and terms. |
+| Draft | Submit | Ordered. Supplier and products must be active and configured minimum quantities must be met. Stock stays as recorded before submission. |
+| Ordered or partially received | Receive | Partially received when units remain, or received when every line is complete. |
+| Draft, ordered or partially received | Cancel | Cancelled. Each line records its ordered quantity less its received quantity as cancelled. Earlier receipts and their movements remain in the ledger. |
+| Received or cancelled | Read | Final state. |
+
+Outstanding units equal ordered minus received minus cancelled, computed per line. Existing issued orders can receive from an archived supplier. An archived product must be restored before its quantities can be received. Any outstanding units can be cancelled instead. Receipt posting requires an existing balance for every delivered product. Record a counted opening quantity, including confirmed zero, through Inventory first.
+
+### Receipt transaction
+
+Acquire the workspace/key transaction lock before the order row. Lock the order and its items, validate outstanding quantities, then lock the delivered product rows in ascending UUID order. The stock service takes balance locks under those product locks. Ordinary stock posting acquires its own key lock before locking one product, and archival locks the product. Supplier and order editing lock supplier rows before products when supplier state matters. [PostgreSQL explicit locking](https://www.postgresql.org/docs/17/explicit-locking.html)
+
+Validate and post the entire delivery inside one transaction. The shared stock service appends a `received` movement and updates the balance for each delivered line. That transaction also inserts the receipt and receipt lines, links every stock movement, increments received units and records the resulting order status. A failure on any line rolls back them all. A workspace-scoped idempotency key and normalized fingerprint return the original receipt for identical retries, including after an order closes. Different use of the same key returns a conflict. Receipt lines can be reconciled against movement deltas, order item received quantities and on-hand stock. Future lead-time analysis can compare recorded delivery timestamps with order and expected-delivery dates while retaining supplier terms as separate inputs.

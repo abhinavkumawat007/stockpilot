@@ -7,7 +7,7 @@ export class InventoryApiError extends Error {
   constructor(message: string, readonly status: number) { super(message); }
 }
 
-async function request<T>(path: string, valid: (data: unknown) => data is T, options?: RequestInit): Promise<T> {
+export async function request<T>(path: string, valid: (data: unknown) => data is T, options?: RequestInit): Promise<T> {
   const response = await fetch("/api/inventory/" + path, { cache: "no-store", ...options });
   options?.signal?.throwIfAborted();
   if (response.status === 401) {
@@ -20,7 +20,7 @@ async function request<T>(path: string, valid: (data: unknown) => data is T, opt
     throw new InventoryApiError(data && typeof data === "object" && "detail" in data && typeof data.detail === "string"
       ? data.detail : "The inventory service could not complete this request.", response.status);
   }
-  if (!valid(data)) throw new Error("The catalog returned an unexpected response.");
+  if (!valid(data)) throw new InventoryApiError("The inventory service returned an unexpected response.", 502);
   return data;
 }
 

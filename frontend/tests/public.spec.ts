@@ -70,7 +70,7 @@ for (const width of [320, 375, 390, 768, 1024, 1440, 1920]) {
 }
 
 test("anonymous dashboard and catalog requests require login", async ({ page, request }) => {
-  for (const path of ["/dashboard", "/dashboard/inventory"]) {
+  for (const path of ["/dashboard", "/dashboard/inventory", "/dashboard/suppliers", "/dashboard/purchase-orders"]) {
     await page.goto(path);
     await expect(page).toHaveURL(/\/login(\?|$)/);
     await expect(page.getByRole("heading", { name: "Welcome back" })).toBeVisible();

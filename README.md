@@ -2,7 +2,7 @@
 
 **Predict demand. Prevent stockouts. Optimize inventory.**
 
-StockPilot is an inventory and demand planning application for retailers. The protected Inventory page manages products, categories and stock movements with Supabase account access, FastAPI and PostgreSQL. Inventory History shows recorded changes and audit details.
+StockPilot is an inventory and demand planning application for retailers. Its protected workspace manages products, categories, stock movements, suppliers and purchase orders with Supabase account access, FastAPI and PostgreSQL.
 
 ## Requirements
 
@@ -68,11 +68,13 @@ docker compose up -d --build --wait api
 | `/auth/callback` | Server-side email code exchange |
 | `/dashboard` | Protected overview, account menu, planned navigation and service refresh |
 | `/dashboard/inventory` | Protected Products, Categories and History tabs with server-side filtering and pagination |
+| `/dashboard/suppliers`, `/dashboard/purchase-orders` | Protected suppliers, product terms, draft orders, delivery posting and receipt history |
 | `/api/inventory/*` | Same-origin Next.js inventory proxy using the current session |
 | `GET /api/v1/health` | Process health, independent of the database |
 | `GET /api/v1/ready` | PostgreSQL connectivity, HTTP 503 on failure |
 | `/api/v1/workspace`, `/api/v1/categories`, `/api/v1/products` | Authenticated workspace provisioning and catalog operations. See the [endpoint list](docs/INVENTORY_API.md#endpoints). |
 | `/api/v1/movements`, `/api/v1/products/{product_id}/movements`, `/api/v1/products/{product_id}/opening-stock` | Authenticated history and stock posting. See the [movement contract](docs/INVENTORY_API.md#stock-movements). |
+| `/api/v1/suppliers`, `/api/v1/purchase-orders` | Authenticated procurement and receipt endpoints. See the [purchasing contract](docs/INVENTORY_API.md#suppliers-and-purchase-orders). |
 | `/docs`, `/openapi.json` | FastAPI Swagger UI and API schema |
 
 ## Run without Docker
@@ -102,6 +104,16 @@ The frontend commands are the same. On Windows, activate with `.venv\Scripts\Act
 ## Record stock
 
 In Inventory, use a product's row actions to initialize stock from a counted quantity. Enter zero when the count confirms there is no stock. After initialization, use Receive, Ship or Adjust stock. Adjustments require a reason. The dialog previews the expected balance and the server checks the current balance when posting. Use History to inspect confirmed movements, or open it from product details to see that product's records. Review History before entering a new movement if a previous response was interrupted.
+
+## Verify purchasing in the local workspace
+
+1. Sign in at `http://localhost:3000` with your configured Supabase account. For a controlled test, create a test product in Inventory and initialize its balance from a known opening count.
+2. In Suppliers, choose **Add supplier** and enter a unique test name. Open **Associate product** for that supplier. Select the test product and optionally record the vendor reference, lead time, minimum and decimal cost.
+3. In Purchase Orders, create a draft with that supplier, a unique reference and one currency. Add a line for five units of the test product at an agreed test price. Save, reopen the draft to review its total, and choose **Submit order**. Check that Inventory still shows the opening count.
+4. Open the order and choose **Receive delivery**. Enter two units and confirm. Verify the order is **Partially received**, shows three outstanding units, and Inventory increased by two. Receive the remaining three and verify the status is **Received**.
+5. Reload and reopen the order. Check both receipts and their linked movement IDs, then verify matching movements and the final total in Inventory History.
+
+To check cancellation, submit a separate test order, receive some units and select **Cancel outstanding**. Check that those received units stay in stock. See the [state transition and reconciliation rules](docs/INVENTORY_DATABASE.md#supplier-and-purchasing-records).
 
 ## Tests and checks
 

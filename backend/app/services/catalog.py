@@ -8,7 +8,7 @@ from sqlalchemy import and_, func, or_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from app.models import Category, InventoryBalance, Product, StockMovement
+from app.models import Category, InventoryBalance, Product, PurchaseOrderItem, StockMovement
 from app.schemas.catalog import (
     CategoryCreate, CategoryPatch, CategoryRead, ListParams, Page,
     ProductCreate, ProductListParams, ProductPatch, ProductRead,
@@ -27,6 +27,10 @@ def catalog_write(db: Session, *, deleting_category: bool = False) -> Iterator[N
             raise HTTPException(409, "A category with this name already exists.") from None
         if constraint == "uq_products_workspace_sku":
             raise HTTPException(409, "A product with this SKU already exists.") from None
+        if constraint == "uq_suppliers_workspace_name":
+            raise HTTPException(409, "A supplier with this name already exists.") from None
+        if constraint == "uq_purchase_orders_reference":
+            raise HTTPException(409, "A purchase order with this reference already exists.") from None
         if constraint == "fk_products_workspace_category":
             if deleting_category:
                 raise HTTPException(409, "Category is in use by a product.") from None
@@ -183,6 +187,11 @@ def update_product(db: Session, workspace_id: UUID, product_id: UUID, data: Prod
             has_movements = select(StockMovement).where(
                 StockMovement.workspace_id == workspace_id, StockMovement.product_id == product_id
             ).exists()
+            has_orders = select(PurchaseOrderItem).where(
+                PurchaseOrderItem.workspace_id == workspace_id, PurchaseOrderItem.product_id == product_id
+            ).exists()
+            if db.scalar(select(has_orders)):
+                raise HTTPException(409, "Base unit cannot change after a purchase order records it.")
             if db.scalar(select(or_(has_balance, has_movements))):
                 raise HTTPException(409, "Base unit cannot change after inventory is recorded.")
         cost = changes.get("unit_cost", product.unit_cost)

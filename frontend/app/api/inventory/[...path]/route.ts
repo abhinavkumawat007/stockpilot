@@ -2,6 +2,7 @@ import type { NextRequest } from "next/server";
 import { ApiError, apiRequest } from "@/lib/api";
 import { isLoopback, parseOrigin } from "@/lib/origin";
 import { isCategory, isEmpty, isId, isMovementHistoryItem, isPage, isPostedMovement, isProduct, isWorkspace } from "@/lib/inventory";
+import { isAssociation, isOrder, isOrderSummary, isReceipt, isSupplier } from "@/lib/purchasing";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 
 const cacheHeaders = { "Cache-Control": "private, no-store" };
@@ -10,7 +11,30 @@ type Method = "GET" | "POST" | "PATCH" | "DELETE";
 type Path = { params: Promise<{ path: string[] }> };
 
 function operation(path: string[], method: Method): ((value: unknown) => boolean) | null {
-  const [resource, id, action] = path;
+  const [resource, id, action, productId] = path;
+  if (resource === "suppliers") {
+    if (path.length === 1) return method === "GET" ? isPage(isSupplier) : method === "POST" ? isSupplier : null;
+    if (!isId(id)) return null;
+    if (path.length === 2 && (method === "GET" || method === "PATCH")) return isSupplier;
+    if (path.length === 3) {
+      if (action === "products" && method === "GET") return isPage(isAssociation);
+      if ((action === "archive" || action === "restore") && method === "POST") return isSupplier;
+    }
+    if (path.length === 4 && action === "products" && isId(productId)) {
+      return method === "PATCH" ? isAssociation : method === "DELETE" ? isEmpty : null;
+    }
+    return null;
+  }
+  if (resource === "purchase-orders") {
+    if (path.length === 1) return method === "GET" ? isPage(isOrderSummary) : method === "POST" ? isOrder : null;
+    if (!isId(id)) return null;
+    if (path.length === 2 && (method === "GET" || method === "PATCH")) return isOrder;
+    if (path.length === 3) {
+      if (action === "receipts") return method === "GET" ? isPage(isReceipt) : method === "POST" ? isReceipt : null;
+      if ((action === "submit" || action === "cancel") && method === "POST") return isOrder;
+    }
+    return null;
+  }
   if (path.length === 1) {
     if (resource === "workspace") return method === "GET" ? isWorkspace : null;
     if (resource === "products") return method === "GET" ? isPage(isProduct) : method === "POST" ? isProduct : null;
@@ -72,7 +96,7 @@ async function handle(request: NextRequest, context: Path, method: Method) {
   const session = await supabase.auth.getSession().catch(() => null);
   if (!session?.data.session?.access_token) return reply("Sign in to use inventory.", 401);
 
-  const creates = method === "POST" && (path.length === 1 || path[2] === "movements" || path[2] === "opening-stock");
+  const creates = method === "POST" && (path.length === 1 || path[2] === "movements" || path[2] === "opening-stock" || path[2] === "receipts");
   const hasBody = method === "PATCH" || creates;
   let jsonBody: string | undefined;
   if (hasBody) {

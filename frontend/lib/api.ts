@@ -64,6 +64,13 @@ const catalogErrors = new Set([
   "Initialize stock before recording a movement.", "Insufficient stock for this movement.",
   "This movement exceeds the maximum stock quantity.", "Occurrence time cannot be in the future.",
   "Identity verification is unavailable.",
+  "Supplier not found.", "Purchase order not found.", "Purchase order item not found.",
+  "Supplier product association not found.", "A supplier with this name already exists.",
+  "A purchase order with this reference already exists.", "Only draft purchase orders can be changed or submitted.",
+  "An order line is below the supplier minimum quantity.", "This purchase order has no outstanding quantities to cancel.",
+  "This receipt key was already used for a different delivery.", "Only open, submitted orders can receive deliveries.",
+  "Delivery exceeds the outstanding order quantity.", "Base unit cannot change after a purchase order records it.",
+  "Archived suppliers cannot be used for new orders or terms.", "Archived products cannot be used for purchasing or receiving.",
 ]);
 
 export function apiGet<T>(path: `/api/v1/${string}`, validate: (value: unknown) => value is T,

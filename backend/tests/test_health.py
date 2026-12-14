@@ -45,6 +45,10 @@ def test_documented_endpoints_only():
         "health", "ready", "workspace", "categories", "categories/{category_id}",
         "products", "products/{product_id}", "products/{product_id}/archive", "products/{product_id}/restore",
         "movements", "movements/{movement_id}", "products/{product_id}/movements", "products/{product_id}/opening-stock",
+        "suppliers", "suppliers/{supplier_id}", "suppliers/{supplier_id}/archive", "suppliers/{supplier_id}/restore",
+        "suppliers/{supplier_id}/products", "suppliers/{supplier_id}/products/{product_id}",
+        "purchase-orders", "purchase-orders/{order_id}", "purchase-orders/{order_id}/submit",
+        "purchase-orders/{order_id}/cancel", "purchase-orders/{order_id}/receipts",
     )}
     for path, methods in paths.items():
         for operation in methods.values():

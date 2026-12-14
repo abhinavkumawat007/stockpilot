@@ -138,6 +138,7 @@ class StockMovement(CreatedAt, Base):
             name="ck_stock_movements_type_quantity",
         ),
         UniqueConstraint("workspace_id", "idempotency_key", name="uq_stock_movements_workspace_key"),
+        UniqueConstraint("workspace_id", "product_id", "id", name="uq_stock_movements_product_identity"),
         CheckConstraint(
             "(idempotency_key IS NULL AND request_hash IS NULL AND on_hand_after IS NULL AND movement_type <> 'opened') "
             "OR (idempotency_key IS NOT NULL AND request_hash IS NOT NULL AND actor_subject IS NOT NULL "

@@ -189,6 +189,9 @@
 
 @media (width <= 600px) {
   .breadcrumb .breadcrumb-parent { display: none; }
+  .dashboard-topbar .topbar-location, .breadcrumb { min-width: 0; }
+  .breadcrumb [aria-current] { white-space: normal; }
+  .mobile-menu, .topbar-actions { flex-shrink: 0; }
   .dashboard-topbar { padding-inline: --spacing(2.5); min-height: 64px; font-size: var(--text-nav); }
   .dashboard-topbar > div { gap: --spacing(1.5); }
   .dashboard-content { padding-top: --spacing(5); }

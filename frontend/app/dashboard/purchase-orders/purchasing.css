@@ -1,0 +1,23 @@
+@reference "../../globals.css";
+
+.purchasing-actions, .purchasing-summary { display: flex; align-items: center; flex-wrap: wrap; gap: --spacing(2); }
+.purchasing-actions > h2 { min-width: 0; overflow-wrap: anywhere; }
+.purchasing-summary { justify-content: space-between; }
+.purchasing-summary p, .purchasing-subsection > p { @apply text-description text-secondary-foreground; }
+.purchasing-summary strong { margin-inline-start: --spacing(1); color: var(--text); overflow-wrap: anywhere; }
+.purchasing-panel, .purchasing-line {
+  min-width: 0; padding: --spacing(3); border: 1px solid var(--border);
+  background: var(--surface); border-radius: var(--radius-panel); overflow-wrap: anywhere;
+}
+.purchasing-line input, .purchasing-line select, .purchasing-line .field { min-width: 0; }
+.purchasing-line { display: grid; grid-template-columns: minmax(0, 2fr) repeat(2, minmax(0, 1fr)) auto; align-items: end; gap: --spacing(2); }
+.purchasing-line legend { @apply text-caption text-secondary-foreground; padding-inline: --spacing(1); }
+.purchasing-line-quantities { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+.purchasing-lines { display: grid; gap: --spacing(3); min-width: 0; margin-block: --spacing(3); }
+.purchasing-subsection { min-width: 0; display: grid; gap: --spacing(2); }
+.purchasing-lines > h3, .purchasing-subsection > h3, .inventory-section-head > h2 { @apply text-card-title; }
+.purchasing-dialog.dialog-content { width: min(760px, calc(100vw - 24px)); }
+@media (width < 620px) {
+  .purchasing-line, .purchasing-line-quantities { grid-template-columns: repeat(2, minmax(0,1fr)); }
+  .purchasing-line > .field:first-of-type { grid-column: 1 / -1; }
+}

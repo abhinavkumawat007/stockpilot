@@ -657,3 +657,32 @@ Measurements sum per-file gzip sizes from the production route manifests and emi
 | All emitted chunks | 680.72 KiB | 684.39 KiB | 24.08 KiB | 24.29 KiB |
 
 The inventory entry has no chart runtime or Dashboard Lab fixture markers.
+
+## Phase 5.5 suppliers and purchase orders
+
+Suppliers and Purchase Orders are available in the protected dashboard navigation and command palette. The lists use server-backed search, filters and pagination. Supplier details separate contact information from per-product terms. Lead time and cost stay visibly unknown when absent.
+
+The purchase order form adds product lines one at a time and previews the exact total in the selected currency. Order details show ordered, received, cancelled and outstanding quantities separately. Issued orders display receipt and cancellation actions according to their current state. Confirmations name the action and inform the operator whether it affects stock. The receipt dialog asks only for items that arrived. After a confirmed receipt, the order and receipt history refresh. Opening Inventory fetches its current stock and associated movements. The overview's analytic panels receive no purchasing data in this phase.
+
+The desktop views use the existing dashboard shell and date, money and status typography. At 320px the procurement heading wraps and fields stack. Tables confine sideways scrolling to their labeled regions. Receipt detail dialogs show audit fields and the identifiers of the linked stock movements.
+
+| Screen | Isolated Chromium capture |
+| --- | --- |
+| Supplier details and product terms | [Dark desktop](screenshots/phase-5.5/supplier-terms-dark.png) |
+| Multi-line purchase order draft | [Light desktop](screenshots/phase-5.5/draft-order-light.png) |
+| Receive a delivery | [Light desktop](screenshots/phase-5.5/purchase-receive-light.png), [320px dark](screenshots/phase-5.5/purchase-receive-mobile-dark.png) |
+| Completed order and receipt history | [Light desktop](screenshots/phase-5.5/purchase-order-history-light.png) |
+
+Verification passed 91 existing Chromium frontend regressions, nine integrated inventory and purchasing checks in each of Chromium and WebKit, and 68 backend tests. The browser runs used controlled Supabase identity with real FastAPI and isolated PostgreSQL. The rebuilt normal API is ready at the new migration revision. [Real-account acceptance](../README.md#verify-purchasing-in-the-local-workspace) remains pending.
+
+### Phase 5.5 production assets
+
+Values are summed per-file gzip sizes from production route manifests and emitted chunks, using the Phase 5.4 method.
+
+| Scope | Phase 5.4 JS | Phase 5.5 JS | Phase 5.4 CSS | Phase 5.5 CSS |
+| --- | ---: | ---: | ---: | ---: |
+| Dashboard overview entry | 215.79 KiB | 216.14 KiB | 14.47 KiB | 14.73 KiB |
+| Inventory entry | 269.82 KiB | 271.69 KiB | 13.85 KiB | 14.11 KiB |
+| Suppliers entry | — | 245.99 KiB | — | 14.77 KiB |
+| Purchase Orders entry | — | 246.90 KiB | — | 14.77 KiB |
+| All emitted chunks | 684.39 KiB | 711.81 KiB | 24.29 KiB | 25.22 KiB |

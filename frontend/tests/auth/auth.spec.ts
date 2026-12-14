@@ -130,7 +130,7 @@ test("sidebar, mobile navigation and service status refresh", async ({ page, acc
   await expect(page.getByRole("dialog", { name: "Navigation" })).toBeVisible();
   await expect.poll(() => root.evaluate((el) => el.scrollWidth)).toBeLessThanOrEqual(320);
   await expect(page.getByRole("link", { name: "Overview" })).toBeVisible();
-  await expect(page.getByRole("link", { name: "Suppliers" })).toHaveCount(0);
+  await expect(page.getByRole("link", { name: "Suppliers", exact: true })).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(button(page, "Close navigation")).toBeHidden();
   await expect(button(page, "Open navigation")).toBeFocused();
@@ -215,7 +215,7 @@ test("desktop sidebar restores its preference and exposes collapsed labels", asy
   const sidebar = page.locator("#sidebar");
   const nav = sidebar.getByRole("navigation", { name: "Workspace navigation" });
   await expect(page.getByRole("navigation", { name: "Breadcrumb" }).locator("[aria-current]")).toHaveText("Overview");
-  await expect(nav.getByRole("link")).toHaveCount(2);
+  await expect(nav.getByRole("link")).toHaveCount(4);
   await button(page, "Collapse sidebar").press("Enter");
   await expect(button(page, "Expand sidebar")).toHaveAttribute("aria-expanded", "false");
   const overview = nav.getByRole("link", { name: "Overview", exact: true });
@@ -223,8 +223,8 @@ test("desktop sidebar restores its preference and exposes collapsed labels", asy
   await expect(page.getByRole("tooltip")).toHaveText("Overview");
   await page.keyboard.press("Escape");
   await expect(page.getByRole("tooltip")).toBeHidden();
-  await nav.locator(".future").filter({ hasText: "Suppliers" }).hover();
-  await expect(page.getByRole("tooltip")).toHaveText("Suppliers (planned)");
+  await nav.locator(".future").filter({ hasText: "Datasets" }).hover();
+  await expect(page.getByRole("tooltip")).toHaveText("Datasets (planned)");
 
   const response = await page.reload();
   expect(await response?.text()).toContain('class="dashboard-shell sidebar-collapsed"');
@@ -246,6 +246,10 @@ test("mobile navigation closes on selection and returns focus when widened", asy
   const drawer = page.getByRole("dialog", { name: "Navigation" });
   await trigger.press("Enter");
   await expect(button(page, "Close navigation")).toBeFocused();
+  await page.keyboard.press("Shift+Tab");
+  await expect(drawer.getByRole("link", { name: "Purchase Orders", exact: true })).toBeFocused();
+  await page.keyboard.press("Shift+Tab");
+  await expect(drawer.getByRole("link", { name: "Suppliers", exact: true })).toBeFocused();
   await page.keyboard.press("Shift+Tab");
   await expect(drawer.getByRole("link", { name: "Inventory", exact: true })).toBeFocused();
   await page.keyboard.press("Shift+Tab");

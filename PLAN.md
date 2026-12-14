@@ -209,6 +209,16 @@ Phase 4 is closed. Hosted account checks, Firefox coverage and manual screen-rea
 - [x] Reviewed [stock and history screenshots](docs/DESIGN.md#phase-54-stock-movements-and-history) and recorded [production asset measurements](docs/DESIGN.md#phase-54-production-assets). No dependencies added.
 - [ ] Confirm the edited product and Unknown stock state in the normal signed-in browser after reload.
 
+### 5.5 Suppliers and transactional purchase orders
+
+- [x] Added workspace-scoped suppliers, product terms, order drafts, order submission and cancellation, and auditable receipts in `0004_purchasing`. Added protected Suppliers and Purchase Orders pages, with server-backed tables, forms and receipt history.
+- [x] Connected receiving to the existing stock ledger. The receipt and order lines, linked movements, balances and resulting order status commit together. Persistent receipt keys prevent duplicate posting. Outstanding cancellation preserves received quantities and their stock movements.
+- [x] All 68 backend tests passed with isolated PostgreSQL. Verified fresh upgrade, upgrade from Phase 5.4, downgrade and re-upgrade, preservation of posted stock, and Alembic model consistency. Covered concurrent receipts across orders and concurrent ordinary stock updates.
+- [x] Passed nine isolated inventory and purchasing checks each in Chromium and WebKit. Reviewed [supplier and purchase order captures](docs/DESIGN.md#phase-55-suppliers-and-purchase-orders), including the 320px receiving form. Recorded [production asset sizes](docs/DESIGN.md#phase-55-production-assets).
+- [x] The 91 existing frontend regressions passed in Chromium. ESLint, strict TypeScript, production build and Git diff checks passed. The existing TanStack compiler diagnostic remains.
+- [x] Rebuilt the normal local API on its existing PostgreSQL volume. Confirmed readiness, the new routes, Alembic head and the configured Supabase ES256 signing keys.
+- [ ] Verify [the purchasing workflow](README.md#verify-purchasing-in-the-local-workspace) in the normal browser with a real Supabase account.
+
 ## Later phases
 
 6. Data science pipeline and chronological feature preparation

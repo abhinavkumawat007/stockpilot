@@ -190,7 +190,11 @@ def test_migration_round_trip_and_unrelated_record_preservation(migration):
     connection.execute(text("INSERT INTO baseline_probe VALUES (7)"))
     command.upgrade(config, "head")
 
-    expected = {"workspaces", "categories", "products", "inventory_balances", "stock_movements"}
+    expected = {
+        "workspaces", "categories", "products", "inventory_balances", "stock_movements",
+        "suppliers", "supplier_products", "purchase_orders", "purchase_order_items",
+        "purchase_receipts", "purchase_receipt_items",
+    }
     assert set(inspect(connection).get_table_names()) == expected | {"alembic_version", "baseline_probe"}
     assert connection.scalar(text("SELECT id FROM baseline_probe")) == 7
     connection.execute(text("DROP TABLE baseline_probe"))
@@ -200,7 +204,7 @@ def test_migration_round_trip_and_unrelated_record_preservation(migration):
     assert set(inspect(connection).get_table_names()) == {"alembic_version"}
     assert connection.scalar(text("SELECT to_regprocedure('inventory_set_updated_at()')")) is None
     command.upgrade(config, "head")
-    assert connection.scalar(text("SELECT version_num FROM alembic_version")) == "0003_stock_posting"
+    assert connection.scalar(text("SELECT version_num FROM alembic_version")) == "0004_purchasing"
     command.check(config)
 
 
@@ -237,3 +241,33 @@ def test_stock_posting_migration_preserves_legacy_history_and_guards_downgrade(m
     with pytest.raises(RuntimeError, match="Stock posting history exists"):
         command.downgrade(config, "0002_inventory")
     assert connection.scalar(text("SELECT count(*) FROM stock_movements WHERE product_id = :id"), {"id": key}) == 2
+
+
+def test_purchasing_migration_preserves_posted_stock_and_guards_downgrade(migration):
+    connection, config = migration
+    command.upgrade(config, "0003_stock_posting")
+    with Session(connection, join_transaction_mode="create_savepoint") as db:
+        category = category_for(db)
+        product = product_for(db, category)
+        db.add(InventoryBalance(product=product, on_hand=9))
+        posting = movement_for(
+            product, "opened", 9, actor_subject=category.workspace.owner_subject,
+            idempotency_key=uuid4(), request_hash="x" * 64, on_hand_after=9, reason="Verified physical count",
+        )
+        db.add(posting)
+        db.flush()
+        movement_id, workspace = posting.id, product.workspace_id
+        db.commit()
+
+    for revision in ("0004_purchasing", "0003_stock_posting", "0004_purchasing"):
+        if revision == "0003_stock_posting":
+            command.downgrade(config, revision)
+        else:
+            command.upgrade(config, revision)
+        assert connection.scalar(text("SELECT on_hand_after FROM stock_movements WHERE id = :id"), {"id": movement_id}) == 9
+    command.check(config)
+    connection.execute(text("INSERT INTO suppliers (workspace_id, name) VALUES (:workspace, 'Preserved vendor')"),
+                       {"workspace": workspace})
+    with pytest.raises(RuntimeError, match="Procurement data exists"):
+        command.downgrade(config, "0003_stock_posting")
+    assert connection.scalar(text("SELECT count(*) FROM suppliers WHERE workspace_id = :workspace"), {"workspace": workspace}) == 1

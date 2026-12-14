@@ -2,4 +2,9 @@
 
 from app.models.inventory import Category, InventoryBalance, Product, StockMovement, Workspace
 
-__all__ = ["Category", "InventoryBalance", "Product", "StockMovement", "Workspace"]
+from app.models.purchasing import PurchaseOrder, PurchaseOrderItem, PurchaseReceipt, PurchaseReceiptItem, Supplier, SupplierProduct
+
+__all__ = [
+    "Category", "InventoryBalance", "Product", "StockMovement", "Workspace",
+    "PurchaseOrder", "PurchaseOrderItem", "PurchaseReceipt", "PurchaseReceiptItem", "Supplier", "SupplierProduct",
+]

@@ -5,8 +5,9 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { Alert } from "@/components/ui/feedback";
 import { Input } from "@/components/ui/input";
-import { isId, type PostedMovement, type MovementType, type Product } from "@/lib/inventory";
+import type { PostedMovement, MovementType, Product } from "@/lib/inventory";
 import { catalog, errorText, InventoryApiError } from "./client";
+import { clearAttempt, postingAttempt, type PostingAttempt } from "./posting-attempt";
 
 export const stockActions = {
   opened: "Initialize stock", received: "Receive stock", shipped: "Ship stock", adjusted: "Adjust stock",
@@ -17,27 +18,6 @@ const confirmations = {
 const number = new Intl.NumberFormat("en-US");
 const max = BigInt(Number.MAX_SAFE_INTEGER);
 const zero = BigInt(0);
-type Attempt = { content: string; storageKey: string; id: string };
-
-async function postingAttempt(content: string, workspaceId: string, productId: string): Promise<Attempt> {
-  const hash = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(content));
-  const hex = Array.from(new Uint8Array(hash), (byte) => byte.toString(16).padStart(2, "0")).join("");
-  const storageKey = `stockpilot:movement:${workspaceId}:${productId}:${hex}`;
-  let id: string = crypto.randomUUID();
-  try {
-    const saved = sessionStorage.getItem(storageKey);
-    if (saved && isId(saved)) id = saved;
-    else sessionStorage.setItem(storageKey, id);
-  } catch {
-    // The dialog still retains the key when browser storage is unavailable.
-  }
-  return { content, storageKey, id };
-}
-
-function clearAttempt(attempt: Attempt) {
-  try { sessionStorage.removeItem(attempt.storageKey); } catch { /* Browser storage is optional. */ }
-}
-
 function stockQuantity(raw: string, kind: MovementType) {
   if (!(kind === "adjusted" ? /^-?\d{1,16}$/ : /^\d{1,16}$/).test(raw)) return null;
   const input = BigInt(raw);
@@ -58,7 +38,7 @@ export function StockForm({ kind, product, workspaceId, onPosted, close, restore
   const [pending, setPending] = useState(false);
   const [uncertain, setUncertain] = useState(false);
   const running = useRef(false);
-  const attempt = useRef<Attempt | null>(null);
+  const attempt = useRef<PostingAttempt | null>(null);
   const quantityInput = useRef<HTMLInputElement>(null);
   const reasonInput = useRef<HTMLInputElement>(null);
   const delta = stockQuantity(raw.trim(), kind);
@@ -97,7 +77,7 @@ export function StockForm({ kind, product, workspaceId, onPosted, close, restore
         ...(opening ? { quantity } : { movement_type: kind, quantity_delta: quantity }),
       };
       const content = JSON.stringify(body);
-      if (attempt.current?.content !== content) attempt.current = await postingAttempt(content, workspaceId, product.id);
+      if (attempt.current?.content !== content) attempt.current = await postingAttempt(content, `movement:${workspaceId}:${product.id}`);
       posted = await catalog.postMovement(product.id, { ...body, idempotency_key: attempt.current.id });
       clearAttempt(attempt.current);
       attempt.current = null;
