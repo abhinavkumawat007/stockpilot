@@ -21,6 +21,44 @@ test.beforeEach(async ({ page }) => {
   await expect(page.getByRole("radio", { name: "Dark" })).toBeChecked();
 });
 
+test("Dashboard Lab labels its sample snapshot and scopes sales dates to demand", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.getByRole("link", { name: "Open Dashboard Lab" }).press("Enter");
+  await expect(page.getByText("Illustrative data only")).toBeVisible();
+  const demand = page.getByRole("article", { name: "Demand intelligence" });
+  const risk = page.getByRole("article", { name: "Stockout risk" });
+  await expect(demand.locator(".echart-plot svg")).toBeVisible();
+  await expect(demand.locator("figcaption")).toContainText("4,225 units sold");
+  await expect(page.locator(".health-legend dd")).toHaveText(["216", "26", "6"]);
+  await page.getByRole("radio", { name: "Light" }).press("Space");
+  for (const width of [1440, 768, 390, 320]) {
+    await page.setViewportSize({ width, height: 760 });
+    await expect.poll(() => page.locator("html").evaluate((root) => root.scrollWidth)).toBe(width);
+    const plot = risk.locator(".echart-plot");
+    await expect.poll(() => plot.evaluate((el) => el.querySelector("svg")?.clientWidth === el.clientWidth)).toBe(true);
+    for (const name of ["Lighting", "Parts", "Tools", "Safety", "Storage"]) {
+      await expect(plot.getByText(name, { exact: true })).toBeVisible();
+    }
+  }
+  const dates = page.getByRole("button", { name: "Sales dates" });
+  await dates.press("Enter");
+  const dialog = page.getByRole("dialog", { name: "Sample sales dates" });
+  await dialog.getByRole("button", { name: "7 days" }).press("Enter");
+  await dialog.getByRole("button", { name: "Apply dates" }).press("Enter");
+  await expect(dates).toBeFocused();
+  await demand.getByText("View data table").press("Enter");
+  await expect(demand.getByRole("row")).toHaveCount(8);
+  await expect(demand.getByRole("rowheader").first()).toHaveText("Nov 24");
+  await expect(page.getByRole("article", { name: "Products", exact: true })).toContainText("248");
+  await dates.press("Enter");
+  await dialog.getByLabel("Start date").fill("2026-12-01");
+  await expect(dialog.getByRole("button", { name: "Apply dates" })).toBeDisabled();
+  await dialog.getByLabel("End date").fill("2026-12-02");
+  await dialog.getByRole("button", { name: "Apply dates" }).press("Enter");
+  await expect(demand.getByText("No sample sales in this range")).toBeVisible();
+  await expect(risk.locator(".echart-plot svg")).toBeVisible();
+});
+
 test("busy and disabled buttons are inert and expose distinct states", async ({ page }) => {
   const busy = page.getByRole("button", { name: "Saving…" });
   const disabled = page.getByRole("button", { name: "Disabled" });

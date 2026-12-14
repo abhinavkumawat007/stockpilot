@@ -127,6 +127,43 @@ test("sidebar, mobile navigation and service status refresh", async ({ page, acc
   await expect(button(page, "Open navigation")).toBeFocused();
 });
 
+test("the signed-in overview reserves controls and never substitutes lab data", async ({ page, account }) => {
+  await page.emulateMedia({ colorScheme: "light", reducedMotion: "reduce" });
+  await signIn(page, account);
+  const main = page.getByRole("main");
+  await expect(main.getByRole("heading", { level: 1 })).toHaveText("Inventory overview");
+  await expect(main.getByText("No data connected")).toBeVisible();
+  for (const label of ["Date range", "Filters"]) await expect(button(page, label)).toBeDisabled();
+  for (const name of ["Products", "Stock on hand", "Low stock", "Open orders"]) {
+    const metric = main.getByRole("article", { name, exact: true });
+    await expect(metric).toHaveAttribute("data-missing", "true");
+    await expect(metric.locator(".metric")).toContainText("No data");
+    await expect(metric.locator(".card-footer")).toContainText("needed");
+  }
+  for (const [name, reason] of [
+    ["Demand intelligence", "No forecast yet"],
+    ["Inventory health", "Requires counts and stock thresholds"],
+    ["Stockout risk", "Risk not assessed"],
+    ["Replenishment insights", "No suggestions yet"],
+    ["Recent inventory activity", "No movement history"],
+  ]) {
+    await expect(main.getByRole("article", { name })).toContainText(reason);
+  }
+  await expect(main.locator(".health-legend dd")).toHaveText([/No data/, /No data/, /No data/]);
+  await expect(main.locator(".echart-plot, .metric-change, .health-track > span")).toHaveCount(0);
+  await expect(main).not.toContainText(/Sample workspace|LED workshop strip|Illustrative data|18,460/);
+  await page.getByRole("radio", { name: "System" }).press("Space");
+  await expect(page.locator("html")).toHaveClass(/\blight\b/);
+  await page.emulateMedia({ colorScheme: "dark" });
+  await expect(page.locator("html")).toHaveClass(/\bdark\b/);
+  await page.getByRole("link", { name: "Skip to overview" }).press("Enter");
+  await expect(main).toBeFocused();
+  await page.keyboard.press("Meta+k");
+  await expect(page.getByRole("combobox")).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(main).toBeFocused();
+});
+
 test("dashboard fits audit widths in light and dark themes", async ({ page, account }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   await signIn(page, account);
@@ -145,6 +182,9 @@ test("dashboard fits audit widths in light and dark themes", async ({ page, acco
       });
       expect(parts.page, theme + " at " + width + "px").toBeLessThanOrEqual(width);
       expect(parts.locationEnd).toBeLessThanOrEqual(parts.actionsStart);
+      const columns = await page.locator(".overview-metrics, .overview-analysis").evaluateAll((grids) =>
+        grids.map((grid) => getComputedStyle(grid).gridTemplateColumns.split(" ").length));
+      expect(columns).toEqual([width >= 1440 ? 4 : 2, width < 768 ? 1 : 2]);
     }
   }
 });

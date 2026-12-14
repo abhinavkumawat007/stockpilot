@@ -1,11 +1,12 @@
 "use client";
 
 import { useRef, useState } from "react";
+import Link from "next/link";
 import { BarChart3, Box, Clock3, Layers3, Table2, Tag } from "lucide-react";
 import { Brand } from "@/components/brand";
 import { ThemeSwitch } from "@/components/theme-switch";
 import { ChartCard, MetricCard, PageHeader, SectionHeader } from "@/components/dashboard";
-import { Button, IconButton } from "@/components/ui/button";
+import { Button, buttonClassName, IconButton } from "@/components/ui/button";
 import { Card, CardContent, CardFooter, CardHeader } from "@/components/ui/card";
 import { Checkbox, Switch } from "@/components/ui/checkbox";
 import { Input, Select } from "@/components/ui/input";
@@ -163,6 +164,10 @@ export function Showcase() {
         <ChartLab />
         <DataTableLab />
         <InteractiveControlsLab />
+        <section className="mt-gutter" aria-label="Dashboard Lab">
+          <SectionHeader title="Dashboard Lab" description="Preview the inventory overview with sample data."
+            actions={<Link href="/dev/components?lab=dashboard" className={buttonClassName("secondary")}>Open Dashboard Lab</Link>} />
+        </section>
       </main>
     </ToastProvider>
   );

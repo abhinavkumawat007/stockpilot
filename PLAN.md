@@ -126,11 +126,20 @@ Verified locally on December 12, 2026.
 - [x] The full Chromium frontend suite passed 75 checks, including 38 with the local test provider. WebKit passed 37 production checks. ESLint, strict TypeScript and the production build passed with the existing TanStack lint warning. The Firefox binary exited during profile initialization.
 - [ ] Verify with screen readers and rerun performance and social-preview checks on the deployed site. Add deployment-dependent URLs and preview imagery when the canonical origin is known.
 
-Work stops at Phase 3.6. Phase 1 hosted verification and the open Phase 2.7 audit items remain outstanding.
+## 4. Interactive dashboard
+
+### 4.1 Premium dashboard creative direction and layout — verified December 14, 2026
+
+- [x] Built the [inventory overview](docs/DESIGN.md#inventory-overview) in the existing protected shell. Four metrics lead into demand intelligence, inventory health, stockout risk, replenishment and activity. Missing inputs stay explicit. Date range and filters remain disabled. Service checks still refresh independently of inventory data.
+- [x] Added a [development-only populated preview](docs/DESIGN.md#dashboard-lab) with sample sales, stock levels and risk categories. Reviewed eight desktop and mobile screenshots in both palettes. Switched to horizontal risk bars so the five category labels fit at 320px.
+- [x] Verified dashboard protection, sidebar persistence, account controls, keyboard navigation, command search, disabled planned routes, reduced motion and dark, light and system themes. The production showcase and its dashboard query returned 404. The asset scan found no Dashboard Lab content.
+- [x] ESLint completed with the existing TanStack warning. Strict TypeScript and the production build passed. Chromium passed 37 production checks and 40 local-provider and component checks. WebKit passed 11 targeted checks. The existing offline Docker image passed 30 pytest checks.
+- [x] Compared with Phase 3.6. Dashboard entry JavaScript stayed at 213.01 KiB gzipped. CSS increased from 11.99 to 13.19 KiB. No dependencies added.
+
+Work stops at Phase 4.1. The remaining dashboard work, Phase 1 hosted verification and the open Phase 2.7 audit items remain outstanding.
 
 ## Later phases
 
-4. Interactive dashboard
 5. Inventory management with authenticated workspace authorization
 6. Data science pipeline and chronological feature preparation
 7. Machine learning, rolling evaluation and model comparison

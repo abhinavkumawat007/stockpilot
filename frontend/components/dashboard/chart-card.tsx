@@ -7,6 +7,7 @@ import { EmptyState, ErrorState } from "./states";
 
 type ChartCardProps = {
   title: string;
+  className?: string;
   description?: ReactNode;
   actions?: ReactNode;
   filters?: ReactNode;
@@ -19,7 +20,7 @@ type ChartCardProps = {
 };
 
 export function ChartCard({
-  title, description, actions, filters, children, loading, empty, emptyState, error, onRetry,
+  title, className, description, actions, filters, children, loading, empty, emptyState, error, onRetry,
 }: ChartCardProps) {
   let content = children;
   if (loading) {
@@ -42,7 +43,7 @@ export function ChartCard({
   }
 
   return (
-    <Card className="chart-card" aria-label={title} aria-busy={loading}>
+    <Card className={className ? `chart-card ${className}` : "chart-card"} aria-label={title} aria-busy={loading}>
       <CardHeader>
         <SectionHeader title={title} description={description} actions={actions} />
         {filters && <div className="chart-filters">{filters}</div>}

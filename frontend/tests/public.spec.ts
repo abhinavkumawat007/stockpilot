@@ -88,16 +88,18 @@ test("incomplete callback never follows an external destination", async ({ reque
 });
 
 test("the development showcase is unavailable and excluded from production assets", async ({ request }) => {
-  const response = await request.get("/dev/components", { maxRedirects: 0 });
-  expect(response.status()).toBe(404);
-  expect(await response.text()).not.toContain("Component library");
+  for (const path of ["/dev/components", "/dev/components?lab=dashboard"]) {
+    const response = await request.get(path, { maxRedirects: 0 });
+    expect(response.status()).toBe(404);
+    expect(await response.text()).not.toMatch(/Component library|Dashboard Lab|LED workshop strip/);
+  }
 
   const assets = join(__dirname, "../.next/static");
   const chunks = readdirSync(assets, { recursive: true, encoding: "utf8" })
     .filter((file) => /\.(js|css)$/.test(file));
   expect(chunks.length).toBeGreaterThan(0);
   const leaks = chunks.filter((file) =>
-    /All examples use sample data|preview-bars|Motion Lab|lab-steps|Chart Lab|Demand forecast example|chart-lab-advanced|Product ranking example|North led the sample locations|Data Table Lab|data-table-shell|getToggleAllPageRowsSelectedHandler|Interactive Controls Lab|interactive-lab-grid|Sample resets completed/.test(readFileSync(join(assets, file), "utf8")),
+    /All examples use sample data|preview-bars|Motion Lab|lab-steps|Chart Lab|Demand forecast example|chart-lab-advanced|Product ranking example|North led the sample locations|Data Table Lab|data-table-shell|getToggleAllPageRowsSelectedHandler|Interactive Controls Lab|interactive-lab-grid|Sample resets completed|Dashboard Lab|dashboard-lab|lab-suggestions|LED workshop strip|Sample sales dates/.test(readFileSync(join(assets, file), "utf8")),
   );
   expect(leaks).toEqual([]);
 });

@@ -1,0 +1,54 @@
+@reference "../../globals.css";
+
+.dashboard-lab { width: min(1160px, 100% - 2rem); margin: 0 auto; padding-bottom: --spacing(8); }
+.dashboard-lab > header, .dashboard-lab > header a {
+  display: flex;
+  align-items: center;
+  gap: --spacing(2);
+}
+.dashboard-lab > header {
+  @apply text-nav;
+  justify-content: space-between;
+  padding-block: --spacing(4);
+  margin-bottom: --spacing(6);
+  border-bottom: 1px solid var(--border);
+}
+.dashboard-lab > header a:hover { color: var(--accent-text); }
+.dashboard-lab .overview-demand .chart-summary {
+  padding-left: --spacing(2.5);
+  border-left: 2px solid var(--accent);
+  color: var(--text);
+}
+.dashboard-lab .overview-demand .chart-figure { display: flex; flex-direction: column; }
+.dashboard-lab .overview-demand .echart-plot { height: clamp(14rem, 26cqi, 20rem); flex-grow: 1; }
+.dashboard-lab .overview-risk .echart-plot { height: 10.5rem; }
+.lab-sales-dates .date-range-control { margin-block: --spacing(4); }
+.dashboard-lab .chart-summary, .dashboard-lab .chart-data { @apply text-nav; }
+.dashboard-lab .chart-data summary { padding-bottom: 0; min-height: 32px; }
+.dashboard-lab .chart-table-scroll { max-height: 16rem; }
+.dashboard-lab .chart-data[open] summary { padding-bottom: --spacing(2); }
+.lab-suggestions li, .lab-movements li {
+  @apply text-nav;
+  display: grid;
+  align-items: center;
+  gap: --spacing(2) --spacing(3);
+  border-top: 1px solid var(--border);
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  min-height: 3.75rem;
+  padding-block: --spacing(2);
+  overflow-wrap: anywhere;
+}
+.lab-suggestions svg { color: var(--accent-text); }
+.lab-suggestions small, .lab-movements time { @apply text-caption; display: block; color: var(--secondary); }
+.lab-movements li { grid-template-columns: minmax(0, 1fr) 6rem 4rem auto; }
+.lab-movements .status-badge { justify-self: start; }
+.dashboard-lab strong { @apply font-mono tabular-nums font-medium; text-align: right; }
+@container overview (width < 59rem) {
+  .lab-movements li { grid-template-columns: minmax(0, 1fr) auto; }
+  .lab-movements strong { grid-area: 1 / 2; }
+  .lab-movements time { text-align: right; }
+}
+@media (width < 32rem) {
+  .dashboard-lab > header { flex-wrap: wrap; }
+  .dashboard-lab > header .eyebrow { order: 1; width: 100%; }
+}

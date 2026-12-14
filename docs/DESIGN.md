@@ -44,14 +44,14 @@ Geist Sans and Geist Mono are hosted locally. The type utilities include line he
 | `text-caption`, `text-eyebrow` | 12px, 11px | Captions and short section labels |
 | `.metric` | 24–32px | Geist Mono with tabular numbers for quantities and currency |
 
-Use Tailwind’s 4px spacing unit, 16px grid gaps and 22px default panel padding. Dashboard gutters scale from 20px to 46px. Use 6px inset, 8px control and 12px panel radii. Cards use `--shadow-card`. Reserve `--shadow-raised` for dialogs, the profile menu and account panels. The shared `--dots` texture fades away from text.
+Use Tailwind’s 4px spacing unit, 16px grid gaps and 22px default panel padding. The [inventory overview](#inventory-overview) aligns its gutters with the topbar at 16–36px. Use 6px inset, 8px control and 12px panel radii. Cards use `--shadow-card`. Reserve `--shadow-raised` for dialogs, the profile menu and account panels. The shared `--dots` texture fades away from text.
 
 ## Interaction and verification
 
 - next-themes selects the root class before paint. Dark is the default. Persist explicit choices and follow OS changes in system mode. Test the first rendered canvas against the hydrated color after a reload.
 - Use the 2px focus ring for keyboard navigation. The appearance fieldset accepts Tab and arrow keys. The mobile sheet traps focus while open and restores it on dismissal.
 - Use 140ms control transitions and 180ms layout transitions. Reduced motion disables transitions, animations and the action arrow movement.
-- The sidebar switches to a sheet at 980px. The home hero stacks at 760px and dashboard summary cards stack at 600px. Keep long labels legible and test down to 320px.
+- The sidebar switches to a sheet at 980px. The home hero stacks at 760px. Dashboard metrics use four or two columns based on available content width. Keep long labels legible and test down to 320px.
 - The desktop sidebar is 248px expanded and 68px collapsed. A dashboard-scoped preference cookie supplies the initial render state. The width transition uses the shared layout duration and respects reduced motion.
 - The collapsed rail keeps accessible names for each entry. Overview shows a tooltip on hover or keyboard focus. Planned modules expose their names and status to screen readers and show hover tooltips without adding links or tab stops. Use the orange accent and `aria-current="page"` on the active destination.
 - On mobile, the drawer has a separate scroll area for navigation, with the brand, close control and planned-module legend in view. Escape returns focus to the opener. Selecting Overview moves focus to the main content, and widening past 980px closes the drawer and focuses the desktop toggle.
@@ -411,3 +411,57 @@ All four full-page captures use the reduced-motion setting to show the complete 
 | --- | --- | --- |
 | Desktop, 1440 × 900 | [Desktop](screenshots/phase-3.6/desktop-dark.png) | [Desktop](screenshots/phase-3.6/desktop-light.png) |
 | Mobile, 390 × 844 | [Mobile](screenshots/phase-3.6/mobile-dark.png) | [Mobile](screenshots/phase-3.6/mobile-light.png) |
+
+## Inventory overview
+
+Phase 4.1 adapts the [original reference](reference-dashboard.png) to the protected [dashboard](../frontend/app/dashboard/page.tsx). The existing sidebar, topbar, account menu and command palette frame a compact row of four metrics. A wide demand plot anchors the page with inventory health and stockout risk alongside it. The lower row gives activity more room than replenishment. The final strip keeps service health separate from business data. A successful service check says nothing about the availability of inventory records.
+
+### Layout and component use
+
+[Overview](../frontend/components/dashboard/overview.tsx) renders on the server for authenticated visits. It uses the existing `PageHeader`, `StatusBadge`, `MetricCard`, `ChartCard`, `EmptyState` and button styles. The session check uses a small `Skeleton` with a status announcement. Once it completes, missing values stay static. Use the shared rise and stagger classes for the content entrance. The navigation stays in place, and reduced motion skips the entrance and shimmer.
+
+[Overview styles](../frontend/components/dashboard/overview.css) respond to the width inside the dashboard gutters. This lets the grid adapt when the sidebar changes width without a window resize. The overview uses Geist for headings, tabular Geist Mono for values, muted dividers and orange icons over a faint dot texture.
+
+| Available width at 16px root | Composition |
+| --- | --- |
+| 53rem and up (848px) | Four metrics. The demand panel spans two rows beside a column at least 19rem wide. The lower pair uses a 1 to 1.35 width ratio. |
+| 39rem to below 53rem | Two metrics per row. Demand spans both columns. Health and risk sit side by side, followed by two equally sized operations panels. |
+| Below 39rem (624px) | Controls move under the heading. Metrics keep two columns. All other panels stack in reading order. Below 21rem, decorative metric icons yield space to the labels. |
+
+### Data boundaries
+
+The protected page passes no business values to the overview. Its workspace message explains that setup and imports are planned. Both reserved controls are disabled native buttons with lock icons. Products, stock on hand, low stock and open orders each identify the missing source. A dash has a screen-reader label of “No data”. A measured zero remains a valid number.
+
+The [parcel drawing](../frontend/components/dashboard/demand-illustration.tsx) occupies the empty chart area without implying sales or a projection. The health bar stays hatched until counts exist. Its definition list pairs every category with a count or explicit missing state. Risk, replenishment and activity explain their respective inputs. No chart engine, dashboard fixture or date picker is needed on this route.
+
+When authorized data becomes available, populate each slot independently. Verify the Supabase subject, workspace membership and resource access before reading private records through the versioned API. Inventory counts and thresholds determine stock classifications. Sales need product identifiers, units and dates. Forecasts require validation, and risk and replenishment also depend on availability, supplier terms and inbound orders. Activity requires recorded movements. Preserve missing inputs and distinguish failures from empty results. Keep the landing demonstration and all lab fixtures out of these data paths.
+
+### Dashboard Lab
+
+Run `npm run dev` in `frontend`. Choose **Open Dashboard Lab** in the component showcase or visit [the populated preview](http://localhost:3000/dev/components?lab=dashboard). The [development branch](../frontend/app/dev/components/page.tsx) imports the [lab](../frontend/app/dev/components/dashboard-lab.tsx) only for this query. It uses the same overview with an explicit sample workspace and illustrative data label. It has its own return link and theme switcher, with no account or service requests.
+
+**Sales dates** opens the shared `DateRangePicker` in a keyboard-accessible dialog. The inclusive UTC range filters the November 2026 sample sales, summary and table. Dates outside the sample produce an empty chart when there is no overlap. The inventory snapshot stays fixed. The existing ECharts `LineChart` and `HorizontalBarChart` include expandable tables. Horizontal risk bars keep all five category names legible at 320px. The illustrative quantities and activity are fixed examples. No forecasting, risk scoring or ordering logic runs.
+
+### Phase 4.1 verification
+
+On December 14, 2026, `npm run lint` exited successfully with the existing TanStack `useReactTable` warning. Strict TypeScript and the production build passed. `npm run test:e2e` passed 37 Chromium production tests and 40 isolated account and component tests. The targeted WebKit run passed two production checks and nine local-provider and component checks. The existing offline Docker test image passed 30 pytest checks.
+
+Both engines checked anonymous redirects, logout, the four missing metrics and five panels, disabled controls, keyboard skip and focus return, Cmd/Ctrl + K, planned destinations, sidebar persistence, drawer navigation and the lab date and table controls. Authenticated checks used the loopback identity provider. The overview fit 320, 375, 390, 768, 1024, 1440 and 1920px in both palettes. Live system changes and reduced motion were also exercised. Chromium axe-core scans found no violations in ten sampled states across the overview and lab, at 1440px and 390px in both themes and at 320px in dark mode. Manual screen reader verification remains open.
+
+Production returned HTTP 404 for `/dev/components` and `/dev/components?lab=dashboard`. Searches of production browser and server assets found no Dashboard Lab fixture or style markers. The following estimates sum individually gzipped files from the Phase 3.6 build at `318e7db` and Phase 4.1. Dashboard totals deduplicate the route's client entry files, root scripts and legacy polyfill. They exclude HTML, the server component payload and fonts.
+
+| Production scope, KiB | Phase 3.6 | Phase 4.1 |
+| --- | ---: | ---: |
+| Dashboard entry JavaScript | 213.01 | 213.01 |
+| Dashboard entry CSS | 11.99 | 13.19 |
+| All emitted browser JavaScript | 529.38 | 529.38 |
+| All emitted CSS | 20.01 | 21.21 |
+
+These full-page Chromium captures use reduced motion. The signed-in captures use the local test provider with external requests blocked, so service checks show **Unavailable**. The separate service refresh regression covers successful and failed checks.
+
+| View and viewport | Dark | Light |
+| --- | --- | --- |
+| Protected overview, 1440 × 900 | [Desktop](screenshots/phase-4.1/desktop-dark.png) | [Desktop](screenshots/phase-4.1/desktop-light.png) |
+| Protected overview, 390 × 844 | [Mobile](screenshots/phase-4.1/mobile-dark.png) | [Mobile](screenshots/phase-4.1/mobile-light.png) |
+| Dashboard Lab, 1440 × 900 | [Desktop](screenshots/phase-4.1/lab-desktop-dark.png) | [Desktop](screenshots/phase-4.1/lab-desktop-light.png) |
+| Dashboard Lab, 390 × 844 | [Mobile](screenshots/phase-4.1/lab-mobile-dark.png) | [Mobile](screenshots/phase-4.1/lab-mobile-light.png) |
