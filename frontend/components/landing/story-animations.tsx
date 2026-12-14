@@ -62,9 +62,9 @@ function revealSections(root: HTMLElement, mobile: boolean) {
   for (const number of select(":is(.story-split, .capability-layout) p.eyebrow > span")) {
     gsap.from(number, { x: -6, opacity: .8, scrollTrigger: reveal(number) });
   }
-  gsap.from(select(".capability-layout dl > div"), {
-    y: mobile ? 5 : 12, stagger: .14, scrollTrigger: reveal(".capability-layout dl"),
-  });
+  for (const drawing of select(".capability-layout dd svg")) {
+    gsap.from(drawing, { y: mobile ? 5 : 12, opacity: .75, scrollTrigger: reveal(drawing) });
+  }
   gsap.from(select(".account-stripes"), {
     scaleX: .76, transformOrigin: "right", opacity: .55, scrollTrigger: reveal(".account-access"),
   });

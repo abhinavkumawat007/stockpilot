@@ -1,6 +1,7 @@
 import Link from "next/link";
-import { ArrowUpRight, Boxes, ChartSpline, PackageCheck, SlidersHorizontal } from "lucide-react";
+import { ArrowUpRight } from "lucide-react";
 import { buttonClassName } from "@/components/ui/button";
+import { DemandTrace, OrderPoint, ParcelConveyor, ScenarioPaths, StockRack } from "./capability-art";
 import { PlanningDiagram } from "./planning-diagram";
 import { StoryMotionToggle } from "./scroll-story";
 
@@ -56,26 +57,46 @@ export function Workflow() {
 }
 
 const capabilities = [
-  { Icon: Boxes, title: "Inventory tracking", detail: "See what’s available, reserved and on the way for each product." },
-  { Icon: ChartSpline, title: "Demand forecasting", detail: "Compare expected demand with past sales and see where estimates are uncertain." },
-  { Icon: PackageCheck, title: "Reorder suggestions", detail: "Review when to order, how much to buy and the assumptions behind each suggestion." },
-  { Icon: SlidersHorizontal, title: "What-if scenarios", detail: "Check how a late delivery or a change in demand could affect stock levels." },
+  {
+    title: "Inventory intelligence",
+    detail: "Separate what’s ready to sell from stock that’s reserved or still on its way.",
+    Drawing: StockRack,
+  },
+  {
+    title: "Demand forecasting",
+    detail: "Compare past sales with expected demand and see where the outlook is uncertain.",
+    Drawing: DemandTrace,
+  },
+  {
+    title: "Intelligent reorder suggestions",
+    detail: "See when to buy and how much, with the stock levels and supplier lead times behind each suggestion.",
+    Drawing: OrderPoint,
+  },
+  {
+    title: "What-if scenario planning",
+    detail: "Compare an on-time delivery with a late one before committing to an order.",
+    Drawing: ScenarioPaths,
+  },
 ];
 
 export function Capabilities() {
   return (
     <section className="landing-band" id="capabilities" aria-labelledby="capabilities-title">
       <div className="landing-width capability-layout">
-        <div>
-          <p className="eyebrow"><span>04</span> Capabilities</p>
-          <h2 id="capabilities-title">On the roadmap.</h2>
-          <p className="story-detail">Inventory tracking comes first. Forecasts and reorder suggestions will build on those records.</p>
+        <div className="capability-heading">
+          <div>
+            <p className="eyebrow"><span>04</span> Capabilities</p>
+            <h2 id="capabilities-title">On the roadmap.</h2>
+          </div>
+          <p className="story-detail">
+            The demo uses a sample product. These four tools are planned for your own inventory.
+          </p>
         </div>
         <dl>
-          {capabilities.map(({ Icon, title, detail }) => (
+          {capabilities.map(({ Drawing, title, detail }) => (
             <div key={title}>
-              <dt><Icon size={23} strokeWidth={1.6} aria-hidden />{title}</dt>
-              <dd>{detail}</dd>
+              <dt>{title}</dt>
+              <dd>{detail}<Drawing /></dd>
             </div>
           ))}
         </dl>
@@ -87,20 +108,21 @@ export function Capabilities() {
 export function AccountAccess() {
   return (
     <section className="account-access" aria-labelledby="access-title">
-      <div className="account-stripes" aria-hidden />
       <div className="landing-width">
         <p className="eyebrow"><span className="landing-stripes" aria-hidden />Available now</p>
-        <h2 id="access-title">Explore StockPilot.</h2>
+        <h2 id="access-title">What would you <span>order next?</span></h2>
         <p className="story-detail">
-          Create an account to open your private overview, check service connections and see which tools are coming next.
+          Try the demo with sample data. Create an account to open your private overview and check service connections.
         </p>
         <div className="hero-actions">
           <Link className={buttonClassName()} href="/register">
             Create account <ArrowUpRight size={18} aria-hidden />
           </Link>
           <Link className={buttonClassName("secondary")} href="/login">Sign in</Link>
+          <a className="demo-link" href="#demo">Try demo <ArrowUpRight size={16} aria-hidden /></a>
         </div>
       </div>
+      <ParcelConveyor />
     </section>
   );
 }

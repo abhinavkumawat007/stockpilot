@@ -109,7 +109,15 @@ Verified locally on December 12, 2026.
 - [x] Strict TypeScript and production build passed. ESLint completed with the existing TanStack warning. All 32 production tests passed in Chromium and all 32 passed in WebKit. Six focused shared chart and slider tests passed in Chromium. Saved [eight captures](docs/DESIGN.md#phase-34-verification) and checked the demo in each state with axe-core.
 - [x] Home HTML links 188.32 KiB of gzipped JavaScript and 15.17 KiB of CSS. The demo defers 195.99 KiB of chart and tooltip code until approach or activation. Verified disposal and no chart requests on fresh sign-in or registration visits. No dependencies added.
 
-Work stops at Phase 3.4. Phase 1 hosted verification and the open Phase 2.7 audit items remain outstanding.
+### 3.5 Capabilities, closing CTA and footer — verified December 14, 2026
+
+- [x] Built a [four-part illustrated roadmap](docs/DESIGN.md#capabilities-and-account-access) for inventory intelligence, demand forecasting, intelligent reorder suggestions and what-if scenario planning. All four remain explicitly planned and read-only.
+- [x] Reused the selected parcel on a conveyor beside “What would you order next?” Linked account creation, sign-in and the existing sample demo. Grouped footer navigation by product and account, with a native return to the top.
+- [x] Reviewed full-page desktop and mobile screenshots in both themes. Fixed overlapping artwork and checked keyboard navigation, script-free content, system theme changes, reduced motion, the workflow and the simulator down to 320px.
+- [x] All 36 production Playwright checks passed in Chromium and all 36 passed in WebKit. Strict TypeScript and production build passed. ESLint exited successfully with the existing TanStack warning.
+- [x] Home JavaScript stayed at 188.32 KiB gzipped. CSS increased from 15.17 to 15.83 KiB. The existing deferred JavaScript sizes held steady. No dependencies added.
+
+Work stops at Phase 3.5. Phase 1 hosted verification and the open Phase 2.7 audit items remain outstanding.
 
 ## Later phases
 

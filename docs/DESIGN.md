@@ -178,13 +178,13 @@ The reference review drew on how [Terminal Industries](https://terminal-industri
 
 | Area | Purpose and behavior |
 | --- | --- |
-| Header and footer | Section anchors share the same destinations. At 980px and below, a native disclosure contains product and account links. The mobile enhancement closes on selection, outside interaction or Escape. Escape returns focus to the opener. Theme controls remain visible. |
+| Header and footer | Both use the same section anchors. At 980px and below the header puts links in a native disclosure. Selection, outside interaction or Escape closes the menu. Escape returns focus to the opener. Theme controls remain visible. The footer keeps product and account links visible at every size. |
 | Hero | “Know what sells. Before it sells.” pairs with the original inventory drawing. Get started opens registration. How it works jumps to the planned workflow. The hero stacks at 760px and below, with the actions before the drawing. |
 | The problem | A product selling out at noon illustrates why receipts can understate demand. The buying decision weighs missed sales against cash tied up in stock. |
 | How it works | An ordered list describes availability, demand estimation and ordering. `PlanningDiagram` follows the three steps as the visitor scrolls. The text explains every step independently. |
 | Interactive demo | **Try demo** jumps to `#demo`. Adjust demand and lead time for the orange parcel, inspect the daily values and check the reorder calculation. |
-| Capabilities | The roadmap is a read-only list of future tools. Keep these entries unlinked until their routes and functionality exist. |
-| Account access | Describe the available protected overview and connection checks. Create account and Sign in lead to the existing account pages. |
+| Capabilities | The illustrated roadmap is a read-only list of four planned tools. Keep entries unlinked until their routes and functionality exist. |
+| Account access | Describe the available private overview and connection checks. Create account and Sign in open the existing account pages. Try demo returns to the sample scenario. |
 
 ### Landing page verification
 
@@ -234,7 +234,7 @@ GSAP 3.15.1 supplies ScrollTrigger. The official `useGSAP` hook from `@gsap/reac
 
 One reversible timeline pairs each numbered explanation with its [SVG plane](../frontend/components/landing/planning-diagram.tsx). The planes paint from bottom to top. Read them in reverse when pairing them with the ordered list. A shared emphasis value drives the rule, title, plane tint and annotation through the existing theme tokens. The stock records plane leads, the demand range draws the first connection, and the order plan completes the path. The labels describe planned functionality. No inventory data or predictions drive this figure.
 
-The problem copy, section numbers, capability rows and closing stripes use shorter scroll ranges. Keep their initial positions close to the resting layout and all copy readable. The hero keeps its separate Motion visibility observer, parallax and pause button.
+The problem copy, section numbers, capability drawings and conveyor stripes use shorter scroll ranges. Keep their initial positions close to the resting layout and all copy readable. The hero keeps its separate Motion visibility observer, parallax and pause button.
 
 #### Layout and motion controls
 
@@ -319,3 +319,34 @@ Sizes below sum individually gzipped production files in KiB. Initial rows count
 | All emitted CSS | 15.88 | 19.33 |
 
 The 195.99 KiB comprises 175.67 KiB for ECharts and 20.32 KiB for the help tooltip. Neither loaded on the initial top-of-page visit or fresh sign-in and registration visits. Reduced motion skipped the story and counter downloads. A direct visit to `/#demo` places the demonstration within the activation margin immediately. The chart runtime remains the largest on-demand cost.
+
+### Capabilities and account access
+
+[The roadmap](../frontend/components/landing/product-story.tsx) follows the sample demo. Its heading and introduction identify all four capabilities as planned. A definition list pairs each name with an explanation. The [SVG illustrations](../frontend/components/landing/capability-art.tsx) show a stock rack, a demand trace, a reorder point and alternative delivery paths. They use schematic shapes without measured values or model output. The text carries the meaning independently, so the SVGs are decorative and hidden from assistive technology.
+
+The [landing styles](../frontend/app/home.css) give the two isometric drawings more space on opposite corners of a shared grid. Above 1100px, each wide panel isolates its illustration behind the copy. At 1100px and below the grid uses equal columns. At 760px and below the drawings follow the copy in one column. Preserve this reading order and keep the diagrams free of controls.
+
+The closing question, “What would you order next?”, brings the orange hero parcel back on a conveyor. **Available now** describes the sample demo, private overview and connection checks. Create account opens `/register`, Sign in opens `/login` and Try demo uses `#demo` to retain the current scenario. The [footer](../frontend/components/landing/navigation.tsx) repeats the product anchors and account destinations. Back to top targets `#top`.
+
+[Story motion](../frontend/components/landing/story-animations.tsx) reveals each drawing as it enters view and brings in the conveyor markings. Turning it off or enabling reduced motion restores the complete diagrams. Content and navigation render on the server and work without scripts. The hero, workflow timeline and demo calculations are unchanged.
+
+#### Phase 3.5 verification
+
+From `frontend`, ESLint completed with only the existing TanStack warning, strict TypeScript passed and the production build succeeded. Running `npx playwright test --browser chromium` and `npx playwright test --browser webkit` passed 36 checks per engine. These included the existing hero, workflow and simulator regressions, lower-page links, keyboard focus, script-free navigation, motion controls and layouts from 320px to 1920px. This macOS WebKit installation uses Option+Tab for link traversal. A new check guards against the drawings covering text at 1440px, 1101px and 320px.
+
+Chromium system theme checks updated the illustrations, headline and footer in both directions. Scoped axe-core A and AA checks of the roadmap, CTA and footer reported no violations across the four desktop and mobile theme combinations. Manual assistive technology verification remains open.
+
+| Full-page production captures | Dark | Light |
+| --- | --- | --- |
+| Desktop, 1440 × 900 viewport, reduced motion to show all workflow labels | [Desktop](screenshots/phase-3.5/desktop-dark.png) | [Desktop](screenshots/phase-3.5/desktop-light.png) |
+| Mobile, 390 × 844 viewport, motion enabled after scrolling to the footer | [Mobile](screenshots/phase-3.5/mobile-dark.png) | [Mobile](screenshots/phase-3.5/mobile-light.png) |
+
+The same per-file gzip comparison uses KiB. The drawings are inline SVG in the server HTML. The complete home HTML measured 19.37 KiB gzipped separately. After the demo loaded, scrolling through the roadmap and footer requested no additional JavaScript in Chromium.
+
+| Scope | Phase 3.4 | Phase 3.5 |
+| --- | ---: | ---: |
+| Home HTML linked JavaScript | 188.32 | 188.32 |
+| Home HTML linked CSS | 15.17 | 15.83 |
+| Deferred story, motion enabled | 44.52 | 44.52 |
+| Deferred chart and tooltip | 195.99 | 195.99 |
+| First animated metric change | 28.02 | 28.02 |

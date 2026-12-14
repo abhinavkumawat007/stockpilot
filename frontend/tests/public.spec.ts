@@ -118,6 +118,18 @@ async function expectStaticWorkflow(workflow: Locator) {
 
 test.describe("server-rendered entrances", () => {
   test.use({ javaScriptEnabled: false });
+  test("roadmap, account access and footer links work without JavaScript", async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 800 });
+    await page.goto("/#capabilities");
+    await expect(page.locator("#capabilities dd svg")).toHaveCount(4);
+    await expect(page.locator(".rack-art")).toHaveCSS("opacity", "1");
+    await expect(page.locator(".parcel-conveyor")).toBeVisible();
+    await page.locator(".account-access").getByRole("link", { name: "Try demo" }).press("Enter");
+    await expect(page.locator("#demo")).toBeInViewport();
+    await page.getByRole("contentinfo").getByRole("link", { name: "Sign in" }).press("Enter");
+    await expect(page).toHaveURL("/login");
+  });
+
   test("the workflow anchor and all explanations work without JavaScript", async ({ page }) => {
     await page.goto("/");
     await page.locator(".hero").getByRole("link", { name: "How it works" }).click();
@@ -157,10 +169,14 @@ test("the workflow follows the initial and live system motion preference", async
   const toggle = page.getByRole("button", { name: "Story motion" });
   await expectStaticWorkflow(workflow);
   await expect(toggle).toBeHidden();
+  await expect(page.locator(".account-stripes")).toHaveCSS("opacity", "1");
   await page.emulateMedia({ reducedMotion: "no-preference" });
   await expect(workflow).toHaveAttribute("data-stage", /^[123]$/);
+  await expect(page.locator(".rack-art")).not.toHaveCSS("opacity", "1");
   await page.emulateMedia({ reducedMotion: "reduce" });
   await expectStaticWorkflow(workflow);
+  await expect(page.locator(".rack-art")).toHaveCSS("opacity", "1");
+  await expect(page.locator(".account-stripes")).toHaveCSS("opacity", "1");
   await expect(toggle).toBeHidden();
 });
 
@@ -173,6 +189,8 @@ test("keyboard users can turn story motion off and on", async ({ page }) => {
   await toggle.press("Space");
   await expect(toggle).toHaveAttribute("aria-pressed", "false");
   await expectStaticWorkflow(workflow);
+  await expect(page.locator(".scenario-art")).toHaveCSS("opacity", "1");
+  await expect(page.locator(".account-stripes")).toHaveCSS("opacity", "1");
   await expect(toggle).toBeFocused();
   await toggle.press("Enter");
   await expect(toggle).toHaveAttribute("aria-pressed", "true");
@@ -297,10 +315,73 @@ test("landing navigation reaches each section and keeps planned capabilities rea
     await expect(page.locator(target)).toBeInViewport();
   }
   await expect(page.locator("#capabilities")).toContainText(/planned|roadmap|in development/i);
+  await expect(page.locator("#capabilities dt")).toHaveText([
+    "Inventory intelligence", "Demand forecasting", "Intelligent reorder suggestions", "What-if scenario planning",
+  ]);
+  await expect(page.locator("#capabilities dd svg[aria-hidden=true]")).toHaveCount(4);
   await expect(page.locator("#capabilities a, #capabilities button")).toHaveCount(0);
   await page.getByRole("contentinfo").getByRole("link", { name: "Back to top" }).click();
   await expect(page).toHaveURL("/#top");
   await expect(page.getByRole("banner")).toBeInViewport();
+});
+
+test("the inventory and scenario drawings leave every line of copy unobstructed", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/#capabilities");
+  await page.evaluate(() => document.fonts.ready);
+  for (const width of [1440, 1101, 320]) {
+    await page.setViewportSize({ width, height: 850 });
+    const panels = page.locator("#capabilities dl > :is(:first-child, :last-child)");
+    for (const panel of await panels.all()) {
+      await panel.evaluate((el) => el.scrollIntoView({ block: "center" }));
+      const covered = await panel.evaluate((el) => {
+        const range = document.createRange();
+        return [...el.querySelectorAll("dt, dd")].some((copy) => {
+          range.selectNodeContents(copy.firstChild!);
+          return [...range.getClientRects()].some((line) =>
+            document.elementFromPoint(line.right - 2, line.top + line.height / 2)?.closest("svg"));
+        });
+      });
+      expect(covered).toBe(false);
+    }
+  }
+});
+
+test("the closing links support keyboard access and return to the same demo scenario", async ({ page, browserName }) => {
+  await page.setViewportSize({ width: 320, height: 800 });
+  await page.goto("/#demo");
+  const lead = page.getByRole("slider", { name: "Supplier lead time" });
+  await expect(lead).toBeEnabled();
+  await lead.press("End");
+  const closing = page.locator(".account-access");
+  // macOS WebKit uses Option+Tab to include links in keyboard navigation.
+  const nextLink = browserName === "webkit" && process.platform === "darwin" ? "Alt+Tab" : "Tab";
+  await closing.getByRole("link", { name: "Create account" }).focus();
+  await page.keyboard.press(nextLink);
+  await expect(closing.getByRole("link", { name: "Sign in" })).toBeFocused();
+  await page.keyboard.press(nextLink);
+  const demo = closing.getByRole("link", { name: "Try demo" });
+  await expect(demo).toBeFocused();
+  await expect(demo).toHaveCSS("outline-style", "solid");
+  await page.keyboard.press("Enter");
+  await expect(page.locator("#demo")).toBeInViewport();
+  await expect(lead).toHaveValue("14");
+  const footer = page.getByRole("contentinfo");
+  for (const id of ["problem", "how-it-works", "demo", "capabilities", "top"]) {
+    await footer.locator(`a[href="#${id}"]`).press("Enter");
+    await expect(page).toHaveURL(`/#${id}`);
+    await expect(page.locator(id === "top" ? ".site-header" : `#${id}`)).toBeInViewport();
+  }
+});
+
+test("the closing CTA and footer open existing account routes", async ({ page }) => {
+  for (const area of [".account-access", ".site-footer"]) {
+    for (const [name, path] of [["Create account", "/register"], ["Sign in", "/login"]]) {
+      await page.goto("/#capabilities");
+      await page.locator(area).getByRole("link", { name }).click();
+      await expect(page).toHaveURL(path);
+    }
+  }
 });
 
 test("mobile landing menu handles keyboard dismissal and closes after selection", async ({ page }) => {
