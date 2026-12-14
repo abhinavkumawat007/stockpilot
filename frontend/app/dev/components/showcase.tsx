@@ -79,6 +79,7 @@ function DataExamples() {
           <div className="preview-metrics">
             <MetricCard
               title="Units received" icon={<Box size={18} />} value={state === "Preview" ? "1,284" : null}
+              error={state === "Error" ? "Couldn’t load sample receipts" : undefined}
               change={8.4} comparison="vs. last month" loading={loading}
               sparkline={
                 <svg width="90" height="28" viewBox="0 0 90 28" aria-hidden>

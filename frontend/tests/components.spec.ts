@@ -59,6 +59,57 @@ test("Dashboard Lab labels its sample snapshot and scopes sales dates to demand"
   await expect(risk.locator(".echart-plot svg")).toBeVisible();
 });
 
+test("Dashboard Lab shows exact accessible values, semantic trends and reduced-motion snapshot updates", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 780 });
+  await page.emulateMedia({ reducedMotion: "reduce", colorScheme: "light" });
+  await page.goto("/dev/components?lab=dashboard");
+  const metrics = page.locator(".overview-metrics");
+  const stock = metrics.getByRole("article", { name: "Stock on hand" });
+  const low = metrics.getByRole("article", { name: "Low stock" });
+  const orders = metrics.getByRole("article", { name: "Open orders" });
+  await expect(stock.locator(".metric > .sr-only")).toHaveText("118,460 units");
+  await expect(stock.locator(".animated-number > [aria-hidden]")).toHaveText("118.5K");
+  await expect(stock.locator(".metric-change")).toHaveAttribute("data-trend-tone", "neutral");
+  await expect(low.locator(".metric-change")).toHaveAttribute("data-trend-tone", "warning");
+  await expect(orders.locator(".metric-change")).toHaveCount(0);
+  await expect(orders.locator(".card-footer")).toHaveText("0 on Oct 31");
+  await expect(metrics.locator(".sparkline-trace")).toHaveCount(4);
+  await expect(metrics.locator(".echart-plot")).toHaveCount(0);
+  await expect(stock.locator("figcaption")).toContainText("Aug 31 Missing");
+  await page.getByRole("radio", { name: "System" }).press("Space");
+  await expect(page.locator("html")).toHaveClass(/\blight\b/);
+  await page.emulateMedia({ colorScheme: "dark" });
+  await expect(page.locator("html")).toHaveClass(/\bdark\b/);
+  const switcher = page.getByRole("switch", { name: "October KPI snapshot" });
+  await switcher.press("Space");
+  expect(await orders.locator(".animated-number > [aria-hidden]").textContent()).toBe("0");
+  await expect(orders.locator(".metric-change")).toContainText("-100%");
+  await expect(orders.locator(".metric-change")).toHaveAttribute("data-trend-tone", "neutral");
+  await expect(stock.locator(".animated-number > [aria-hidden]")).toHaveText("109.2K");
+  await expect(metrics.locator("article")).toHaveCount(4);
+  expect(await metrics.evaluate((grid) => Array.from(grid.children).every((card) =>
+    card.scrollWidth <= card.clientWidth + 1))).toBe(true);
+  await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await switcher.press("Space");
+  await expect(stock.locator(".animated-number > [aria-hidden]")).toHaveText("118.5K");
+});
+
+test("metric definitions open on touch", async ({ browser }) => {
+  const context = await browser.newContext({ hasTouch: true, viewport: { width: 320, height: 780 } });
+  try {
+    const page = await context.newPage();
+    const { siteOrigin } = await import("./auth/provider");
+    await page.goto(siteOrigin + "/dev/components?lab=dashboard");
+    await page.getByRole("button", { name: "About Stock on hand" }).tap();
+    await expect(page.getByRole("tooltip")).toContainText("118,460 units");
+    await page.getByRole("heading", { name: "Inventory overview" }).tap();
+    await expect(page.getByRole("tooltip")).toHaveCount(0);
+  } finally {
+    await context.close();
+  }
+});
+
 test("busy and disabled buttons are inert and expose distinct states", async ({ page }) => {
   const busy = page.getByRole("button", { name: "Saving…" });
   const disabled = page.getByRole("button", { name: "Disabled" });
@@ -143,6 +194,8 @@ test("tabs switch metric and chart states with keyboard navigation and retry", a
   await expect(chart.getByRole("heading", { name: "No data available" })).toBeVisible();
   await expect(metric).not.toContainText("%");
   await page.keyboard.press("ArrowRight");
+  await expect(metric).toHaveAttribute("data-state", "error");
+  await expect(metric).toContainText("Couldn’t load sample receipts");
   await expect(chart.getByRole("alert")).toContainText("Unable to load chart");
   await page.getByRole("button", { name: "Try again" }).click();
   await expect(page.getByRole("tab", { name: "Preview" })).toHaveAttribute("aria-selected", "true");

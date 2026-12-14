@@ -36,8 +36,12 @@
   color: var(--secondary);
 }
 
-.metric-change[data-trend="up"] { color: var(--chart-positive); }
-.metric-change[data-trend="down"] { color: var(--chart-negative); }
+.metric-change[data-trend-tone="positive"] { color: var(--chart-positive); }
+.metric-change[data-trend-tone="warning"] { color: var(--warning); }
+.metric-change[data-trend-tone="negative"], .metric-card[data-state="error"] .card-footer { color: var(--danger); }
+.metric-change svg { flex: none; }
+.metric-definition.icon-button { width: 24px; min-height: 24px; color: var(--accent-text); }
+.metric-definition:focus-visible { outline-offset: 1px; }
 .metric-sparkline { margin-left: auto; max-width: 100%; }
 .metric-sparkline svg { max-width: 100%; }
 .metric-card .metric-label-placeholder { width: 60%; height: --spacing(4); margin-block: --spacing(.75); }

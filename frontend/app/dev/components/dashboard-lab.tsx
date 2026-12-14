@@ -12,7 +12,9 @@ import { ThemeSwitch } from "@/components/theme-switch";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogClose, DialogContent, DialogTrigger } from "@/components/ui/dialog";
 import { StatusBadge } from "@/components/ui/feedback";
+import { Switch } from "@/components/ui/checkbox";
 import { DateRangePicker, validateDateRange, type DateRange } from "@/components/ui/interactive/date-range-picker";
+import type { MetricReading, OverviewMetric, OverviewMetrics } from "@/lib/dashboard-metrics";
 import "./dashboard-lab.css";
 
 const period = { start: "2026-11-01", end: "2026-11-30" };
@@ -24,7 +26,12 @@ const sales = [
   return { value, date: date.toISOString().slice(0, 10), label: chartDate(date.getTime(), true) };
 });
 
-const levels = { healthy: 216, low: 26, out: 6 };
+const monthEnds = ["2026-07-31", "2026-08-31", "2026-09-30", "2026-10-31", "2026-11-30"] as const;
+function sampleMetric(values: readonly [number, number | null, number, number, number], october: boolean): OverviewMetric {
+  const index = october ? 3 : 4;
+  const readings: MetricReading[] = monthEnds.map((asOf, point) => ({ asOf, value: values[point] }));
+  return { status: "ready", current: readings[index], previous: readings[index - 1], history: readings.slice(0, index + 1) };
+}
 const risks = [
   { label: "Tools", value: 4 }, { label: "Lighting", value: 7 },
   { label: "Safety", value: 3 }, { label: "Parts", value: 5 }, { label: "Storage", value: 2 },
@@ -60,6 +67,14 @@ function SalesDates({ range, apply }: { range: DateRange; apply: (dates: DateRan
 
 export function DashboardLab() {
   const [range, setRange] = useState(period);
+  const [october, setOctober] = useState(false);
+  const values: OverviewMetrics = {
+    products: sampleMetric([216, 225, 231, 240, 248], october),
+    stock: sampleMetric([104500, null, 112310, 109230, 118460], october),
+    low: sampleMetric([28, 23, 25, 19, 26], october),
+    orders: sampleMetric([10, 13, 7, 0, 14], october),
+  };
+  const levels = october ? { healthy: 216, low: 19, out: 5 } : { healthy: 216, low: 26, out: 6 };
   const points = sales.filter(({ date }) => date >= range.start && date <= range.end);
   const sold = points.reduce((total, point) => total + point.value, 0);
 
@@ -67,22 +82,18 @@ export function DashboardLab() {
     <main className="dashboard-lab">
       <header>
         <Link href="/dev/components"><ArrowLeft size={15} aria-hidden /> Components</Link>
-        <span className="eyebrow">Dashboard Lab</span>
+        <div className="lab-snapshot"><Switch label="October KPI snapshot" checked={october}
+          onChange={(event) => setOctober(event.target.checked)} /></div>
         <ThemeSwitch />
       </header>
       <Overview
         context={<>
-          <span><Warehouse size={16} aria-hidden /> Sample workspace · Nov 30, 2026</span>
+          <span><Warehouse size={16} aria-hidden /> Sample workspace · KPI snapshot {october ? "Oct 31" : "Nov 30"}, 2026</span>
           <StatusBadge tone="warning">Illustrative data only</StatusBadge>
         </>}
         dateControl={<SalesDates range={range} apply={setRange} />}
         levels={levels}
-        values={{
-          products: { value: levels.healthy + levels.low + levels.out, comparison: "Across 5 categories" },
-          stock: { value: 18460, comparison: "Units vs. last month", change: 8.4 },
-          low: { value: levels.low, comparison: "Below reorder point" },
-          orders: { value: 14, comparison: "Awaiting delivery" },
-        }}
+        values={values}
         demand={points.length ? (
           <LineChart data={points} valueLabel="Units sold"
             summary={`${sold.toLocaleString("en-US")} units sold · ${points[0].label} – ${points[points.length - 1].label}, 2026`} />

@@ -58,7 +58,7 @@ test("sign-in stays local, refresh persists and sign-out protects the dashboard"
   await expect(button(page, "Account menu")).toBeVisible();
   expect(account.refreshes).toBe(1);
   await button(page, "Account menu").click();
-  await expect(page.getByText(account.email, { exact: true })).toBeVisible();
+  await expect(page.getByRole("banner").getByText(account.email, { exact: true })).toBeVisible();
   await button(page, "Sign out").click();
   await expect(page).toHaveURL(/\/login(\?|$)/);
   expect(account.logouts).toBe(1);
@@ -150,8 +150,15 @@ test("the signed-in overview reserves controls and never substitutes lab data", 
     await expect(main.getByRole("article", { name })).toContainText(reason);
   }
   await expect(main.locator(".health-legend dd")).toHaveText([/No data/, /No data/, /No data/]);
-  await expect(main.locator(".echart-plot, .metric-change, .health-track > span")).toHaveCount(0);
-  await expect(main).not.toContainText(/Sample workspace|LED workshop strip|Illustrative data|18,460/);
+  await expect(main.locator(".echart-plot, .metric-change, .sparkline-trace, .health-track > span")).toHaveCount(0);
+  await expect(main).not.toContainText(/Sample workspace|LED workshop strip|Illustrative data|118,460|118\.5K/);
+  await page.setViewportSize({ width: 320, height: 780 });
+  const definition = button(page, "About Low stock");
+  await definition.focus();
+  await expect(page.getByRole("tooltip")).toContainText("Out-of-stock products are excluded");
+  await definition.press("Escape");
+  await expect(page.getByRole("tooltip")).toHaveCount(0);
+  await expect(definition).toBeFocused();
   await page.getByRole("radio", { name: "System" }).press("Space");
   await expect(page.locator("html")).toHaveClass(/\blight\b/);
   await page.emulateMedia({ colorScheme: "dark" });

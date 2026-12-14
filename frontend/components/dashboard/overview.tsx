@@ -1,33 +1,67 @@
 import type { ReactNode } from "react";
 import {
-  ArrowLeftRight, Boxes, Building2, CalendarDays, ChartNoAxesCombined, ClipboardList,
-  ListFilter, LockKeyhole, PackageCheck, PackageMinus, PackageOpen, Radar,
+  ArrowLeftRight, Building2, CalendarDays, ChartNoAxesCombined,
+  ListFilter, LockKeyhole, PackageCheck, Radar,
 } from "lucide-react";
+import { Sparkline } from "@/components/charts/sparkline";
 import { Button } from "@/components/ui/button";
 import { StatusBadge } from "@/components/ui/feedback";
+import {
+  compactMetricFormat, compareMetricCounts, formatMetricCount, formatMetricDate,
+  isMetricCount, overviewMetrics, type OverviewMetricKey, type OverviewMetrics,
+} from "@/lib/dashboard-metrics";
 import { ChartCard, EmptyState, MetricCard, PageHeader } from "./index";
 import { DemandIllustration } from "./demand-illustration";
 import "./overview.css";
 
-const metrics = [
-  { key: "products", title: "Products", Icon: Boxes, missing: "Product catalog needed" },
-  { key: "stock", title: "Stock on hand", Icon: PackageOpen, missing: "Inventory counts needed" },
-  { key: "low", title: "Low stock", Icon: PackageMinus, missing: "Stock thresholds needed" },
-  { key: "orders", title: "Open orders", Icon: ClipboardList, missing: "Purchase orders needed" },
-] as const;
-
-type Metric = { value: number; comparison: string; change?: number };
+const metricKeys = ["products", "stock", "low", "orders"] as const;
 type StockLevels = { healthy: number; low: number; out: number };
 type OverviewProps = {
   context?: ReactNode;
   dateControl?: ReactNode;
-  values?: Partial<Record<typeof metrics[number]["key"], Metric>>;
+  values?: OverviewMetrics;
   levels?: StockLevels;
   demand?: ReactNode;
   risk?: ReactNode;
   replenishment?: ReactNode;
   activity?: ReactNode;
 };
+
+function OverviewMetricCard({ metricKey, values }: { metricKey: OverviewMetricKey; values?: OverviewMetrics }) {
+  const { title, unit, missing, definition } = overviewMetrics[metricKey];
+  const metric = values?.[metricKey];
+  const reading = metric?.status === "ready" ? metric : undefined;
+  const value = reading?.current.value;
+  const asOf = reading?.current.asOf ?? "";
+  const abbreviated = isMetricCount(value) && value >= 100_000;
+  const previous = reading?.previous;
+  const priorDate = previous && previous.asOf < asOf ? formatMetricDate(previous.asOf) : null;
+  const change = compareMetricCounts(value ?? null, priorDate ? previous?.value : null);
+  const history = reading?.history?.flatMap(({ asOf: date, value: observation }) => {
+    const label = formatMetricDate(date);
+    return label && date <= asOf ? [{ label, value: isMetricCount(observation) ? observation : null }] : [];
+  });
+  const footer = change.kind === "percent" ? `vs ${priorDate}`
+    : change.kind === "zero-baseline" ? `0 on ${priorDate}` : "No prior reading";
+
+  return (
+    <MetricCard title={title}
+      definition={abbreviated ? `${definition} Current value is ${formatMetricCount(value)} ${unit}.` : definition}
+      value={isMetricCount(value) ? value : null} animateValue
+      numberFormat={abbreviated ? compactMetricFormat : undefined}
+      valueLabel={isMetricCount(value) ? `${formatMetricCount(value)} ${value === 1 ? unit.slice(0, -1) : unit}` : undefined}
+      comparison={footer}
+      change={change.kind === "percent" ? change.percent : undefined}
+      trend={change.kind === "percent" ? change.direction : undefined}
+      trendTone={metricKey === "low" && change.kind === "percent" && change.direction === "up" ? "warning" : "neutral"}
+      loading={metric?.status === "loading"}
+      error={metric?.status === "error" ? "Couldn’t load metric" : undefined}
+      missingLabel={missing}
+      sparkline={history?.some(({ value }) => isMetricCount(value)) && (
+        <Sparkline data={history} valueLabel={unit} summary={`${title} history`} showTable={false} />
+      )} />
+  );
+}
 
 function OverviewHeader({ context, dateControl }: Pick<OverviewProps, "context" | "dateControl">) {
   return (
@@ -94,14 +128,7 @@ export function Overview({ context, dateControl, values, levels, demand, risk, r
     <div className="inventory-overview">
       <OverviewHeader context={context} dateControl={dateControl} />
       <div className="overview-metrics motion-stagger">
-        {metrics.map(({ key, title, Icon, missing }) => {
-          const metric = values?.[key];
-          return (
-            <MetricCard key={key} title={title} icon={<Icon size={17} />}
-              value={metric && Number.isFinite(metric.value) ? count.format(metric.value) : null} comparison={metric?.comparison}
-              change={metric?.change} missingLabel={missing} />
-          );
-        })}
+        {metricKeys.map((key) => <OverviewMetricCard key={key} metricKey={key} values={values} />)}
       </div>
       <div className="overview-analysis motion-stagger">
         <ChartCard className="overview-demand" title="Demand intelligence"

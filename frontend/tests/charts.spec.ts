@@ -59,7 +59,7 @@ test("empty ChartCards dispose their plots and can mount them again", async ({ p
   await page.goto("/dev/components");
   const lab = page.getByRole("region", { name: "Chart Lab" });
   const plots = lab.locator(".echart-plot");
-  await expect(lab.locator(".echart-plot svg")).toHaveCount(8);
+  await expect(lab.locator(".echart-plot svg")).toHaveCount(7);
   const oldPlots = await plots.elementHandles();
   const toggle = lab.getByRole("switch", { name: "Show sample charts" });
   await toggle.press("Space");
@@ -70,7 +70,7 @@ test("empty ChartCards dispose their plots and can mount them again", async ({ p
     await oldPlot.dispose();
   }
   await toggle.press("Space");
-  await expect(lab.locator(".echart-plot svg")).toHaveCount(8);
+  await expect(lab.locator(".echart-plot svg")).toHaveCount(7);
 });
 
 test("forecast range updates chart and table while preserving gaps and intervals", async ({ page }) => {
@@ -118,7 +118,8 @@ test("advanced plots and accessible tables distinguish missing entries from obse
   await expect(rank.getByRole("rowheader").last()).toHaveText("Fasteners");
 
   const metric = page.getByRole("article", { name: "Sample daily shipments" });
-  await expect(metric.locator(".echart-plot svg")).toHaveAttribute("height", "34");
+  await expect(metric.locator(".sparkline-trace")).toHaveAttribute("height", "34");
+  await expect(metric.locator(".echart-plot")).toHaveCount(0);
   await metric.getByText("View data table").press("Enter");
   await expect(metric.getByRole("row").filter({ hasText: "Wed" })).toContainText("Missing");
 

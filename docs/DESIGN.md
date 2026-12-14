@@ -82,7 +82,7 @@ The [UI directory](../frontend/components/ui) uses the existing token scale. The
 
 Import from [components/dashboard](../frontend/components/dashboard). `PageHeader` and `SectionHeader` provide the heading hierarchy, optional descriptions and actions.
 
-- `MetricCard` accepts a value, icon, signed percentage change, comparison, trend direction and sparkline slot. Zero is valid. Missing values display a dash with a reason and suppress trends. Loading renders `MetricCardSkeleton`.
+- `MetricCard` accepts a value, optional definition tooltip, comparison, trend direction and tone, and sparkline slot. Zero is valid. Unavailable values display a dash and a reason. Errors display a separate message. Loading renders `MetricCardSkeleton`. See the [overview rules](#kpi-definitions-and-comparisons) for comparisons.
 - `ChartCard` accepts header actions, filters and child content without a charting dependency. It displays loading, error, empty or content in that order. Use `EmptyState` to explain missing inputs and `ErrorState` for failures. Supply a retry handler only when an operation can be repeated.
 - Keep sample values out of the protected overview. Its metric and forecast panels explain the missing inputs. Connectivity badges reflect the existing service checks.
 
@@ -127,7 +127,7 @@ Open [Chart Lab](http://localhost:3000/dev/components) in development to see the
 | `HeatmapChart` | Pass row, column and value triples in display order. Cells show numbers as well as color. Gaps display a dash and remain identifiable in the table. Supply a fixed range for comparable views, such as 0–100 for risk percentages. |
 | `ScatterChart` | Pass labeled actual and predicted pairs in the same units. Complete pairs appear against the equal-values line. The table includes incomplete rows alongside complete pairs. |
 | `HorizontalBarChart` | Pass labeled values for rankings or feature importance. The plot and table sort descending, with missing entries listed last. |
-| `Sparkline` | Pass ordered labeled values to the existing `MetricCard` sparkline slot. Supply a short trend summary. The compact plot keeps gaps and provides a data table. |
+| `Sparkline` | Pass ordered labeled values to the `MetricCard` sparkline slot. The SVG keeps gaps and includes a data table by default. Use `showTable={false}` for short histories to list each observation in the accessible caption instead. |
 
 Use `null` for missing numeric values and preserve valid zero readings. Advanced charts share the token-based tooltip style, number and date formatting, keyboard-accessible tables, and legends for distinct marks. The Chart Lab includes the advanced examples and a demand and stockout risk selector. All Lab data is illustrative.
 
@@ -426,7 +426,7 @@ Phase 4.1 adapts the [original reference](reference-dashboard.png) to the protec
 | --- | --- |
 | 53rem and up (848px) | Four metrics. The demand panel spans two rows beside a column at least 19rem wide. The lower pair uses a 1 to 1.35 width ratio. |
 | 39rem to below 53rem | Two metrics per row. Demand spans both columns. Health and risk sit side by side, followed by two equally sized operations panels. |
-| Below 39rem (624px) | Controls move under the heading. Metrics keep two columns. All other panels stack in reading order. Below 21rem, decorative metric icons yield space to the labels. |
+| Below 39rem (624px) | Controls move under the heading. Metrics keep two columns. All other panels stack in reading order. Below 21rem, KPI numerals use a smaller size and definition controls retain a 24px target. |
 
 ### Data boundaries
 
@@ -441,6 +441,23 @@ When authorized data becomes available, populate each slot independently. Verify
 Run `npm run dev` in `frontend`. Choose **Open Dashboard Lab** in the component showcase or visit [the populated preview](http://localhost:3000/dev/components?lab=dashboard). The [development branch](../frontend/app/dev/components/page.tsx) imports the [lab](../frontend/app/dev/components/dashboard-lab.tsx) only for this query. It uses the same overview with an explicit sample workspace and illustrative data label. It has its own return link and theme switcher, with no account or service requests.
 
 **Sales dates** opens the shared `DateRangePicker` in a keyboard-accessible dialog. The inclusive UTC range filters the November 2026 sample sales, summary and table. Dates outside the sample produce an empty chart when there is no overlap. The inventory snapshot stays fixed. The existing ECharts `LineChart` and `HorizontalBarChart` include expandable tables. Horizontal risk bars keep all five category names legible at 320px. The illustrative quantities and activity are fixed examples. No forecasting, risk scoring or ordering logic runs.
+
+### KPI definitions and comparisons
+
+All four values are workspace-scoped snapshots. The cards use the same definitions in the protected overview and lab. Focus, hover or activate the information button to read a metric’s definition.
+
+| KPI | Calculation and unit | Required inputs |
+| --- | --- | --- |
+| Products | Count distinct active products at the snapshot date, in products. | Product catalog with stable IDs and effective active status. |
+| Stock on hand | Sum physical quantities at workspace locations in base units. Include reserved units that remain on site. Exclude incoming orders until received. | Dated inventory balances or movements and unit conversions. |
+| Low stock | Count active products where total on-hand stock is greater than zero and less than or equal to the applicable reorder threshold, in products. **Out-of-stock products are excluded.** Count each product once. | Active catalog, dated on-hand balances and workspace-level thresholds per product. Missing thresholds or balances must be resolved before reporting a complete total. |
+| Open orders | Count distinct issued purchase orders with units still due, including partially received orders, in orders. Exclude drafts and canceled or fully received orders. | Purchase orders, line quantities, status and recorded receipts at the snapshot date. |
+
+[The metric contract](../frontend/lib/dashboard-metrics.ts) describes ready, loading, unavailable and failed responses. Readings carry an ISO UTC calendar date and a non-negative safe integer or `null`. An omitted metric or missing reading displays the required source. Future consumers should validate incoming data and provide current and previous snapshots with the same workspace and filter scope. History should be chronological and unique by date, with explicit null readings for gaps.
+
+Compare the current snapshot with the preceding period's closing snapshot using `(current − previous) / previous × 100`. An earlier snapshot with a positive denominator supports a percentage. Equal counts yield 0%. A drop to zero yields −100% from a positive baseline. A zero baseline shows the dated prior count and omits the percentage. Missing history shows “No prior reading”. Direction describes the movement. The warning tone highlights an increase in low-stock products. Other movements use neutral styling, including decreases in low stock, since a decrease can also follow stockouts.
+
+The cards use tabular numerals and abbreviate values from 100,000 upward. The definition and accessible value retain the exact count. The lab’s **October KPI snapshot** switch exercises changes to the month-end KPIs and inventory health totals. Its fixed July–November series includes a missing August balance and zero October orders. The SVG sparklines preserve gaps and expose the dated readings in their captions. The existing number animation runs on value updates and settles immediately under reduced motion. The demand chart, risk chart and activity retain their original sample periods.
 
 ### Phase 4.1 verification
 
@@ -465,3 +482,20 @@ These full-page Chromium captures use reduced motion. The signed-in captures use
 | Protected overview, 390 × 844 | [Mobile](screenshots/phase-4.1/mobile-dark.png) | [Mobile](screenshots/phase-4.1/mobile-light.png) |
 | Dashboard Lab, 1440 × 900 | [Desktop](screenshots/phase-4.1/lab-desktop-dark.png) | [Desktop](screenshots/phase-4.1/lab-desktop-light.png) |
 | Dashboard Lab, 390 × 844 | [Mobile](screenshots/phase-4.1/lab-mobile-dark.png) | [Mobile](screenshots/phase-4.1/lab-mobile-light.png) |
+
+### Phase 4.2 verification
+
+ESLint, strict TypeScript and the production build passed on December 14, 2026. ESLint still reports the TanStack compiler warning. The full Chromium suite passed 40 production and metric checks plus 42 local-provider and component checks. WebKit passed 18 targeted checks, including three pure metric cases. During the initial Chromium run the account assertion matched duplicate email text during a transition. Scoping the assertion to the topbar resolved the failure on rerun.
+
+Checked the two-column layout at 320px, dark and light themes and live system preferences. Browser checks exercised keyboard and touch definitions, reduced motion, genuine zero, zero-denominator comparisons and separate unavailable, loading and error states. Chromium axe-core reported zero violations in ten sampled dashboard and lab states. Manual screen-reader verification remains open.
+
+Production returned HTTP 404 for the development showcase and Dashboard Lab. The asset scan found no lab fixtures. Compared with Phase 4.1 at `db4609e`, dashboard entry assets changed from 213.01 to 214.57 KiB of JavaScript and 13.19 to 13.36 KiB of CSS. All emitted browser assets went from 529.38 to 530.11 KiB of JavaScript and 21.21 to 21.38 KiB of CSS. These are sums of individually gzipped assets using the Phase 4.1 method. The KPI sparklines render as SVG and the protected overview has no chart engine.
+
+The updated captures use the local account provider, reduced motion and the same 1440 × 900 desktop and 390 × 844 mobile viewports as Phase 4.1. External service requests were blocked during capture.
+
+| View | Dark | Light |
+| --- | --- | --- |
+| Protected overview, desktop | [Desktop](screenshots/phase-4.2/desktop-dark.png) | [Desktop](screenshots/phase-4.2/desktop-light.png) |
+| Protected overview, mobile | [Mobile](screenshots/phase-4.2/mobile-dark.png) | [Mobile](screenshots/phase-4.2/mobile-light.png) |
+| Dashboard Lab, desktop | [Desktop](screenshots/phase-4.2/lab-desktop-dark.png) | [Desktop](screenshots/phase-4.2/lab-desktop-light.png) |
+| Dashboard Lab, mobile | [Mobile](screenshots/phase-4.2/lab-mobile-dark.png) | [Mobile](screenshots/phase-4.2/lab-mobile-light.png) |

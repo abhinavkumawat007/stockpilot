@@ -99,7 +99,7 @@ test("the development showcase is unavailable and excluded from production asset
     .filter((file) => /\.(js|css)$/.test(file));
   expect(chunks.length).toBeGreaterThan(0);
   const leaks = chunks.filter((file) =>
-    /All examples use sample data|preview-bars|Motion Lab|lab-steps|Chart Lab|Demand forecast example|chart-lab-advanced|Product ranking example|North led the sample locations|Data Table Lab|data-table-shell|getToggleAllPageRowsSelectedHandler|Interactive Controls Lab|interactive-lab-grid|Sample resets completed|Dashboard Lab|dashboard-lab|lab-suggestions|LED workshop strip|Sample sales dates/.test(readFileSync(join(assets, file), "utf8")),
+    /All examples use sample data|preview-bars|Motion Lab|lab-steps|Chart Lab|Demand forecast example|chart-lab-advanced|Product ranking example|North led the sample locations|Data Table Lab|data-table-shell|getToggleAllPageRowsSelectedHandler|Interactive Controls Lab|interactive-lab-grid|Sample resets completed|Dashboard Lab|dashboard-lab|lab-suggestions|LED workshop strip|Sample sales dates|October KPI snapshot|118460/.test(readFileSync(join(assets, file), "utf8")),
   );
   expect(leaks).toEqual([]);
 });

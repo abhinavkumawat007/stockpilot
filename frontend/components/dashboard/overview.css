@@ -58,7 +58,14 @@
 }
 .overview-metrics .metric { font-size: clamp(1.5rem, 2.75cqi, 2rem); }
 .overview-metrics .card-footer { @apply text-caption; margin-top: auto; }
-.overview-metrics .metric-icon { color: var(--accent-text); }
+.overview-metrics .metric-card[data-state="ready"] .card-content {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 36%);
+  gap: 0 --spacing(1);
+}
+.overview-metrics .metric { grid-column: 1 / -1; }
+.overview-metrics .metric-sparkline { grid-column: 2; grid-row: 2; width: min(100%, 4.5rem); }
+.overview-metrics .sparkline-trace { display: block; width: 100%; height: 1.2rem; }
 .inventory-overview .heading-actions { color: var(--secondary); }
 .inventory-overview .chart-card { display: flex; flex-direction: column; }
 .inventory-overview .chart-card > .card-content { flex: 1; display: grid; grid-template-columns: minmax(0, 1fr); }
@@ -137,7 +144,7 @@
   .overview-header .button { flex-grow: 1; }
   .overview-analysis, .overview-operations { grid-template-columns: minmax(0, 1fr); }
   .overview-metrics .metric-card { padding: --spacing(3.5); }
-  .overview-metrics .metric-card[data-missing] .card-header { flex-direction: row; justify-content: space-between; }
+  .overview-metrics .metric-card .card-header { flex-direction: row; justify-content: space-between; }
   .overview-metrics .metric-card[data-missing] .card-footer { margin-left: 0; }
   .overview-metrics .card-content { gap: --spacing(1); }
   .overview-metrics .metric-change { font-size: var(--text-eyebrow); }
@@ -146,8 +153,9 @@
 @container overview (width < 21rem) {
   .overview-metrics .metric-card { padding: --spacing(3); }
   .overview-metrics .metric-card h2 { letter-spacing: 0; }
-  .overview-metrics .metric-card .card-header { gap: --spacing(1); }
-  .overview-metrics .metric-icon { display: none; }
+  .overview-metrics .metric-card .card-header { gap: 0; }
+  .overview-metrics .metric-definition { margin-inline-end: calc(-1 * var(--spacing)); }
+  .overview-metrics .metric { font-size: 1.25rem; }
   .overview-context { column-gap: --spacing(1.5); }
   .overview-header .button { padding-inline: --spacing(2); }
 }

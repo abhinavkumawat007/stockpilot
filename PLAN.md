@@ -136,7 +136,15 @@ Verified locally on December 12, 2026.
 - [x] ESLint completed with the existing TanStack warning. Strict TypeScript and the production build passed. Chromium passed 37 production checks and 40 local-provider and component checks. WebKit passed 11 targeted checks. The existing offline Docker image passed 30 pytest checks.
 - [x] Compared with Phase 3.6. Dashboard entry JavaScript stayed at 213.01 KiB gzipped. CSS increased from 11.99 to 13.19 KiB. No dependencies added.
 
-Work stops at Phase 4.1. The remaining dashboard work, Phase 1 hosted verification and the open Phase 2.7 audit items remain outstanding.
+### 4.2 Premium KPI cards and metrics architecture — verified December 14, 2026
+
+- [x] Documented the four [KPI definitions and inputs](docs/DESIGN.md#kpi-definitions-and-comparisons). Added typed snapshots, exact and compact formatting, and safe period comparisons. Low stock excludes out-of-stock products.
+- [x] Added keyboard and touch definitions, explicit error feedback, SVG sparklines, animated updates and comparison tones. The protected overview displays unavailable states. The Dashboard Lab shows labeled history, genuine sample zero and a missing observation.
+- [x] Reviewed eight [updated captures](docs/DESIGN.md#phase-42-verification). Verified 320px layouts, themes and reduced motion. The production showcase and Dashboard Lab returned 404 and the asset scan found no fixture markers.
+- [x] ESLint completed with the existing TanStack warning. Strict TypeScript and the production build passed. The full Chromium run passed 82 checks, and the targeted WebKit run passed 18. Ten sampled Chromium axe-core scans reported no violations.
+- [x] Dashboard entry JavaScript increased by 1.56 KiB to 214.57 KiB gzipped. CSS increased by 0.17 KiB to 13.36 KiB. No dependencies added.
+
+Work stops at Phase 4.2. The remaining dashboard work, Phase 1 hosted verification and the open Phase 2.7 audit items remain outstanding.
 
 ## Later phases
 

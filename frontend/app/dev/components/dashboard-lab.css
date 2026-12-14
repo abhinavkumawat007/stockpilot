@@ -14,6 +14,7 @@
   border-bottom: 1px solid var(--border);
 }
 .dashboard-lab > header a:hover { color: var(--accent-text); }
+.lab-snapshot label { color: var(--secondary); }
 .dashboard-lab .overview-demand .chart-summary {
   padding-left: --spacing(2.5);
   border-left: 2px solid var(--accent);
@@ -50,5 +51,5 @@
 }
 @media (width < 32rem) {
   .dashboard-lab > header { flex-wrap: wrap; }
-  .dashboard-lab > header .eyebrow { order: 1; width: 100%; }
+  .lab-snapshot { order: 1; width: 100%; }
 }
