@@ -34,3 +34,43 @@ export const isPage = <T>(isItem: (value: unknown) => value is T) => (value: unk
   object(value) && Array.isArray(value.items) && value.items.every(isItem) &&
   count(value.page) && count(value.page_size) && count(value.total);
 export const isEmpty = (value: unknown): value is null => value === null;
+
+export const movementLabels = { opened: "Opening stock", received: "Received", shipped: "Shipped", adjusted: "Adjusted" } as const;
+export type MovementType = keyof typeof movementLabels;
+export type Movement = {
+  id: string;
+  product_id: string;
+  movement_type: MovementType;
+  quantity_delta: number;
+  on_hand_after: number | null;
+  transaction_reference: string | null;
+  reason: string | null;
+  actor_subject: string | null;
+  occurred_at: string;
+  created_at: string;
+};
+export type MovementHistoryItem = Movement & { product_name: string; sku: string; base_unit: string };
+export type PostedMovement = Movement & { on_hand_after: number };
+export type MovementInput = {
+  idempotency_key: string;
+  base_unit: string;
+  transaction_reference: string | null;
+  reason: string | null;
+} & ({ quantity: number } | { movement_type: Exclude<MovementType, "opened">; quantity_delta: number });
+
+export function isMovement(value: unknown): value is Movement {
+  return object(value) && typeof value.id === "string" && isId(value.id)
+    && typeof value.product_id === "string" && isId(value.product_id)
+    && typeof value.movement_type === "string" && Object.hasOwn(movementLabels, value.movement_type)
+    && Number.isSafeInteger(value.quantity_delta) && (value.on_hand_after === null || count(value.on_hand_after))
+    && nullableText(value.transaction_reference) && nullableText(value.reason) && nullableText(value.actor_subject)
+    && typeof value.occurred_at === "string" && typeof value.created_at === "string";
+}
+
+export function isMovementHistoryItem(value: unknown): value is MovementHistoryItem {
+  return object(value) && typeof value.product_name === "string" && typeof value.sku === "string"
+    && typeof value.base_unit === "string" && isMovement(value);
+}
+export function isPostedMovement(value: unknown): value is PostedMovement {
+  return isMovement(value) && value.on_hand_after !== null;
+}

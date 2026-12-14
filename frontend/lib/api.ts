@@ -5,7 +5,7 @@ export type ApiRequestOptions = {
   signal?: AbortSignal;
   accessToken?: string;
   method?: "GET" | "POST" | "PATCH" | "DELETE";
-  body?: unknown;
+  jsonBody?: string;
 };
 
 export class ApiError extends Error {
@@ -20,20 +20,20 @@ const base = parseOrigin(process.env.NEXT_PUBLIC_API_URL || "http://localhost:80
 export async function apiRequest<T>(
   path: `/api/v1/${string}`,
   validate: (data: unknown) => data is T,
-  { timeoutMs = 8000, signal, accessToken, method = "GET", body }: ApiRequestOptions = {},
+  { timeoutMs = 8000, signal, accessToken, method = "GET", jsonBody }: ApiRequestOptions = {},
 ): Promise<T> {
   if (!base) throw new ApiError("Check NEXT_PUBLIC_API_URL.", 0);
   const timeout = AbortSignal.timeout(timeoutMs);
   try {
     const response = await fetch(base.origin + path, {
       method,
-      body: body === undefined ? undefined : JSON.stringify(body),
+      body: jsonBody,
       cache: "no-store",
       redirect: "error",
       signal: signal ? AbortSignal.any([timeout, signal]) : timeout,
       headers: {
         Accept: "application/json",
-        ...(body !== undefined && { "Content-Type": "application/json" }),
+        ...(jsonBody !== undefined && { "Content-Type": "application/json" }),
         ...(accessToken && { Authorization: `Bearer ${accessToken}` }),
       },
     });
@@ -58,10 +58,16 @@ const catalogErrors = new Set([
   "A category with this name already exists.", "A product with this SKU already exists.",
   "Category is in use by a product.", "Base unit cannot change after inventory is recorded.",
   "Category not found.", "Product not found.",
+  "Stock movement not found.", "This posting key was already used for a different movement.",
+  "Archived products cannot receive stock movements.", "The product base unit changed. Reopen the stock form.",
+  "Opening stock has already been established.", "Existing stock history needs reconciliation before opening stock.",
+  "Initialize stock before recording a movement.", "Insufficient stock for this movement.",
+  "This movement exceeds the maximum stock quantity.", "Occurrence time cannot be in the future.",
+  "Identity verification is unavailable.",
 ]);
 
 export function apiGet<T>(path: `/api/v1/${string}`, validate: (value: unknown) => value is T,
-  options?: Omit<ApiRequestOptions, "method" | "body">) {
+  options?: Omit<ApiRequestOptions, "method" | "jsonBody">) {
   return apiRequest(path, validate, options);
 }
 

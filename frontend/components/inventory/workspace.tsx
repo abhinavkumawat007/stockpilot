@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useCallback, useMemo, useRef, useState, type ReactNode } from "react";
 import { Boxes, FolderTree, MoreHorizontal, Plus } from "lucide-react";
 import type { ColumnDef, RowSelectionState } from "@tanstack/react-table";
 import { PageHeader } from "@/components/dashboard";
@@ -14,34 +14,20 @@ import { ConfirmDialog } from "@/components/ui/interactive/confirm-dialog";
 import { DropdownMenu, type DropdownEntry } from "@/components/ui/interactive/dropdown-menu";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ToastProvider, useToast } from "@/components/ui/toast";
-import type { Category, Product } from "@/lib/inventory";
+import type { Category, MovementType, Product } from "@/lib/inventory";
 import { classifyStock } from "@/lib/inventory-health";
 import { catalog, categoryOptions, errorText, getWorkspace } from "./client";
 import { CategoryForm, ProductForm } from "./forms";
+import { useRead, useTable } from "./queries";
+import { MovementHistory, type HistoryProduct } from "./history";
+import { StockForm, stockActions } from "./stock-form";
 
-const initialQuery: DataTableQuery = { sorting: [], columnFilters: [], globalFilter: "", pagination: { pageIndex: 0, pageSize: 10 } };
 const number = new Intl.NumberFormat("en-US");
 const stockBand = (row: Product) => classifyStock({ onHand: row.on_hand, reorderThreshold: row.reorder_threshold });
 const labels = { healthy: "Healthy", low: "Low stock", out: "Out of stock", unknown: "Unknown" } as const;
 const tones = { healthy: "success", low: "warning", out: "danger", unknown: "neutral" } as const;
 const rowId = (row: { id: string }) => row.id;
 const rowName = (row: { name: string }) => row.name;
-
-function useRead<T>(key: string, version: number, load: (key: string, signal: AbortSignal) => Promise<T>, delay = 0, keepLast = false) {
-  const signature = JSON.stringify([key, version]);
-  const [result, setResult] = useState<{ signature: string; data?: T; error?: string }>();
-  useEffect(() => {
-    const controller = new AbortController();
-    const timer = window.setTimeout(() => {
-      void load(key, controller.signal).then(
-        (data) => { if (!controller.signal.aborted) setResult({ signature, data }); },
-        (error) => { if (!controller.signal.aborted) setResult({ signature, error: errorText(error) }); },
-      );
-    }, delay);
-    return () => { window.clearTimeout(timer); controller.abort(); };
-  }, [key, signature, load, delay]);
-  return keepLast || result?.signature === signature ? result : undefined;
-}
 
 function queryString(query: DataTableQuery, products: boolean) {
   const params = new URLSearchParams({
@@ -62,31 +48,19 @@ function queryString(query: DataTableQuery, products: boolean) {
   return params.toString();
 }
 
-function useTable<T>(products: boolean, version: number, load: (key: string, signal: AbortSignal) =>
-  Promise<{ items: T[]; total: number }>) {
-  const [query, setQuery] = useState(initialQuery);
-  const result = useRead(queryString(query, products), version, load, 160);
-  const lastPage = result?.data ? Math.max(0, Math.ceil(result.data.total / query.pagination.pageSize) - 1) : null;
-  const correcting = lastPage !== null && query.pagination.pageIndex > lastPage;
-  if (correcting) setQuery({ ...query, pagination: { ...query.pagination, pageIndex: lastPage } });
-  return {
-    data: result?.data?.items ?? [], error: result?.error,
-    loading: !result || correcting,
-    server: { query, onQueryChange: setQuery, rowCount: result?.data?.total ?? 0 },
-  };
-}
-
 type RowAction = Omit<Exclude<DropdownEntry, { separator: true }>, "onSelect"> & {
   onSelect: (trigger: HTMLButtonElement | null) => void;
 };
 
 function Actions({ label, entries }: { label: string; entries: RowAction[] }) {
   const trigger = useRef<HTMLButtonElement>(null);
-  return <DropdownMenu trigger={<IconButton ref={trigger} label={label}><MoreHorizontal size={17} aria-hidden /></IconButton>}
+  return <DropdownMenu openOnClick trigger={<IconButton ref={trigger} label={label}><MoreHorizontal size={17} aria-hidden /></IconButton>}
     items={entries.map((entry) => ({ ...entry, onSelect: () => entry.onSelect(trigger.current) }))} />;
 }
 
-type DialogChoice = { kind: "add" } | { kind: "view" | "edit" | "archive" | "restore" | "delete"; id: string; name: string };
+type DialogChoice = { kind: "add" }
+  | { kind: "view" | "edit" | "archive" | "restore" | "delete"; id: string; name: string }
+  | { kind: "stock"; id: string; movement: MovementType };
 type OpenDialog = (choice: DialogChoice, origin: HTMLElement | null) => void;
 
 function useInventoryDialog(setChoice: (value: DialogChoice | undefined) => void) {
@@ -145,10 +119,11 @@ function RecordDialog<T>({ title, id, load, close, restore, children }: {
   </Dialog>;
 }
 
-function Products({ categories, manageCategories, version, refresh }: {
+function Products({ categories, manageCategories, version, refresh, workspaceId, showHistory }: {
   categories: Category[]; manageCategories: () => void; version: number; refresh: () => void;
+  workspaceId: string; showHistory: (product: HistoryProduct) => void;
 }) {
-  const table = useTable(true, version, catalog.products);
+  const table = useTable((query) => queryString(query, true), version, catalog.products);
   const [choice, setChoice] = useState<DialogChoice>();
   const { open, close, restore, registerFallback } = useInventoryDialog(setChoice);
   const notice = useToast();
@@ -177,9 +152,14 @@ function Products({ categories, manageCategories, version, refresh }: {
       cell: ({ row }) => <StatusBadge tone={row.original.is_active ? "success" : "neutral"}>{row.original.is_active ? "Active" : "Archived"}</StatusBadge> },
     { id: "actions", header: "Actions", enableHiding: false, cell: ({ row: { original: item } }) => {
       const action = item.is_active ? "archive" : "restore";
+      const movements: MovementType[] = item.on_hand === null ? ["opened"] : ["received", "shipped", "adjusted"];
+      const stockItems = item.is_active ? movements.map((movement): RowAction => ({
+        id: movement, label: stockActions[movement], onSelect: (trigger) => open({ kind: "stock", id: item.id, movement }, trigger),
+      })) : [];
       return <Actions label={`Actions for ${item.name}`} entries={[
         { id: "view", label: "View details", onSelect: (trigger) => open({ kind: "view", id: item.id, name: item.name }, trigger) },
         { id: "edit", label: "Edit product", onSelect: (trigger) => open({ kind: "edit", id: item.id, name: item.name }, trigger) },
+        ...stockItems,
         { id: action, label: item.is_active ? "Archive product" : "Restore product", destructive: item.is_active,
           onSelect: (trigger) => { setConflict(""); open({ kind: action, id: item.id, name: item.name }, trigger); } },
       ]} />;
@@ -212,8 +192,20 @@ function Products({ categories, manageCategories, version, refresh }: {
           <Dialog open onOpenChange={(isOpen) => { if (!isOpen) close(); }}>
             <DialogContent title={item.name} description="Catalog and inventory details" onCloseAutoFocus={restore}>
               <ProductDetails product={item} />
+              <div className="inventory-detail-actions"><Button variant="secondary" onClick={() => showHistory(item)}>
+                View stock history
+              </Button></div>
             </DialogContent>
           </Dialog>}
+      </RecordDialog>}
+    {choice?.kind === "stock" &&
+      <RecordDialog id={choice.id} load={loadProduct} title={stockActions[choice.movement]} close={close} restore={restore}>
+        {(item) => <StockForm kind={choice.movement} product={item} workspaceId={workspaceId} close={close} restore={restore}
+          onPosted={(movement) => {
+            notice({ title: "Stock movement recorded", description: `Stock after posting: ${number.format(movement.on_hand_after)} ${item.base_unit}.`, tone: "success" });
+            close();
+            refresh();
+          }} />}
       </RecordDialog>}
     {(choice?.kind === "archive" || choice?.kind === "restore") &&
       <ConfirmDialog open onOpenChange={(isOpen) => { if (!isOpen) close(); }} onCloseAutoFocus={restore}
@@ -231,7 +223,7 @@ function Products({ categories, manageCategories, version, refresh }: {
 }
 
 function Categories({ version, refresh }: { version: number; refresh: () => void }) {
-  const table = useTable(false, version, catalog.categories);
+  const table = useTable((query) => queryString(query, false), version, catalog.categories);
   const [choice, setChoice] = useState<DialogChoice>();
   const { open, close, restore, registerFallback } = useInventoryDialog(setChoice);
   const notice = useToast();
@@ -275,6 +267,8 @@ function Categories({ version, refresh }: { version: number; refresh: () => void
 
 function CatalogWorkspace() {
   const [tab, setTab] = useState("products");
+  const [historyProduct, setHistoryProduct] = useState<HistoryProduct>();
+  const historyTab = useRef<HTMLButtonElement>(null);
   const [version, setVersion] = useState(0);
   const [workspaceAttempt, setWorkspaceAttempt] = useState(0);
   const workspace = useRead("", workspaceAttempt, getWorkspace);
@@ -284,22 +278,33 @@ function CatalogWorkspace() {
     <PageHeader title="Inventory" description="Manage the products and categories in your workspace." />
     {workspace?.error ? <ErrorState title="Could not connect to inventory" description={workspace.error}
       action={<Button variant="secondary" onClick={() => { setWorkspaceAttempt((value) => value + 1); refresh(); }}>Retry</Button>} />
-      : !workspace ? <p role="status" className="inventory-description">Opening inventory workspace…</p> :
+      : !workspace?.data ? <p role="status" className="inventory-description">Opening inventory workspace…</p> :
       <Tabs value={tab} onValueChange={setTab}>
         <TabsList aria-label="Inventory views">
           <TabsTrigger value="products">Products</TabsTrigger>
           <TabsTrigger value="categories">Categories</TabsTrigger>
+          <TabsTrigger value="history" ref={historyTab}>History</TabsTrigger>
         </TabsList>
         <TabsContent value="products">
           {options?.error ? <ErrorState title="Could not load category options" description={options.error}
             action={<Button variant="secondary" onClick={refresh}>Retry</Button>} /> :
-            options?.data ? <Products categories={options.data} manageCategories={() => {
+            options?.data ? <Products categories={options.data} workspaceId={workspace.data.id} showHistory={(product) => {
+              setHistoryProduct(product);
+              setTab("history");
+              requestAnimationFrame(() => historyTab.current?.focus());
+            }} manageCategories={() => {
               setTab("categories");
               requestAnimationFrame(() => document.querySelector<HTMLButtonElement>('[role="tabpanel"] .inventory-section-head button')?.focus());
             }} version={version} refresh={refresh} /> :
               <p role="status" className="inventory-description">Loading category options…</p>}
         </TabsContent>
         <TabsContent value="categories"><Categories version={version} refresh={refresh} /></TabsContent>
+        <TabsContent value="history">
+          <MovementHistory key={historyProduct?.id ?? "all"} product={historyProduct} clearProduct={() => {
+            setHistoryProduct(undefined);
+            historyTab.current?.focus();
+          }} version={version} refresh={refresh} />
+        </TabsContent>
       </Tabs>}
   </div>;
 }

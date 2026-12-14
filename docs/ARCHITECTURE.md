@@ -2,7 +2,7 @@
 
 ## Service boundaries
 
-The host runs Next.js App Router. The browser uses Next.js for account and catalog operations and calls the versioned FastAPI system routes directly. Compose runs the API and PostgreSQL 17 on its project network with loopback-only host ports. Supabase manages identity. PostgreSQL stores catalog and inventory records.
+The host runs Next.js App Router. The browser uses Next.js for account, catalog and movement operations and calls the versioned FastAPI system routes directly. Compose runs the API and PostgreSQL 17 on its project network with loopback-only host ports. Supabase manages identity. PostgreSQL stores catalog and inventory records.
 
 ## Web application
 
@@ -38,6 +38,16 @@ The handler allowlists HTTP methods and paths, verifies resource ID format, and 
 The client treats 401 as an expired or invalid session and reloads the login page. Catalog conflicts and missing records expose a small set of safe messages, validation failures ask the operator to check submitted fields, and service failures expose retry. FastAPI remains the authority for SKU uniqueness, category references, base-unit changes and workspace scoping.
 
 TanStack Table holds the UI query state while FastAPI performs sorting, filtering and pagination. Next forwards the page and page size alongside the selected filters. The browser discards superseded reads and rechecks page bounds after catalog mutations. Editing uses explicit DTOs and sends costs as strings. Catalog responses do not feed the dashboard overview's aggregate metrics in this phase.
+
+The local frontend and API use the same public Supabase origin from their respective server configurations. The running API image needs to be rebuilt after changes to routes or migrations. A successful readiness response verifies PostgreSQL communication. Use OpenAPI to check route availability and the configured public JWKS endpoint to check verifier connectivity. See the [local startup and inventory troubleshooting instructions](../README.md#troubleshooting-and-production-safeguards).
+
+### Stock posting and history
+
+The Inventory workspace sends opening counts and stock changes through explicitly allowlisted routes on the same proxy. The proxy keeps the original JSON numeric representation for FastAPI validation. The client previews a balance using integer arithmetic, and FastAPI verifies available stock under lock. When a response is lost, the dialog can retry the same request. In the same browser tab, session storage retains a request fingerprint and key so reentering the same details after a reload can recover the original result. The UI refreshes catalog balances after a confirmed response.
+
+FastAPI resolves the workspace and actor from the authenticated subject in the posting transaction. A transaction-scoped lock coordinates retries by workspace and posting key. A product row lock coordinates archival, initialization and ordinary postings for that product. A known balance is read under lock. PostgreSQL commits the appended movement and the updated projection together.
+
+History is a server-paginated inventory view with workspace and product scopes. Review the immutable movement for its posted balance, timestamps, actor and evidence. Displayed product metadata comes from the current catalog. See [ledger and reconciliation](INVENTORY_DATABASE.md#ledger-and-reconciliation) and the [stock movement API](INVENTORY_API.md#stock-movements).
 
 ## Future data science
 

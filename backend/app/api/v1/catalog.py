@@ -1,18 +1,14 @@
 from typing import Annotated
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, Query, Response
+from fastapi import APIRouter, Depends, Query
 
-from app.api.dependencies import AuthenticatedWorkspace, DatabaseSession
+from app.api.dependencies import AuthenticatedWorkspace, DatabaseSession, private_cache_policy
 from app.schemas.catalog import (
     CategoryCreate, CategoryPatch, CategoryRead, ErrorResponse, ListParams, Page,
     ProductCreate, ProductListParams, ProductPatch, ProductRead, WorkspaceRead,
 )
 from app.services import catalog
-
-
-def private_cache_policy(response: Response) -> None:
-    response.headers["Cache-Control"] = "no-store"
 
 
 router = APIRouter(

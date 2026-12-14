@@ -15,7 +15,7 @@ configure_logging(settings.log_level)
 app = FastAPI(
     title="StockPilot API",
     version="0.1.0",
-    description="Authenticated inventory catalog and public service checks.",
+    description="Authenticated inventory catalog and stock movements, with public service checks.",
 )
 app.add_middleware(
     CORSMiddleware,

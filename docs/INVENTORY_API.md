@@ -1,4 +1,4 @@
-# Inventory catalog API
+# Inventory catalog and stock movement API
 
 Phase 5.2 exposes the catalog under `/api/v1`. Phase 5.3 uses these endpoints from the protected Inventory workspace through a same-origin Next.js proxy.
 
@@ -91,4 +91,24 @@ curl --fail-with-body -H "Authorization: Bearer ${STOCKPILOT_ACCESS_TOKEN}" \
 
 The [catalog proxy](ARCHITECTURE.md#catalog-access-from-the-web) forwards the verified session access token through the shared API client. Inventory maps table search, sorting and pagination to the list parameters and uses `total` for server-side page counts. It distinguishes missing balances and thresholds from zero, preserves decimal costs as strings, and refreshes affected lists after writes. The proxy returns safe conflict and validation feedback.
 
-A future movement posting operation needs workspace authorization and a transaction that locks the product and balance, validates base units and writes the ledger and projection together. This phase supplies catalog metadata and read-only balances. [Inventory database design](INVENTORY_DATABASE.md)
+## Stock movements
+
+These paths are under `/api/v1` and use the same verified workspace identity.
+
+| Method | Path | Success | Behavior |
+| --- | --- | --- | --- |
+| POST | `/products/{product_id}/opening-stock` | 201 | Establish stock from a physical count, including zero. |
+| POST | `/products/{product_id}/movements` | 201 | Post a receipt, shipment or adjustment. |
+| GET | `/movements` | 200 | List workspace history. |
+| GET | `/movements/{movement_id}` | 200 | Read one movement and its product metadata. |
+| GET | `/products/{product_id}/movements` | 200 | Read history for a specific active or archived product. |
+
+Each POST requires an `idempotency_key` UUID. Opening stock also requires a nonnegative integer `quantity` and a `reason`. Ordinary movements require `movement_type` and signed integer `quantity_delta`. Use `received` for positive stock, `shipped` for negative stock or `adjusted` for either nonzero sign. An adjustment requires a reason. Opening and adjustment reasons must contain 8–1,000 characters after trimming. Receipts and shipments can include optional notes in the same `reason` field.
+
+Quantities have a maximum magnitude of 9,007,199,254,740,991 whole base units. Use JSON integers. Both POSTs accept an optional `base_unit` precondition, a trimmed `transaction_reference` up to 120 characters and an optional ISO 8601 `occurred_at` with an explicit offset. The server records the posting time, uses it as the default occurrence time and rejects future occurrences. Workspace, actor and resulting stock come from the server. Extra request fields are rejected.
+
+A successful POST returns the immutable movement ID, product ID, movement type, signed delta, `on_hand_after`, reference, reason, verified actor subject, occurrence time and creation time. Both timestamps are serialized in UTC. An identical request with the same key returns the original 201 and the saved result. Conflicting reuse, unknown balance for an ordinary movement, repeat initialization, archived products, insufficient stock and overflow return 409. A foreign ID has the same 404 response as a missing ID. Movement records can be corrected only by posting a compensating movement.
+
+History lists use `page` and `page_size` and return `total` like the catalog lists. Filter with `product_id`, literal name or SKU substring `q`, `movement_type` (including `opened`), and optional timestamp bounds `from_at` (inclusive) and `before_at` (exclusive). Product history fixes the product scope to the path. Lists sort by descending occurrence time and descending movement UUID as the stable tie-breaker. History responses include current product name, SKU and base unit. Older rows can return null for actor and posted balance.
+
+The Next.js proxy checks write origin and forwards the original JSON text so strict integer validation can reject fractional literals near the numeric limit. See the [stock ledger design](INVENTORY_DATABASE.md#ledger-and-reconciliation).

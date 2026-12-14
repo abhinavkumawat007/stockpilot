@@ -198,7 +198,16 @@ Phase 4 is closed. Hosted account checks, Firefox coverage and manual screen-rea
 - [x] The isolated catalog suite passed all four cases in Chromium and all four in WebKit with FastAPI, migrated PostgreSQL and controlled ES256 authentication. Verified CRUD, archive and restore, search cancellation, filter and page correction, expired sessions, cross-workspace isolation and 320px navigation.
 - [x] Reviewed [desktop and 320px screenshots](docs/DESIGN.md#phase-53-rendered-review) in both themes and [measured production assets](docs/DESIGN.md#phase-53-production-assets). No dependencies added. The TanStack React Compiler warning remains.
 
-Hosted Supabase catalog acceptance and transactional stock movement posting remain open.
+### 5.4 Transactional stock movements and inventory history
+
+- [x] Added opening counts, receipts, shipments and signed corrections. Posting writes the immutable ledger and balance in one transaction, coordinates with product archival and uses workspace-scoped keys for safe retries.
+- [x] Added product and workspace history endpoints and an Inventory History tab with UTC dates, product search, movement filters, pagination and audit details.
+- [x] Verified migration upgrade, downgrade and re-upgrade on disposable PostgreSQL with no model drift. Verified that the downgrade preserves legacy history and refuses to discard posting metadata from new events. All 60 backend tests passed, including concurrency, validation, tenant isolation and rollback.
+- [x] ESLint, strict TypeScript, production build and Git diff checks passed. The 91 existing frontend regressions passed in Chromium. The isolated catalog and movement suite passed all seven checks in Chromium and all seven in WebKit. The TanStack compiler diagnostic remains visible.
+- [x] Restored the normal local API. The old container served only health and readiness and returned 404 for workspace provisioning. Rebuilt the API against the existing database volume and configured its public Supabase project origin. Verified Alembic head, readiness and the hosted project's public ES256 JWKS. The normal database subsequently showed an authenticated workspace had been provisioned.
+- [x] Observed the normal environment persist the browser verification category, product and product edit. Verified the product's stock balance was absent in PostgreSQL.
+- [x] Reviewed [stock and history screenshots](docs/DESIGN.md#phase-54-stock-movements-and-history) and recorded [production asset measurements](docs/DESIGN.md#phase-54-production-assets). No dependencies added.
+- [ ] Confirm the edited product and Unknown stock state in the normal signed-in browser after reload.
 
 ## Later phases
 

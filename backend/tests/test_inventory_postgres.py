@@ -200,5 +200,40 @@ def test_migration_round_trip_and_unrelated_record_preservation(migration):
     assert set(inspect(connection).get_table_names()) == {"alembic_version"}
     assert connection.scalar(text("SELECT to_regprocedure('inventory_set_updated_at()')")) is None
     command.upgrade(config, "head")
-    assert connection.scalar(text("SELECT version_num FROM alembic_version")) == "0002_inventory"
+    assert connection.scalar(text("SELECT version_num FROM alembic_version")) == "0003_stock_posting"
     command.check(config)
+
+
+def test_stock_posting_migration_preserves_legacy_history_and_guards_downgrade(migration):
+    connection, config = migration
+    command.upgrade(config, "0002_inventory")
+    with Session(connection, join_transaction_mode="create_savepoint") as db:
+        category = category_for(db)
+        item = product_for(db, category)
+        key = item.id
+        movement_id = connection.execute(text("""
+            INSERT INTO stock_movements (workspace_id, product_id, movement_type, quantity_delta, occurred_at)
+            VALUES (:workspace, :product, 'received', 4, now()) RETURNING id
+        """), {"workspace": item.workspace_id, "product": key}).scalar_one()
+        db.commit()
+
+    command.upgrade(config, "head")
+    legacy = connection.execute(text("""
+        SELECT idempotency_key, on_hand_after FROM stock_movements WHERE id = :id
+    """), {"id": movement_id}).one()
+    assert legacy == (None, None)
+    command.downgrade(config, "0002_inventory")
+    assert connection.scalar(text("SELECT quantity_delta FROM stock_movements WHERE id = :id"), {"id": movement_id}) == 4
+    command.upgrade(config, "head")
+    command.check(config)
+    connection.execute(text("""
+        INSERT INTO stock_movements (
+            workspace_id, product_id, movement_type, quantity_delta, occurred_at, actor_subject,
+            idempotency_key, request_hash, on_hand_after
+        )
+        SELECT p.workspace_id, p.id, 'received', 1, now(), w.owner_subject, gen_random_uuid(), repeat('0', 64), 5
+        FROM products p JOIN workspaces w ON w.id = p.workspace_id WHERE p.id = :id
+    """), {"id": key})
+    with pytest.raises(RuntimeError, match="Stock posting history exists"):
+        command.downgrade(config, "0002_inventory")
+    assert connection.scalar(text("SELECT count(*) FROM stock_movements WHERE product_id = :id"), {"id": key}) == 2

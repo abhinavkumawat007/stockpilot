@@ -2,7 +2,7 @@
 
 **Predict demand. Prevent stockouts. Optimize inventory.**
 
-StockPilot is an inventory and demand planning application for retailers. The foundation includes Supabase email accounts, a protected dashboard, theme preferences and live API and PostgreSQL checks. The protected Inventory page manages products and categories through the authenticated catalog API. Dashboard analytics still show unavailable states until their data feeds are integrated.
+StockPilot is an inventory and demand planning application for retailers. The protected Inventory page manages products, categories and stock movements with Supabase account access, FastAPI and PostgreSQL. Inventory History shows recorded changes and audit details.
 
 ## Requirements
 
@@ -40,10 +40,16 @@ Keep real configuration files out of Git. Edit the existing file if present. A c
 | --- | --- |
 | `frontend/.env.local` | `NEXT_PUBLIC_API_URL` is the API origin without a path. The template uses the local API on port 8000. `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` identify the project. |
 | Frontend server | `SITE_URL` is the canonical HTTPS origin on hosted deployments. Local email actions can derive the loopback origin. |
-| Root `.env` for Compose | Optional `POSTGRES_PASSWORD` for a new local volume, plus `CORS_ORIGINS`, `SUPABASE_URL` and `SUPABASE_JWT_AUDIENCE` overrides. Use a URL-safe development password. |
+| Root `.env` for Compose | Set `SUPABASE_URL` to the same public HTTPS project origin used by the frontend. `SUPABASE_JWT_AUDIENCE` defaults to `authenticated`. The database password and CORS options are configured separately. |
 | `backend/.env` for native execution | Set `DATABASE_URL` to a postgresql+psycopg URL with host and database. `CORS_ORIGINS` is a JSON array of explicit browser origins. `ENVIRONMENT` and `LOG_LEVEL` control validation and logging. |
 
-The optional backend verifier uses `SUPABASE_URL` for the same HTTPS project and `SUPABASE_JWT_AUDIENCE` for its expected audience. It uses asymmetric public signing keys and fails closed when unconfigured. The system routes are public. Catalog routes verify bearer tokens and resolve the workspace from the verified subject. See the [catalog API contract](docs/INVENTORY_API.md).
+The backend needs `SUPABASE_URL` for authenticated inventory, even when the frontend already has `NEXT_PUBLIC_SUPABASE_URL`. Use the public project origin in both settings. The API obtains the project's asymmetric signing keys from the public JWKS endpoint. Health and readiness remain public and check the API process and database connection. See the [inventory API contract](docs/INVENTORY_API.md).
+
+After a checkout that adds API routes or migrations, or after setting `SUPABASE_URL`, rebuild the running API from the repository root. The API starts against the existing Compose PostgreSQL volume and applies pending migrations.
+
+```bash
+docker compose up -d --build --wait api
+```
 
 ### Configure Supabase Auth
 
@@ -61,11 +67,12 @@ The optional backend verifier uses `SUPABASE_URL` for the same HTTPS project and
 | `/forgot-password`, `/reset-password` | Request recovery and choose a new password with a valid recovery session |
 | `/auth/callback` | Server-side email code exchange |
 | `/dashboard` | Protected overview, account menu, planned navigation and service refresh |
-| `/dashboard/inventory` | Protected Products and Categories workspace with server-side search and pagination |
-| `/api/inventory/*` | Same-origin Next.js catalog proxy using the current session |
+| `/dashboard/inventory` | Protected Products, Categories and History tabs with server-side filtering and pagination |
+| `/api/inventory/*` | Same-origin Next.js inventory proxy using the current session |
 | `GET /api/v1/health` | Process health, independent of the database |
 | `GET /api/v1/ready` | PostgreSQL connectivity, HTTP 503 on failure |
 | `/api/v1/workspace`, `/api/v1/categories`, `/api/v1/products` | Authenticated workspace provisioning and catalog operations. See the [endpoint list](docs/INVENTORY_API.md#endpoints). |
+| `/api/v1/movements`, `/api/v1/products/{product_id}/movements`, `/api/v1/products/{product_id}/opening-stock` | Authenticated history and stock posting. See the [movement contract](docs/INVENTORY_API.md#stock-movements). |
 | `/docs`, `/openapi.json` | FastAPI Swagger UI and API schema |
 
 ## Run without Docker
@@ -91,6 +98,10 @@ uvicorn app.main:app --reload --no-access-log
 ```
 
 The frontend commands are the same. On Windows, activate with `.venv\Scripts\Activate.ps1`. To use only the database container, run `docker compose up -d db` from the repository root in place of starting native PostgreSQL.
+
+## Record stock
+
+In Inventory, use a product's row actions to initialize stock from a counted quantity. Enter zero when the count confirms there is no stock. After initialization, use Receive, Ship or Adjust stock. Adjustments require a reason. The dialog previews the expected balance and the server checks the current balance when posting. Use History to inspect confirmed movements, or open it from product details to see that product's records. Review History before entering a new movement if a previous response was interrupted.
 
 ## Tests and checks
 
@@ -170,6 +181,8 @@ Set `INVENTORY_E2E_CAPTURE_DIR` to a writable directory to capture screenshots. 
 - **Invalid email link** — Confirm the exact origin, path and template. Opening several links or switching between localhost and 127.0.0.1 can lose the matching verifier. Request one fresh link from the intended browser.
 - **API unavailable** — Check `docker compose ps`, the API URL and the exact frontend origin in CORS_ORIGINS. If using a different Next.js port, update the CORS and Supabase redirect settings together.
 - **Inventory writes rejected** — Set `SITE_URL` to the exact origin shown in the browser. Ensure the frontend and backend use the same Supabase project and the API can reach its signing-key endpoint.
+- **Inventory endpoint missing** — If `/openapi.json` lists only health and readiness, the running API image predates inventory. Rebuild the API with the command above. A healthy database alone does not check API route availability or identity setup.
+- **Identity verification unavailable** — Confirm the root Compose environment sets `SUPABASE_URL`, recreate the API and verify its network can reach the project's public JWKS endpoint. Use a Supabase project configured with an ES256 or RS256 signing key.
 - **Readiness failure** — Check the PostgreSQL health check and database connection string. An existing volume retains its original credentials. Changing the environment alone cannot reset its password. Preserve the volume and fix the configuration.
 - **Port conflict** — Choose an unused host port or stop the conflicting local process after checking its owner. Keep the Compose internal database address at db on port 5432.
 - **Before deployment** — Use managed secrets, dedicated least-privilege roles, TLS, restricted HTTPS origins, secure backups and `ENVIRONMENT=production`. Exclude credentials and query strings from upstream logs. Configure trusted email delivery and review cookie and caching policies. The supplied Compose setup is development-only.

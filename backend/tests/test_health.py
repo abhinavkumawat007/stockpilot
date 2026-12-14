@@ -44,6 +44,7 @@ def test_documented_endpoints_only():
     assert set(paths) == {"/api/v1/" + path for path in (
         "health", "ready", "workspace", "categories", "categories/{category_id}",
         "products", "products/{product_id}", "products/{product_id}/archive", "products/{product_id}/restore",
+        "movements", "movements/{movement_id}", "products/{product_id}/movements", "products/{product_id}/opening-stock",
     )}
     for path, methods in paths.items():
         for operation in methods.values():

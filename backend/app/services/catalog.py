@@ -145,7 +145,7 @@ def get_product(db: Session, workspace_id: UUID, product_id: UUID) -> ProductRea
     return ProductRead.model_validate(row)
 
 
-def _lock_product(db: Session, workspace_id: UUID, product_id: UUID) -> Product:
+def lock_product(db: Session, workspace_id: UUID, product_id: UUID) -> Product:
     product = db.scalar(select(Product).where(Product.workspace_id == workspace_id, Product.id == product_id)
                         .with_for_update())
     if product is None:
@@ -172,7 +172,7 @@ def create_product(db: Session, workspace_id: UUID, data: ProductCreate) -> Prod
 
 def update_product(db: Session, workspace_id: UUID, product_id: UUID, data: ProductPatch) -> ProductRead:
     with catalog_write(db):
-        product = _lock_product(db, workspace_id, product_id)
+        product = lock_product(db, workspace_id, product_id)
         changes = data.model_dump(exclude_unset=True)
         if "category_id" in changes:
             _category(db, workspace_id, changes["category_id"])
@@ -199,7 +199,7 @@ def update_product(db: Session, workspace_id: UUID, product_id: UUID, data: Prod
 
 def set_product_active(db: Session, workspace_id: UUID, product_id: UUID, *, active: bool) -> ProductRead:
     with catalog_write(db):
-        product = _lock_product(db, workspace_id, product_id)
+        product = lock_product(db, workspace_id, product_id)
         product.is_active = active
         db.flush()
         result = get_product(db, workspace_id, product_id)

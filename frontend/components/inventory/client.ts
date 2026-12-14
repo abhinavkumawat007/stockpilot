@@ -1,4 +1,11 @@
-import { isCategory, isEmpty, isPage, isProduct, isWorkspace, type CategoryInput, type ProductInput } from "@/lib/inventory";
+import {
+  isCategory, isEmpty, isPostedMovement, isMovementHistoryItem, isPage, isProduct, isWorkspace,
+  type CategoryInput, type MovementInput, type ProductInput,
+} from "@/lib/inventory";
+
+export class InventoryApiError extends Error {
+  constructor(message: string, readonly status: number) { super(message); }
+}
 
 async function request<T>(path: string, valid: (data: unknown) => data is T, options?: RequestInit): Promise<T> {
   const response = await fetch("/api/inventory/" + path, { cache: "no-store", ...options });
@@ -6,21 +13,22 @@ async function request<T>(path: string, valid: (data: unknown) => data is T, opt
   if (response.status === 401) {
     // A full navigation discards the previous session's client-side route cache.
     window.location.replace(new URL("/login?error=auth", window.location.origin));
-    throw new Error("Sign in again to continue.");
+    throw new InventoryApiError("Sign in again to continue.", response.status);
   }
   const data: unknown = response.status === 204 ? null : await response.json().catch(() => null);
   if (!response.ok) {
-    throw new Error(data && typeof data === "object" && "detail" in data && typeof data.detail === "string"
-      ? data.detail : "The catalog could not complete this request.");
+    throw new InventoryApiError(data && typeof data === "object" && "detail" in data && typeof data.detail === "string"
+      ? data.detail : "The inventory service could not complete this request.", response.status);
   }
   if (!valid(data)) throw new Error("The catalog returned an unexpected response.");
   return data;
 }
 
-const json = (method: "POST" | "PATCH", payload?: ProductInput | CategoryInput): RequestInit =>
+const json = (method: "POST" | "PATCH", payload?: ProductInput | CategoryInput | MovementInput): RequestInit =>
   payload ? { method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) } : { method };
 export const productPage = isPage(isProduct);
 export const categoryPage = isPage(isCategory);
+const movementPage = isPage(isMovementHistoryItem);
 
 export const catalog = {
   workspace: (signal: AbortSignal) => request("workspace", isWorkspace, { signal }),
@@ -35,6 +43,12 @@ export const catalog = {
   archive: (id: string) => request(`products/${id}/archive`, isProduct, json("POST")),
   restore: (id: string) => request(`products/${id}/restore`, isProduct, json("POST")),
   deleteCategory: (id: string) => request("categories/" + id, isEmpty, { method: "DELETE" }),
+  postMovement: (id: string, payload: MovementInput) => request(
+    `products/${id}/${"quantity" in payload ? "opening-stock" : "movements"}`, isPostedMovement, json("POST", payload),
+  ),
+  movements: (query: string, signal: AbortSignal, productId?: string) =>
+    request((productId ? `products/${productId}/movements` : "movements") + "?" + query, movementPage, { signal }),
+  movement: (id: string, signal: AbortSignal) => request("movements/" + id, isMovementHistoryItem, { signal }),
 };
 
 export async function categoryOptions(_key: string, signal: AbortSignal) {

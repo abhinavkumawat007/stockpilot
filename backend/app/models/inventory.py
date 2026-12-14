@@ -133,9 +133,21 @@ class StockMovement(CreatedAt, Base):
             "quantity_delta BETWEEN -9007199254740991 AND 9007199254740991 AND "
             "((movement_type = 'received' AND quantity_delta > 0) OR "
             "(movement_type = 'shipped' AND quantity_delta < 0) OR "
-            "(movement_type = 'adjusted' AND quantity_delta <> 0))",
+            "(movement_type = 'adjusted' AND quantity_delta <> 0) OR "
+            "(movement_type = 'opened' AND quantity_delta >= 0))",
             name="ck_stock_movements_type_quantity",
         ),
+        UniqueConstraint("workspace_id", "idempotency_key", name="uq_stock_movements_workspace_key"),
+        CheckConstraint(
+            "(idempotency_key IS NULL AND request_hash IS NULL AND on_hand_after IS NULL AND movement_type <> 'opened') "
+            "OR (idempotency_key IS NOT NULL AND request_hash IS NOT NULL AND actor_subject IS NOT NULL "
+            "AND on_hand_after IS NOT NULL AND on_hand_after BETWEEN 0 AND 9007199254740991 "
+            "AND (movement_type NOT IN ('opened', 'adjusted') OR (reason IS NOT NULL AND length(btrim(reason)) >= 8)) "
+            "AND (movement_type <> 'opened' OR on_hand_after = quantity_delta))",
+            name="ck_stock_movements_posting",
+        ),
+        Index("uq_stock_movements_opening", "workspace_id", "product_id", unique=True,
+              postgresql_where=text("movement_type = 'opened'")),
         Index("ix_stock_movements_workspace_time", "workspace_id", text("occurred_at DESC"), text("id DESC")),
         Index(
             "ix_stock_movements_workspace_product_time",
@@ -152,5 +164,8 @@ class StockMovement(CreatedAt, Base):
     reason: Mapped[str | None] = mapped_column(Text)
     occurred_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     actor_subject: Mapped[UUID | None]
+    idempotency_key: Mapped[UUID | None]
+    request_hash: Mapped[str | None] = mapped_column(String(64))
+    on_hand_after: Mapped[int | None] = mapped_column(BigInteger)
 
     product: Mapped[Product] = relationship()

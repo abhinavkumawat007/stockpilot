@@ -627,3 +627,33 @@ Sizes are summed per-file gzip sizes from the production route manifests and emi
 | All emitted chunks | 530.18 KiB | 680.72 KiB | 21.77 KiB | 24.08 KiB |
 
 The inventory entry references 57.90 KiB of JavaScript and 1.53 KiB of CSS chunks that the overview entry does not reference. Its entry assets contained no chart runtime or Dashboard Lab markers. The production showcase continued to return HTTP 404.
+
+## Phase 5.4 stock movements and history
+
+The product action menu offers Initialize stock for an active product whose balance is unknown. Once stock is recorded, the same menu offers Receive, Ship and Adjust stock. The dialogs display SKU, base unit, current stock and the estimated resulting stock. An opening count and a correction ask for a reason. Field errors and posting conflicts stay inside the dialog. While a request is pending, submission and dismissal are locked. An unconfirmed response offers a retry with the original posting key. Product details links directly to that product's history.
+
+History uses the existing server-controlled table. Search by product name or SKU, filter by movement and UTC dates, and page through the matching records. Movement details show the reference, actor subject, supporting notes, posting balance and separate occurrence and posting timestamps. Numeric signs and movement labels communicate inventory changes independently of badge color. On mobile the toolbar wraps and table scrolling stays inside the labeled region. Stock dialogs use a single column at phone widths and stay above queued notifications.
+
+| Screen | Capture |
+| --- | --- |
+| Receive stock | [Dark desktop](screenshots/phase-5.4/receive-stock-dark.png), [320px dark](screenshots/phase-5.4/mobile-receipt-dark.png) |
+| Ship stock | [Light desktop](screenshots/phase-5.4/ship-stock-light.png) |
+| Adjust stock | [Light desktop](screenshots/phase-5.4/adjust-stock-light.png) |
+| Product details after posting | [Light desktop](screenshots/phase-5.4/product-details-light.png) |
+| Transaction history | [Dark desktop](screenshots/phase-5.4/transaction-history-dark.png), [320px light](screenshots/phase-5.4/mobile-history-light.png) |
+
+These captures use isolated PostgreSQL records with a controlled identity fixture.
+
+Browser verification covered 91 existing Chromium regressions and seven isolated inventory checks in each of Chromium and WebKit. The stock tests exercised posting, retries after a lost response, 320px dialogs, keyboard focus, theme switching and workspace authorization. The backend suite passed 60 tests with isolated PostgreSQL.
+
+### Phase 5.4 production assets
+
+Measurements sum per-file gzip sizes from the production route manifests and emitted chunks, as in Phase 5.3.
+
+| Scope | Phase 5.3 JS | Phase 5.4 JS | Phase 5.3 CSS | Phase 5.4 CSS |
+| --- | ---: | ---: | ---: | ---: |
+| Inventory entry | 266.36 KiB | 269.82 KiB | 13.63 KiB | 13.85 KiB |
+| Dashboard overview entry | 215.58 KiB | 215.79 KiB | 14.47 KiB | 14.47 KiB |
+| All emitted chunks | 680.72 KiB | 684.39 KiB | 24.08 KiB | 24.29 KiB |
+
+The inventory entry has no chart runtime or Dashboard Lab fixture markers.

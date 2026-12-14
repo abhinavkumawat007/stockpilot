@@ -11,6 +11,7 @@
 .inventory-name span { @apply text-caption text-muted-foreground; }
 .inventory-scroll-hint { display: none; }
 .inventory-dialog.dialog-content { width: min(620px, calc(100vw - 24px)); }
+body:has(.inventory-dialog[data-state="open"]) .toast-viewport { z-index: 19; }
 .inventory-form {
   display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: --spacing(4); margin-top: --spacing(4);
 }
@@ -19,6 +20,10 @@
 .inventory-details { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: --spacing(3); margin-top: --spacing(4); }
 .inventory-details dt { @apply text-caption text-secondary-foreground; }
 .inventory-details dd { @apply text-description; overflow-wrap: anywhere; }
+.inventory-stock-summary { padding: --spacing(3); border: 1px solid var(--border); background: var(--elevated); border-radius: var(--radius-control); }
+.inventory-stock-summary dd { @apply text-card-title; font-variant-numeric: tabular-nums; }
+.inventory-movement-notes { white-space: pre-wrap; }
+.inventory-detail-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; margin-top: --spacing(4); }
 @media (width < 480px) {
   .inventory-form { grid-template-columns: minmax(0, 1fr); }
   .inventory-scroll-hint { display: block; @apply text-caption text-muted-foreground; }

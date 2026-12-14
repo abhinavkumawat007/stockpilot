@@ -33,13 +33,15 @@ type DataTableProps<T> = {
   error?: string;
   onRetry?: () => void;
   emptyState?: ReactNode;
+  searchLabel?: string;
+  toolbarControls?: ReactNode;
 };
 
 const defaultPageSizes = [10, 25, 50];
 
 export function DataTable<T>({
   label, data, columns, getRowId, getRowLabel, filters = [], pageSizes = defaultPageSizes,
-  server, selection, selectable = true, loading, error, onRetry, emptyState,
+  server, selection, selectable = true, loading, error, onRetry, emptyState, searchLabel, toolbarControls,
 }: DataTableProps<T>) {
   const [localQuery, setLocalQuery] = useState<DataTableQuery>(() => ({
     sorting: [], columnFilters: [], globalFilter: "", pagination: { pageIndex: 0, pageSize: pageSizes[0] ?? 10 },
@@ -86,7 +88,8 @@ export function DataTable<T>({
 
   return (
     <section className="data-table-shell" aria-label={label}>
-      <DataTableToolbar table={table} search={query.globalFilter} filters={filters} onReset={() => {
+      <DataTableToolbar table={table} search={query.globalFilter} searchLabel={searchLabel}
+        filters={filters} controls={toolbarControls} onReset={() => {
         setQuery((previous) => ({
           ...previous, columnFilters: [], globalFilter: "", pagination: { ...previous.pagination, pageIndex: 0 },
         }));

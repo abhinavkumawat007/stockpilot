@@ -1,7 +1,7 @@
 import type { NextRequest } from "next/server";
 import { ApiError, apiRequest } from "@/lib/api";
 import { isLoopback, parseOrigin } from "@/lib/origin";
-import { isCategory, isEmpty, isId, isPage, isProduct, isWorkspace } from "@/lib/inventory";
+import { isCategory, isEmpty, isId, isMovementHistoryItem, isPage, isPostedMovement, isProduct, isWorkspace } from "@/lib/inventory";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 
 const cacheHeaders = { "Cache-Control": "private, no-store" };
@@ -15,11 +15,16 @@ function operation(path: string[], method: Method): ((value: unknown) => boolean
     if (resource === "workspace") return method === "GET" ? isWorkspace : null;
     if (resource === "products") return method === "GET" ? isPage(isProduct) : method === "POST" ? isProduct : null;
     if (resource === "categories") return method === "GET" ? isPage(isCategory) : method === "POST" ? isCategory : null;
+    if (resource === "movements" && method === "GET") return isPage(isMovementHistoryItem);
   } else if (isId(id) && path.length === 2) {
     if (resource === "products" && (method === "GET" || method === "PATCH")) return isProduct;
     if (resource === "categories") return method === "DELETE" ? isEmpty : method === "GET" || method === "PATCH" ? isCategory : null;
-  } else if (path.length === 3 && resource === "products" && isId(id) && method === "POST"
-    && (action === "archive" || action === "restore")) return isProduct;
+    if (resource === "movements" && method === "GET") return isMovementHistoryItem;
+  } else if (path.length === 3 && resource === "products" && isId(id)) {
+    if (action === "movements") return method === "GET" ? isPage(isMovementHistoryItem) : method === "POST" ? isPostedMovement : null;
+    if (method === "POST" && action === "opening-stock") return isPostedMovement;
+    if (method === "POST" && (action === "archive" || action === "restore")) return isProduct;
+  }
   return null;
 }
 
@@ -67,15 +72,18 @@ async function handle(request: NextRequest, context: Path, method: Method) {
   const session = await supabase.auth.getSession().catch(() => null);
   if (!session?.data.session?.access_token) return reply("Sign in to use inventory.", 401);
 
-  const hasBody = method === "PATCH" || (method === "POST" && path.length === 1);
-  let body: unknown;
+  const creates = method === "POST" && (path.length === 1 || path[2] === "movements" || path[2] === "opening-stock");
+  const hasBody = method === "PATCH" || creates;
+  let jsonBody: string | undefined;
   if (hasBody) {
     try {
       if (!/^application\/json(?:;|$)/i.test(request.headers.get("content-type") ?? "")) return reply("Send JSON.", 415);
       const payload = await readPayload(request);
       if (payload === null) return reply("Request is too large.", 413);
-      body = JSON.parse(payload);
+      const body: unknown = JSON.parse(payload);
       if (!body || typeof body !== "object" || Array.isArray(body)) return reply("Invalid request.", 422);
+      // Preserve numeric literals for Pydantic's strict whole-quantity validation.
+      jsonBody = payload;
     } catch {
       return reply("Invalid request.", 422);
     }
@@ -85,15 +93,20 @@ async function handle(request: NextRequest, context: Path, method: Method) {
     const data = await apiRequest(
       `/api/v1/${path.join("/")}${method === "GET" ? request.nextUrl.search : ""}`,
       (value): value is unknown => validate(value),
-      { method, body, signal: request.signal, accessToken: session.data.session.access_token },
+      { method, jsonBody, signal: request.signal, accessToken: session.data.session.access_token },
     );
     if (method === "DELETE") return new Response(null, { status: 204, headers: cacheHeaders });
-    return Response.json(data, { status: method === "POST" && path.length === 1 ? 201 : 200, headers: cacheHeaders });
+    return Response.json(data, { status: creates ? 201 : 200, headers: cacheHeaders });
   } catch (error) {
     if (error instanceof ApiError) {
       if (error.status === 401) return reply("Your session could not be verified. Sign in again.", 401);
+      if (error.status === 404 && error.message === "API request failed.") {
+        return reply("The running API does not serve this inventory endpoint.", 503);
+      }
       if (error.status === 404 || error.status === 409) return reply(error.message, error.status);
-      if (error.status === 422) return reply("Check the submitted fields and try again.", 422);
+      if (error.status === 422) return reply(error.message === "Occurrence time cannot be in the future."
+        ? error.message : "Check the submitted fields and try again.", 422);
+      if (error.status === 503 && error.message === "Identity verification is unavailable.") return reply(error.message, 503);
     }
     return reply("The catalog service is unavailable. Try again.", 503);
   }

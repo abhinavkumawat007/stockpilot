@@ -8,7 +8,7 @@ from app.models import Workspace
 from app.schemas.catalog import WorkspaceRead
 
 
-def resolve_workspace(db: Session, subject: UUID) -> WorkspaceRead:
+def resolve_workspace(db: Session, subject: UUID, *, commit: bool = True) -> WorkspaceRead:
     owned_workspace = select(Workspace).where(Workspace.owner_subject == subject)
     existing = db.scalar(owned_workspace)
     if existing is not None:
@@ -25,5 +25,6 @@ def resolve_workspace(db: Session, subject: UUID) -> WorkspaceRead:
         return WorkspaceRead.model_validate(db.scalars(owned_workspace).one())
 
     result = WorkspaceRead.model_validate(created)
-    db.commit()
+    if commit:
+        db.commit()
     return result

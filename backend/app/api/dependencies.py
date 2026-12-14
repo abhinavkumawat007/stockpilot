@@ -1,7 +1,7 @@
 from typing import Annotated
 from uuid import UUID
 
-from fastapi import Depends
+from fastapi import Depends, Response
 from sqlalchemy.orm import Session
 
 from app.core.auth import get_current_user
@@ -18,3 +18,7 @@ def get_authenticated_workspace(subject: CurrentUserId, db: DatabaseSession) -> 
 
 
 AuthenticatedWorkspace = Annotated[WorkspaceRead, Depends(get_authenticated_workspace)]
+
+
+def private_cache_policy(response: Response) -> None:
+    response.headers["Cache-Control"] = "no-store"
