@@ -1,0 +1,25 @@
+@reference "../../globals.css";
+
+.inventory-workspace { display: grid; grid-template-columns: minmax(0, 1fr); gap: --spacing(5); min-width: 0; }
+.inventory-section-head {
+  display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap;
+  gap: --spacing(3); margin-block: --spacing(4) --spacing(3);
+}
+.inventory-section-head p, .inventory-description { @apply text-description text-secondary-foreground; }
+.inventory-description { margin-top: --spacing(4); overflow-wrap: anywhere; }
+.inventory-name { display: grid; gap: --spacing(.5); }
+.inventory-name span { @apply text-caption text-muted-foreground; }
+.inventory-scroll-hint { display: none; }
+.inventory-dialog.dialog-content { width: min(620px, calc(100vw - 24px)); }
+.inventory-form {
+  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: --spacing(4); margin-top: --spacing(4);
+}
+.inventory-span, .inventory-form-actions { grid-column: 1 / -1; }
+.inventory-form-actions { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: --spacing(2); }
+.inventory-details { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: --spacing(3); margin-top: --spacing(4); }
+.inventory-details dt { @apply text-caption text-secondary-foreground; }
+.inventory-details dd { @apply text-description; overflow-wrap: anywhere; }
+@media (width < 480px) {
+  .inventory-form { grid-template-columns: minmax(0, 1fr); }
+  .inventory-scroll-hint { display: block; @apply text-caption text-muted-foreground; }
+}

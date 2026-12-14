@@ -185,7 +185,7 @@ test("dashboard fits audit widths in light and dark themes", async ({ page, acco
   await signIn(page, account);
   await expect(page.getByText("No forecast yet")).toBeVisible();
   await expect(page.getByText("Inventory counts needed")).toBeVisible();
-  await expect(page.getByRole("link", { name: "Inventory", exact: true })).toHaveCount(0);
+  await expect(page.getByRole("link", { name: "Inventory", exact: true })).toBeVisible();
   await page.evaluate(() => document.fonts.ready);
   for (const theme of ["Dark", "Light"]) {
     await page.getByRole("radio", { name: theme, exact: true }).press("Space");
@@ -215,7 +215,7 @@ test("desktop sidebar restores its preference and exposes collapsed labels", asy
   const sidebar = page.locator("#sidebar");
   const nav = sidebar.getByRole("navigation", { name: "Workspace navigation" });
   await expect(page.getByRole("navigation", { name: "Breadcrumb" }).locator("[aria-current]")).toHaveText("Overview");
-  await expect(nav.getByRole("link")).toHaveCount(1);
+  await expect(nav.getByRole("link")).toHaveCount(2);
   await button(page, "Collapse sidebar").press("Enter");
   await expect(button(page, "Expand sidebar")).toHaveAttribute("aria-expanded", "false");
   const overview = nav.getByRole("link", { name: "Overview", exact: true });
@@ -246,6 +246,8 @@ test("mobile navigation closes on selection and returns focus when widened", asy
   const drawer = page.getByRole("dialog", { name: "Navigation" });
   await trigger.press("Enter");
   await expect(button(page, "Close navigation")).toBeFocused();
+  await page.keyboard.press("Shift+Tab");
+  await expect(drawer.getByRole("link", { name: "Inventory", exact: true })).toBeFocused();
   await page.keyboard.press("Shift+Tab");
   const overview = drawer.getByRole("link", { name: "Overview" });
   await expect(overview).toBeFocused();
@@ -329,7 +331,7 @@ test("dashboard command palette uses implemented destinations at 320px", async (
   const palette = page.getByRole("dialog", { name: "Command palette" });
   const query = palette.getByRole("combobox");
   await expect(palette.getByRole("option", { name: "Demand Forecasting Planned" })).toHaveAttribute("aria-disabled", "true");
-  await query.fill("Inventory");
+  await query.fill("Demand Forecasting");
   await query.press("Enter");
   await expect(page).toHaveURL("/dashboard");
   await query.press("Escape");

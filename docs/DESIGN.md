@@ -591,3 +591,39 @@ ESLint, strict TypeScript and the production build passed. The existing TanStack
 Chromium axe-core found zero violations across six sampled states. These were the protected desktop dark and 320px light dashboard, the mobile navigation drawer, the command palette, and the Lab in partial-data and error states. Manual screen-reader testing remains open. Firefox was not rerun because Playwright previously failed during profile initialization on this host. See the [Phase 2 audit](#phase-2-design-system-audit).
 
 Compared with Phase 4.5 at `ef4677f`, dashboard entry JavaScript grew from 214.57 to 214.60 KiB gzipped. Dashboard CSS held at 13.68 KiB. Total emitted JavaScript grew from 530.15 to 530.18 KiB and CSS held at 21.77 KiB, using the same per-file gzip method. Git diff checks passed.
+
+## Phase 5.3 inventory workspace
+
+Inventory is available from the dashboard sidebar, mobile drawer and command palette. The breadcrumb links back to Overview. Both views keep filters and the add action above the data table. On narrow screens, the toolbar and pagination wrap and the table scrolls within its labeled region. Use Left and Right while the region has focus. The add and edit dialogs use a two-column field layout on desktop and a single column on mobile. Shared components supply the focus indicators, reduced-motion behavior and dark, light and system themes.
+
+Products default to all catalog statuses. Filters narrow the view by category or active status. Search matches SKU and product name, and the Product and SKU column headers sort on the server. The total comes from FastAPI. When an archive, restore or category deletion leaves a page past the end of the results, the table requests the last available page. Selection uses product IDs and persists across query updates while the Products view stays open. The first-use state points to category creation before the first product can be added.
+
+The balance and catalog status are separate columns. Unknown balances remain unknown and a confirmed zero is out of stock. Low stock requires a positive balance at or below a known threshold. Catalog creation records the product and leaves its balance unknown. Archive and restore preserve product history. The edit form displays exact-decimal costs and locks the base unit when a stock balance exists. FastAPI also guards the base unit when movement history exists. Categories can be deleted only when no product references them.
+
+The shared TanStack wrapper keeps the existing React Compiler compatibility diagnostic. The table uses controlled query and selection state and stable product and category column definitions. Sort, filter, pagination and selection were exercised against the live test catalog. See the [catalog access architecture](ARCHITECTURE.md#catalog-access-from-the-web) and [isolated browser-test setup](../README.md#test-the-inventory-workspace-end-to-end).
+
+### Phase 5.3 rendered review
+
+Desktop captures use a 1440px viewport. The 320px captures show the catalog and the scrollable add form. All populated examples came from the isolated PostgreSQL test workspace.
+
+| View | Dark | Light |
+| --- | --- | --- |
+| First-use inventory | [Empty workspace](screenshots/phase-5.3/empty-dark.png) | |
+| Populated inventory | [Recorded zero](screenshots/phase-5.3/products-dark.png) | [Unknown balance](screenshots/phase-5.3/products-light.png) |
+| Categories | [Categories](screenshots/phase-5.3/categories-dark.png) | [Categories](screenshots/phase-5.3/categories-light.png) |
+| Product dialogs | [Add product](screenshots/phase-5.3/add-product-dark.png) | [Edit product](screenshots/phase-5.3/edit-product-light.png) |
+| Mobile | [320px inventory](screenshots/phase-5.3/mobile-dark.png) | [320px inventory](screenshots/phase-5.3/mobile-light.png) and [add dialog](screenshots/phase-5.3/mobile-add-light.png) |
+
+The 91 existing Chromium regressions and all four isolated catalog tests in each of Chromium and WebKit passed. The catalog checks exercised exact-decimal entry, field errors, keyboard menu and dialog focus, stale responses, connection failures, expired sessions, cross-workspace access and theme switching. The test stack ran FastAPI with migrated PostgreSQL and a controlled ES256 Auth fixture. Hosted Supabase catalog acceptance remains open.
+
+### Phase 5.3 production assets
+
+Sizes are summed per-file gzip sizes from the production route manifests and emitted static chunks, using the Phase 4.6 measurement method. Phases 5.1 and 5.2 left the frontend unchanged.
+
+| Scope | Prior JS | Phase 5.3 JS | Prior CSS | Phase 5.3 CSS |
+| --- | ---: | ---: | ---: | ---: |
+| Dashboard overview entry | 214.60 KiB | 215.58 KiB | 13.68 KiB | 14.47 KiB |
+| Inventory entry | — | 266.36 KiB | — | 13.63 KiB |
+| All emitted chunks | 530.18 KiB | 680.72 KiB | 21.77 KiB | 24.08 KiB |
+
+The inventory entry references 57.90 KiB of JavaScript and 1.53 KiB of CSS chunks that the overview entry does not reference. Its entry assets contained no chart runtime or Dashboard Lab markers. The production showcase continued to return HTTP 404.

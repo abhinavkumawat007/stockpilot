@@ -2,7 +2,7 @@
 
 ## Service boundaries
 
-The host runs Next.js App Router. The browser uses the Next application for account operations and calls the versioned FastAPI system routes directly. Compose runs the API and PostgreSQL 17 on its project network with loopback-only host ports. Supabase manages identity. PostgreSQL will hold business data. There is no second password store.
+The host runs Next.js App Router. The browser uses Next.js for account and catalog operations and calls the versioned FastAPI system routes directly. Compose runs the API and PostgreSQL 17 on its project network with loopback-only host ports. Supabase manages identity. PostgreSQL stores catalog and inventory records.
 
 ## Web application
 
@@ -28,6 +28,16 @@ Health reports process availability. Readiness runs SELECT 1 through SQLAlchemy 
 The private-route dependency in `app/core/auth.py` resolves the key ID against the configured project's [JWKS](https://supabase.com/docs/guides/auth/jwts), with a bounded timeout and cached keys. It requires a verified ES256 or RS256 signature, expiration, project issuer, matching audience and UUID subject. Missing configuration and unavailable signing service fail closed. No shared JWT secret is needed. Identity alone grants no access to a workspace.
 
 Phase 5.1 adds single-owner workspaces, categories, products, balances and movements. Phase 5.2 resolves ownership from the verified subject and provisions workspaces on demand with a unique PostgreSQL constraint. All catalog reads and writes use that scope. Composite foreign keys enforce workspace-scoped references. Product responses include a read-only balance, with null for missing stock. Catalog writes handle constraint conflicts and roll back on failure. See the [catalog API](INVENTORY_API.md) and [inventory database design](INVENTORY_DATABASE.md).
+
+### Catalog access from the web
+
+The protected `/dashboard/inventory` Server Component uses the existing dashboard session check. The Products and Categories Client Components fetch the same-origin `/api/inventory/` route with session cookies. Next proxy refreshes those cookies when needed. The route handler verifies Supabase claims before it reads the access token and attaches that token to the request to FastAPI. The browser does not construct this bearer request. FastAPI verifies the signature and resolves workspace ownership from the token subject for every catalog operation. The workspace GET provisions the signed-in subject's workspace on first use and returns it on subsequent requests.
+
+The handler allowlists HTTP methods and paths, verifies resource ID format, and accepts JSON writes up to 32 KiB. POST, PATCH and DELETE require an exact Origin match with `SITE_URL`, with an initiating loopback origin allowed for local use when `SITE_URL` is unset. Authenticated responses are private and use `no-store` on both sides of Next.js. Configure `NEXT_PUBLIC_API_URL` so the Next.js server and browser can reach the API. The browser uses that URL for public health probes.
+
+The client treats 401 as an expired or invalid session and reloads the login page. Catalog conflicts and missing records expose a small set of safe messages, validation failures ask the operator to check submitted fields, and service failures expose retry. FastAPI remains the authority for SKU uniqueness, category references, base-unit changes and workspace scoping.
+
+TanStack Table holds the UI query state while FastAPI performs sorting, filtering and pagination. Next forwards the page and page size alongside the selected filters. The browser discards superseded reads and rechecks page bounds after catalog mutations. Editing uses explicit DTOs and sends costs as strings. Catalog responses do not feed the dashboard overview's aggregate metrics in this phase.
 
 ## Future data science
 

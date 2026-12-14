@@ -69,13 +69,17 @@ for (const width of [320, 375, 390, 768, 1024, 1440, 1920]) {
   });
 }
 
-test("anonymous dashboard and nested paths require login", async ({ page }) => {
+test("anonymous dashboard and catalog requests require login", async ({ page, request }) => {
   for (const path of ["/dashboard", "/dashboard/inventory"]) {
     await page.goto(path);
     await expect(page).toHaveURL(/\/login(\?|$)/);
     await expect(page.getByRole("heading", { name: "Welcome back" })).toBeVisible();
     await expect(page.getByRole("button", { name: "Account menu" })).toHaveCount(0);
   }
+  const catalog = await request.get("/api/inventory/products", { maxRedirects: 0 });
+  if (catalog.status() === 503) expect(await catalog.json()).toEqual({ detail: "Sign-in is not configured." });
+  else expect(catalog.status()).toBe(401);
+  expect(catalog.headers()["cache-control"]).toContain("private, no-store");
 });
 
 test("incomplete callback never follows an external destination", async ({ request }) => {
@@ -99,7 +103,7 @@ test("the development showcase is unavailable and excluded from production asset
     .filter((file) => /\.(js|css)$/.test(file));
   expect(chunks.length).toBeGreaterThan(0);
   const leaks = chunks.filter((file) =>
-    /All examples use sample data|preview-bars|Motion Lab|lab-steps|Chart Lab|Demand forecast example|chart-lab-advanced|Product ranking example|North led the sample locations|Data Table Lab|data-table-shell|getToggleAllPageRowsSelectedHandler|Interactive Controls Lab|interactive-lab-grid|Sample resets completed|Dashboard Lab|dashboard-lab|lab-suggestions|LED workshop strip|Sample sales dates|October KPI snapshot|118460/.test(readFileSync(join(assets, file), "utf8")),
+    /All examples use sample data|preview-bars|Motion Lab|lab-steps|Chart Lab|Demand forecast example|chart-lab-advanced|Product ranking example|North led the sample locations|Data Table Lab|Interactive Controls Lab|interactive-lab-grid|Sample resets completed|Dashboard Lab|dashboard-lab|lab-suggestions|LED workshop strip|Sample sales dates|October KPI snapshot|118460/.test(readFileSync(join(assets, file), "utf8")),
   );
   expect(leaks).toEqual([]);
   const labFiles = chunks.filter((file) =>

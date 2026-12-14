@@ -1,4 +1,4 @@
-import { createHash, createHmac, randomBytes, randomUUID } from "node:crypto";
+import { createHash, createHmac, createPrivateKey, createPublicKey, sign, type JsonWebKey, randomBytes, randomUUID } from "node:crypto";
 import { createServer } from "node:http";
 
 export const siteOrigin = "http://127.0.0.1:3101";
@@ -11,14 +11,19 @@ function encode(value: object) {
 
 // Loopback-only Auth fixture for the installed SDK. No project accounts or mail
 // are involved. The app still has to exchange the actual PKCE verifier.
-export function createProvider() {
-  const user = { id: randomUUID(), email: "operator@example.test", role: "authenticated" };
+export function createProvider(options?: { subject?: string; signingJwk: JsonWebKey }) {
+  const user = { id: options?.subject ?? randomUUID(), email: "operator@example.test", role: "authenticated" };
   const state = {
     email: user.email,
     password: "Test!" + randomUUID(),
     callback: "",
     refreshes: 0,
     logouts: 0,
+    expireSession() {
+      const expired = session(-60);
+      access = refresh = "";
+      return { ...expired, expires_at: Math.floor(Date.now() / 1000) - 60 };
+    },
   };
   let challenge = "";
   let method = "password";
@@ -27,18 +32,25 @@ export function createProvider() {
   let refresh = "";
   const signingKey = randomBytes(32);
 
+  const asymmetric = options ? createPrivateKey({ key: options.signingJwk, format: "jwk" }) : null;
+  const kid = "stockpilot-inventory-test";
+  const jwk = asymmetric ? { ...createPublicKey(asymmetric).export({ format: "jwk" }), alg: "ES256", kid, use: "sig" } : null;
+
   function session(expiresIn = 3600) {
     const now = Math.floor(Date.now() / 1000);
     const claims = {
       sub: user.id,
       email: user.email,
       aud: user.role,
-      iss: authOrigin + "/auth/v1",
+      iss: (asymmetric ? "https://inventory-fixture.example.test" : authOrigin) + "/auth/v1",
       amr: [{ method, timestamp: now }],
       exp: now + expiresIn,
     };
-    const token = encode({ alg: "HS256", typ: "JWT" }) + "." + encode(claims);
-    access = token + "." + createHmac("sha256", signingKey).update(token).digest("base64url");
+    const token = encode(asymmetric ? { alg: "ES256", typ: "JWT", kid } : { alg: "HS256", typ: "JWT" }) + "." + encode(claims);
+    const signature = asymmetric
+      ? sign("sha256", Buffer.from(token), { key: asymmetric, dsaEncoding: "ieee-p1363" })
+      : createHmac("sha256", signingKey).update(token).digest();
+    access = token + "." + signature.toString("base64url");
     refresh = randomUUID();
     return {
       user,
@@ -56,6 +68,7 @@ export function createProvider() {
       response.writeHead(status, { "Content-Type": "application/json" });
       response.end(JSON.stringify(body));
     };
+    if (route === "GET /auth/v1/.well-known/jwks.json" && jwk) return send({ keys: [jwk] });
     if (request.headers.apikey !== testKey) return send({}, 401);
     let raw = "";
     for await (const chunk of request) raw += chunk;
@@ -93,7 +106,7 @@ export function createProvider() {
         case "password":
           if (body.email === user.email && body.password === state.password) {
             method = "password";
-            return send(session(10)); // Exercise cookie rotation inside the SDK refresh window.
+            return send(session(asymmetric ? 3600 : 10)); // Exercise cookie rotation inside the SDK refresh window.
           }
           break;
         case "refresh_token":

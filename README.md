@@ -2,7 +2,7 @@
 
 **Predict demand. Prevent stockouts. Optimize inventory.**
 
-StockPilot is an inventory and demand planning application for retailers. The foundation includes Supabase email accounts, a protected dashboard, theme preferences and live API and PostgreSQL checks. The inventory schema is migration-managed and the API supports authenticated product and category operations. The dashboard continues to show empty states until the catalog and movement data are integrated.
+StockPilot is an inventory and demand planning application for retailers. The foundation includes Supabase email accounts, a protected dashboard, theme preferences and live API and PostgreSQL checks. The protected Inventory page manages products and categories through the authenticated catalog API. Dashboard analytics still show unavailable states until their data feeds are integrated.
 
 ## Requirements
 
@@ -61,6 +61,8 @@ The optional backend verifier uses `SUPABASE_URL` for the same HTTPS project and
 | `/forgot-password`, `/reset-password` | Request recovery and choose a new password with a valid recovery session |
 | `/auth/callback` | Server-side email code exchange |
 | `/dashboard` | Protected overview, account menu, planned navigation and service refresh |
+| `/dashboard/inventory` | Protected Products and Categories workspace with server-side search and pagination |
+| `/api/inventory/*` | Same-origin Next.js catalog proxy using the current session |
 | `GET /api/v1/health` | Process health, independent of the database |
 | `GET /api/v1/ready` | PostgreSQL connectivity, HTTP 503 on failure |
 | `/api/v1/workspace`, `/api/v1/categories`, `/api/v1/products` | Authenticated workspace provisioning and catalog operations. See the [endpoint list](docs/INVENTORY_API.md#endpoints). |
@@ -119,11 +121,55 @@ curl -fsS http://localhost:8000/api/v1/ready
 
 The inventory integration tests run when `INVENTORY_TEST_DATABASE_URL` points to the disposable loopback database described in the [inventory database design](docs/INVENTORY_DATABASE.md#migration-and-tests). GitHub Actions uses npm ci and runs frontend checks, Playwright, pytest and migrations against an isolated PostgreSQL service. It does not deploy. See [PLAN.md](PLAN.md) for verification status.
 
+### Test the inventory workspace end to end
+
+The dedicated browser suite sends real requests through Next.js and FastAPI to a disposable PostgreSQL 17 database. The loopback Auth fixture issues short-lived test credentials and signed ES256 tokens. The FastAPI test launcher supplies the corresponding public signing key. The browser suite uses ports 3101, 54321 and 8105, so run it separately from the account suite.
+
+From the repository root, build the existing test image and start the disposable services. The database container stores its data in temporary memory and publishes only the test API port. Keep the test key inside the temporary directory.
+
+```bash
+docker build --target test -t stockpilot-api-test ./backend
+inventory_fixture_dir=$(mktemp -d)
+node frontend/tests/inventory/fixture-keys.mjs "$inventory_fixture_dir"
+
+docker run --rm -d --name stockpilot-53-e2e-db -p 127.0.0.1:8105:8105 \
+  --tmpfs /var/lib/postgresql/data -e POSTGRES_DB=stockpilot_inventory_e2e \
+  -e POSTGRES_USER=stockpilot -e POSTGRES_HOST_AUTH_METHOD=trust postgres:17-alpine
+docker exec stockpilot-53-e2e-db pg_isready -h 127.0.0.1 -U stockpilot -d stockpilot_inventory_e2e
+```
+
+Once PostgreSQL reports readiness, run the API in one terminal.
+
+```bash
+COPYFILE_DISABLE=1 tar -C backend -cf - app migrations alembic.ini tests/inventory_e2e_server.py |
+  docker run --rm -i --name stockpilot-53-e2e-api --network container:stockpilot-53-e2e-db \
+    -e ENVIRONMENT=test -e DATABASE_URL=postgresql+psycopg://stockpilot@127.0.0.1/stockpilot_inventory_e2e \
+    -e SUPABASE_URL=https://inventory-fixture.example.test \
+    -e INVENTORY_E2E_PUBLIC_JWK="$(cat "$inventory_fixture_dir/public.jwk")" \
+    -e INVENTORY_E2E_ZERO_SUBJECT="$(cat "$inventory_fixture_dir/zero-subject")" \
+    stockpilot-api-test sh -ec 'mkdir /tmp/e2e; tar -xf - -C /tmp/e2e; cd /tmp/e2e; alembic upgrade head; PYTHONPATH=. python tests/inventory_e2e_server.py'
+```
+
+In the browser-test terminal, use the same path for `inventory_fixture_dir`.
+
+```bash
+cd frontend
+npx playwright install chromium webkit
+export INVENTORY_E2E_KEY_FILE="$inventory_fixture_dir/private.jwk"
+export INVENTORY_E2E_ZERO_SUBJECT="$(cat "$inventory_fixture_dir/zero-subject")"
+npx playwright test --config tests/inventory/playwright.config.ts --browser chromium
+npx playwright test --config tests/inventory/playwright.config.ts --browser webkit
+docker stop stockpilot-53-e2e-api stockpilot-53-e2e-db
+```
+
+Set `INVENTORY_E2E_CAPTURE_DIR` to a writable directory to capture screenshots. Hosted Supabase catalog acceptance requires a configured project and an authorized test account.
+
 ## Troubleshooting and production safeguards
 
 - **Account configuration error** — Check the publishable key type and HTTPS project origin. Restart the frontend. A missing project will never grant access to the dashboard.
 - **Invalid email link** — Confirm the exact origin, path and template. Opening several links or switching between localhost and 127.0.0.1 can lose the matching verifier. Request one fresh link from the intended browser.
 - **API unavailable** — Check `docker compose ps`, the API URL and the exact frontend origin in CORS_ORIGINS. If using a different Next.js port, update the CORS and Supabase redirect settings together.
+- **Inventory writes rejected** — Set `SITE_URL` to the exact origin shown in the browser. Ensure the frontend and backend use the same Supabase project and the API can reach its signing-key endpoint.
 - **Readiness failure** — Check the PostgreSQL health check and database connection string. An existing volume retains its original credentials. Changing the environment alone cannot reset its password. Preserve the volume and fix the configuration.
 - **Port conflict** — Choose an unused host port or stop the conflicting local process after checking its owner. Keep the Compose internal database address at db on port 5432.
 - **Before deployment** — Use managed secrets, dedicated least-privilege roles, TLS, restricted HTTPS origins, secure backups and `ENVIRONMENT=production`. Exclude credentials and query strings from upstream logs. Configure trusted email delivery and review cookie and caching policies. The supplied Compose setup is development-only.

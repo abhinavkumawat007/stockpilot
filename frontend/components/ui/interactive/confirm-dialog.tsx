@@ -8,9 +8,12 @@ import "./interactive.css";
 
 export function ConfirmDialog({
   trigger, title, description, confirmLabel = "Confirm", cancelLabel = "Cancel",
-  destructive, onConfirm, onCancel, errorMessage = "The action could not be completed. Try again.",
+  destructive, onConfirm, onCancel, open: controlledOpen, onOpenChange, onCloseAutoFocus, errorMessage = "The action could not be completed. Try again.",
 }: {
-  trigger: ReactElement;
+  trigger?: ReactElement;
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
+  onCloseAutoFocus?: (event: Event) => void;
   title: string;
   description: string;
   confirmLabel?: string;
@@ -20,7 +23,8 @@ export function ConfirmDialog({
   onCancel?: () => void;
   errorMessage?: string;
 }) {
-  const [open, setOpen] = useState(false);
+  const [localOpen, setLocalOpen] = useState(false);
+  const setOpen = onOpenChange ?? setLocalOpen;
   const [pending, setPending] = useState(false);
   const [failed, setFailed] = useState(false);
   const running = useRef(false);
@@ -50,9 +54,9 @@ export function ConfirmDialog({
   }
 
   return (
-    <Dialog open={open} onOpenChange={changeOpen}>
-      <DialogTrigger asChild>{trigger}</DialogTrigger>
-      <DialogContent title={title} description={description} closeDisabled={pending}
+    <Dialog open={controlledOpen ?? localOpen} onOpenChange={changeOpen}>
+      {trigger && <DialogTrigger asChild>{trigger}</DialogTrigger>}
+      <DialogContent title={title} description={description} closeDisabled={pending} onCloseAutoFocus={onCloseAutoFocus}
         onOpenAutoFocus={(event) => { event.preventDefault(); cancel.current?.focus(); }}
         onEscapeKeyDown={(event) => { if (running.current) event.preventDefault(); }}
         onPointerDownOutside={(event) => { if (running.current) event.preventDefault(); }}>

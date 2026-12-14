@@ -20,7 +20,6 @@ const desktopQuery = "(width > 980px)";
 
 const groups = [
   { name: "Workspace", modules: [
-    ["Inventory", Boxes],
     ["Demand Forecasting", ChartNoAxesCombined],
     ["Sales Analytics", ChartColumn],
   ] },
@@ -38,20 +37,20 @@ const groups = [
   ] },
 ] as const;
 
+const implemented = [
+  { label: "Overview", href: "/dashboard", keywords: "dashboard workspace", Icon: LayoutDashboard },
+  { label: "Inventory", href: "/dashboard/inventory", keywords: "products categories stock", Icon: Boxes },
+] as const;
+
 const destinations: CommandDestination[] = [
-  { label: "Overview", href: "/dashboard", keywords: "dashboard workspace" },
+  ...implemented.map(({ label, href, keywords }) => ({ label, href, keywords })),
   { label: "StockPilot home", href: "/", keywords: "landing" },
   ...groups.flatMap(({ modules }) => modules.map(([label]) => ({ label, planned: true as const }))),
 ];
 
-function Navigation({ collapsed = false, onNavigate }: { collapsed?: boolean; onNavigate?: () => void }) {
-  const overview = (
-    <Link href="/dashboard" className="nav-item active" aria-current="page" onNavigate={onNavigate}>
-      <LayoutDashboard size={18} aria-hidden />
-      <span className="nav-label">Overview</span>
-    </Link>
-  );
-
+function Navigation({ collapsed = false, current, onNavigate }: {
+  collapsed?: boolean; current: "Overview" | "Inventory"; onNavigate?: () => void;
+}) {
   return (
     <>
       <div className="sidebar-brand"><Brand /></div>
@@ -60,9 +59,16 @@ function Navigation({ collapsed = false, onNavigate }: { collapsed?: boolean; on
           <div key={name} className="nav-group">
             <h2 className="eyebrow">{name}</h2>
             <ul>
-              {name === "Workspace" && (
-                <li>{collapsed ? <Tooltip side="right" content="Overview">{overview}</Tooltip> : overview}</li>
-              )}
+              {name === "Workspace" && implemented.map(({ label, href, Icon }) => {
+                const active = current === label;
+                const link = (
+                  <Link href={href} className={active ? "nav-item active" : "nav-item"}
+                    aria-current={active ? "page" : undefined} onNavigate={onNavigate}>
+                    <Icon size={18} aria-hidden /><span className="nav-label">{label}</span>
+                  </Link>
+                );
+                return <li key={href}>{collapsed ? <Tooltip side="right" content={label}>{link}</Tooltip> : link}</li>;
+              })}
               {modules.map(([label, Icon]) => {
                 const item = (
                   <span className="nav-item future">
@@ -86,9 +92,10 @@ function Navigation({ collapsed = false, onNavigate }: { collapsed?: boolean; on
   );
 }
 
-export function DashboardShell({ email, initialCollapsed, children }: {
+export function DashboardShell({ email, initialCollapsed, current = "Overview", children }: {
   email: string;
   initialCollapsed: boolean;
+  current?: "Overview" | "Inventory";
   children: ReactNode;
 }) {
   const [collapsed, setCollapsed] = useState(initialCollapsed);
@@ -116,9 +123,9 @@ export function DashboardShell({ email, initialCollapsed, children }: {
 
   return (
     <div className={collapsed ? "dashboard-shell sidebar-collapsed" : "dashboard-shell"}>
-      <a className="skip-link" href="#overview">Skip to overview</a>
+      <a className="skip-link" href="#overview">{current === "Overview" ? "Skip to overview" : "Skip to inventory"}</a>
       <aside id="sidebar" className="dashboard-sidebar">
-        <Navigation collapsed={collapsed} />
+        <Navigation current={current} collapsed={collapsed} />
       </aside>
       <div>
         <header className="dashboard-topbar">
@@ -141,7 +148,7 @@ export function DashboardShell({ email, initialCollapsed, children }: {
                   }
                 }}
               >
-                <Navigation onNavigate={() => {
+                <Navigation current={current} onNavigate={() => {
                   navigatedFromDrawer.current = true;
                   setMobileOpen(false);
                 }} />
@@ -160,7 +167,8 @@ export function DashboardShell({ email, initialCollapsed, children }: {
             <nav aria-label="Breadcrumb">
               <ol className="breadcrumb">
                 <li className="breadcrumb-parent">Workspace <ChevronRight size={12} aria-hidden /></li>
-                <li aria-current="page">Overview</li>
+                {current === "Inventory" && <li className="breadcrumb-parent"><Link href="/dashboard">Overview</Link><ChevronRight size={12} aria-hidden /></li>}
+                <li aria-current="page">{current}</li>
               </ol>
             </nav>
           </div>

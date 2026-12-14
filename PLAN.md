@@ -189,7 +189,16 @@ Phase 4 is closed. Hosted account checks, Firefox coverage and manual screen-rea
 - [x] Passed all 49 backend tests with real isolated PostgreSQL, including concurrent ownership provisioning, uniqueness races, cross-workspace denial and rollback. Auth tests used locally signed tokens and a test JWKS.
 - [x] Verified Alembic consistency at `0002_inventory`, Compose configuration, readiness and the new OpenAPI routes. Confirmed a 401 for the unauthenticated catalog over loopback HTTP. Python compilation and Git diff checks passed.
 
-Work stops at Phase 5.2. Live Supabase catalog acceptance, frontend integration and transactional stock movement posting remain open.
+### 5.3 Functional inventory management frontend
+
+- [x] Added the protected `/dashboard/inventory` workspace to desktop and mobile navigation and the command palette. Reused TanStack Table for server-side queries, stable row selection and page correction after mutations.
+- [x] Added product details, validated add and edit forms, archive and restore, and category creation, editing and restricted deletion. Decimal costs stay exact. Missing balances and confirmed zero retain separate meanings.
+- [x] Added a same-origin Next.js catalog proxy that verifies the session, checks write origins, keeps responses private and forwards to the workspace-scoped FastAPI endpoints. Documented the [architecture](docs/ARCHITECTURE.md#catalog-access-from-the-web) and [browser-test setup](README.md#test-the-inventory-workspace-end-to-end).
+- [x] ESLint, strict TypeScript, production build and Git diff checks passed. The 91 existing Chromium regressions passed. The production checks confirmed route protection and showcase exclusion.
+- [x] The isolated catalog suite passed all four cases in Chromium and all four in WebKit with FastAPI, migrated PostgreSQL and controlled ES256 authentication. Verified CRUD, archive and restore, search cancellation, filter and page correction, expired sessions, cross-workspace isolation and 320px navigation.
+- [x] Reviewed [desktop and 320px screenshots](docs/DESIGN.md#phase-53-rendered-review) in both themes and [measured production assets](docs/DESIGN.md#phase-53-production-assets). No dependencies added. The TanStack React Compiler warning remains.
+
+Hosted Supabase catalog acceptance and transactional stock movement posting remain open.
 
 ## Later phases
 

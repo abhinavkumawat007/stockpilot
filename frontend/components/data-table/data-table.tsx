@@ -6,7 +6,7 @@ import {
   type ColumnDef, type OnChangeFn, type RowSelectionState, type Updater,
 } from "@tanstack/react-table";
 import { ArrowDown, ArrowUp, ArrowUpDown } from "lucide-react";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { EmptyState, ErrorState } from "@/components/dashboard/states";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -32,13 +32,14 @@ type DataTableProps<T> = {
   loading?: boolean;
   error?: string;
   onRetry?: () => void;
+  emptyState?: ReactNode;
 };
 
 const defaultPageSizes = [10, 25, 50];
 
 export function DataTable<T>({
   label, data, columns, getRowId, getRowLabel, filters = [], pageSizes = defaultPageSizes,
-  server, selection, selectable = true, loading, error, onRetry,
+  server, selection, selectable = true, loading, error, onRetry, emptyState,
 }: DataTableProps<T>) {
   const [localQuery, setLocalQuery] = useState<DataTableQuery>(() => ({
     sorting: [], columnFilters: [], globalFilter: "", pagination: { pageIndex: 0, pageSize: pageSizes[0] ?? 10 },
@@ -99,8 +100,8 @@ export function DataTable<T>({
       {loading ? <TableSkeleton columns={table.getVisibleLeafColumns().length + Number(selectable)} /> :
         error ? <ErrorState title="Unable to load rows" description={error}
           action={onRetry && <Button variant="outline" onClick={onRetry}>Retry</Button>} /> :
-        rows.length === 0 ? <EmptyState title={hasFilters ? "No matching rows" : "No rows available"}
-          description={hasFilters ? "Try a different search or filter." : undefined} /> : (
+        rows.length === 0 ? (emptyState ?? <EmptyState title={hasFilters ? "No matching rows" : "No rows available"}
+          description={hasFilters ? "Try a different search or filter." : undefined} />) : (
           <ScrollRegion className="data-table-scroll" label={label + " scroll area"}>
             <table>
               <caption className="sr-only">{label}</caption>

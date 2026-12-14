@@ -1,6 +1,6 @@
 # Inventory catalog API
 
-Phase 5.2 exposes the catalog under `/api/v1`. The protected dashboard and landing page keep their existing behavior. Interactive inventory management will use these endpoints in a later phase.
+Phase 5.2 exposes the catalog under `/api/v1`. Phase 5.3 uses these endpoints from the protected Inventory workspace through a same-origin Next.js proxy.
 
 ## Authentication and workspace scope
 
@@ -89,6 +89,6 @@ curl --fail-with-body -H "Authorization: Bearer ${STOCKPILOT_ACCESS_TOKEN}" \
 
 ## Frontend and inventory handoff
 
-Use the verified session access token with the existing API client. Its current helper handles GET requests. Extend the shared client for authenticated JSON mutations when wiring the frontend. Map table search, sort and pagination to the query parameters, and use `total` for server-side page counts. Render missing stock and missing thresholds separately from zero. Keep decimal costs as strings through editing and display. Refresh affected category and product queries after successful mutations. Show conflict and validation feedback without copying server logs into the interface.
+The [catalog proxy](ARCHITECTURE.md#catalog-access-from-the-web) forwards the verified session access token through the shared API client. Inventory maps table search, sorting and pagination to the list parameters and uses `total` for server-side page counts. It distinguishes missing balances and thresholds from zero, preserves decimal costs as strings, and refreshes affected lists after writes. The proxy returns safe conflict and validation feedback.
 
 A future movement posting operation needs workspace authorization and a transaction that locks the product and balance, validates base units and writes the ledger and projection together. This phase supplies catalog metadata and read-only balances. [Inventory database design](INVENTORY_DATABASE.md)
