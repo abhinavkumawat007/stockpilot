@@ -158,7 +158,13 @@ Verified locally on December 12, 2026.
 - [x] ESLint passed with the existing TanStack warning. Strict TypeScript, production build and eight targeted checks per browser passed across Chromium and WebKit after the tooltip test was stabilized.
 - [x] Dashboard JavaScript held at 214.57 KiB gzipped. Dashboard CSS grew from 13.36 to 13.41 KiB. No dependencies added.
 
-Work stops at Phase 4.4. Authorized data integration, the remaining dashboard work and the open accessibility and hosted account checks remain outstanding.
+### 4.5 Replenishment insights and inventory activity
+
+- [x] Added typed recommendation evidence, keyboard-operable disclosures and a signed movement list with timestamps and references. The protected dashboard retains unavailable states. The Lab previews recommendation states and filters illustrative movements.
+- [x] ESLint, strict TypeScript, production build and four targeted checks each in Chromium and WebKit passed. Verified 320px layouts, system themes, reduced motion and production showcase exclusion. Corrected a WebKit timestamp hydration mismatch.
+- [x] Dashboard JavaScript held at 214.57 KiB gzipped and CSS grew from 13.41 to 13.68 KiB. No dependencies added. See the [operations notes](docs/DESIGN.md#replenishment-insights-and-inventory-activity).
+
+Work stops at Phase 4.5. Authorized data integration, the remaining dashboard work and the open accessibility and hosted account checks remain outstanding.
 
 ## Later phases
 

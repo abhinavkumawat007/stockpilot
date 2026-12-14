@@ -61,6 +61,59 @@ test("Dashboard Lab labels its sample snapshot and scopes sales dates to demand"
   await expect(risk.locator(".echart-plot svg")).toBeVisible();
 });
 
+test("Operations panels disclose evidence and filter signed movements at 320px", async ({ page }) => {
+  const errors: string[] = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  await page.setViewportSize({ width: 320, height: 780 });
+  await page.emulateMedia({ reducedMotion: "reduce", colorScheme: "light" });
+  await page.goto("/dev/components?lab=dashboard");
+  const replenishment = page.getByRole("article", { name: "Replenishment insights" });
+  const activity = page.getByRole("article", { name: "Recent inventory activity" });
+  const preview = replenishment.getByLabel("Replenishment preview");
+  const recommendation = replenishment.locator("details").first();
+  const disclosure = recommendation.locator("summary");
+  await expect(replenishment.getByText("SP-LT-104 · Lighting")).toBeVisible();
+  await expect(replenishment.getByText("96 units", { exact: true })).toBeVisible();
+  await expect(replenishment.getByText("High priority", { exact: true })).toBeVisible();
+  await expect(replenishment.locator("time").first()).toHaveAttribute("datetime", "2026-11-30T09:15:00.000Z");
+  await expect(replenishment.locator("time").first()).toHaveText("2026-11-30 09:15 UTC");
+  await disclosure.press("Enter");
+  await expect(disclosure).toBeFocused();
+  await expect(recommendation.getByText("Expected lead-time demand", { exact: true })).toBeVisible();
+  await expect(recommendation.getByText("124 units", { exact: true })).toBeVisible();
+  await expect(recommendation.getByText("Illustrative inbound order", { exact: true })).toBeVisible();
+
+  const filter = activity.getByLabel("Sample movement type");
+  await filter.focus();
+  await expect(filter).toBeFocused();
+  await filter.selectOption("received");
+  await expect(activity.getByRole("listitem")).toHaveCount(1);
+  await expect(activity.getByText("+120 units", { exact: true })).toBeVisible();
+  await expect(activity.getByText("Ref DEMO-RCV-1042")).toBeVisible();
+  await filter.selectOption("shipped");
+  await expect(activity.getByText("-18 units", { exact: true })).toBeVisible();
+  await expect(activity.getByText("SP-TL-116", { exact: true })).toBeVisible();
+  await filter.selectOption("adjusted");
+  await expect(activity.getByText("+4 units", { exact: true })).toBeVisible();
+  await expect(activity.getByText(/^Ref /)).toHaveCount(0);
+  await page.getByRole("radio", { name: "System" }).press("Space");
+  await expect(page.locator("html")).toHaveClass(/\blight\b/);
+  await page.emulateMedia({ colorScheme: "dark" });
+  await expect(page.locator("html")).toHaveClass(/\bdark\b/);
+  await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
+
+  await preview.selectOption("loading");
+  await expect(replenishment).toHaveAttribute("aria-busy", "true");
+  await expect(replenishment.getByRole("status")).toHaveText("Loading Replenishment insights");
+  await preview.selectOption("empty");
+  await expect(replenishment.getByText("No recommendations", { exact: true })).toBeVisible();
+  await preview.selectOption("unavailable");
+  await expect(replenishment.getByText("No suggestions yet")).toBeVisible();
+  await preview.selectOption("error");
+  await expect(replenishment.getByRole("alert")).toContainText("Unable to load suggestions");
+  expect(errors).toEqual([]);
+});
+
 test("Inventory health and stockout risk preview coverage, empty and unavailable states", async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 780 });
   await page.emulateMedia({ reducedMotion: "reduce", colorScheme: "light" });

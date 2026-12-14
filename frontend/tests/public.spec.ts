@@ -103,7 +103,7 @@ test("the development showcase is unavailable and excluded from production asset
   );
   expect(leaks).toEqual([]);
   const labFiles = chunks.filter((file) =>
-    /Demand preview|Illustrative forecast generated|lab-demand-filters|Health and risk sample|sample-stock-|Illustrative assessment fixture/.test(readFileSync(join(assets, file), "utf8")),
+    /Demand preview|Illustrative forecast generated|lab-demand-filters|Health and risk sample|sample-stock-|Illustrative assessment fixture|Replenishment preview|Sample movement type|DEMO-RCV-1042|SP-LT-104/.test(readFileSync(join(assets, file), "utf8")),
   );
   expect(labFiles).toEqual([]);
 });

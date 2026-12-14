@@ -46,27 +46,6 @@
 .dashboard-lab .chart-data summary { padding-bottom: 0; min-height: 32px; }
 .dashboard-lab .chart-table-scroll { max-height: 16rem; }
 .dashboard-lab .chart-data[open] summary { padding-bottom: --spacing(2); }
-.lab-suggestions li, .lab-movements li {
-  @apply text-nav;
-  display: grid;
-  align-items: center;
-  gap: --spacing(2) --spacing(3);
-  border-top: 1px solid var(--border);
-  grid-template-columns: auto minmax(0, 1fr) auto;
-  min-height: 3.75rem;
-  padding-block: --spacing(2);
-  overflow-wrap: anywhere;
-}
-.lab-suggestions svg { color: var(--accent-text); }
-.lab-suggestions small, .lab-movements time { @apply text-caption; display: block; color: var(--secondary); }
-.lab-movements li { grid-template-columns: minmax(0, 1fr) 6rem 4rem auto; }
-.lab-movements .status-badge { justify-self: start; }
-.dashboard-lab strong { @apply font-mono tabular-nums font-medium; text-align: right; }
-@container overview (width < 59rem) {
-  .lab-movements li { grid-template-columns: minmax(0, 1fr) auto; }
-  .lab-movements strong { grid-area: 1 / 2; }
-  .lab-movements time { text-align: right; }
-}
 @container overview (width < 33rem) {
   .lab-demand-filters { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .lab-demand-filters > :first-child { grid-column: 1 / -1; }

@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import { ArrowLeft, CalendarDays, Package, Warehouse } from "lucide-react";
+import { ArrowLeft, CalendarDays, Warehouse } from "lucide-react";
 import { Overview } from "@/components/dashboard/overview";
 import { ThemeSwitch } from "@/components/theme-switch";
 import { Button } from "@/components/ui/button";
@@ -14,6 +14,7 @@ import type { MetricReading, OverviewMetric, OverviewMetrics } from "@/lib/dashb
 import { DemandLabPanel } from "./demand-lab-panel";
 import { sampleSalesPeriod } from "./sample-demand";
 import { inventoryLabPanels, type InventoryPreview } from "./inventory-lab-panels";
+import { ActivityLab, ReplenishmentLab } from "./operations-lab-panels";
 import "./dashboard-lab.css";
 
 const monthEnds = ["2026-07-31", "2026-08-31", "2026-09-30", "2026-10-31", "2026-11-30"] as const;
@@ -22,17 +23,6 @@ function sampleMetric(values: readonly [number, number | null, number, number, n
   const readings: MetricReading[] = monthEnds.map((asOf, point) => ({ asOf, value: values[point] }));
   return { status: "ready", current: readings[index], previous: readings[index - 1], history: readings.slice(0, index + 1) };
 }
-const suggestions = [
-  ["LED workshop strip", "Lighting", 96],
-  ["Insulated gloves", "Safety", 54],
-  ["Socket set", "Tools", 32],
-] as const;
-const movements = [
-  ["Cable clips", "Received", "+120", "16:35"],
-  ["Utility knife", "Shipped", "−18", "14:10"],
-  ["Storage bin", "Adjusted", "+4", "11:26"],
-] as const;
-
 function SalesDates({ range, apply }: { range: DateRange; apply: (dates: DateRange) => void }) {
   const [draft, setDraft] = useState(range);
   return (
@@ -80,29 +70,8 @@ export function DashboardLab() {
         {...panels}
         values={values}
         demandPanel={<DemandLabPanel period={range} />}
-        replenishment={
-          <ul className="lab-suggestions" aria-label="Illustrative reorder quantities">
-            {suggestions.map(([product, category, quantity]) => (
-              <li key={product}>
-                <Package aria-hidden size={18} />
-                <div>{product}<small>{category}</small></div>
-                <strong>{quantity} units</strong>
-              </li>
-            ))}
-          </ul>
-        }
-        activity={
-          <ul className="lab-movements" aria-label="Sample inventory movements on November 30 in UTC">
-            {movements.map(([product, type, quantity, time]) => (
-              <li key={product}>
-                <span>{product}</span>
-                <StatusBadge tone={type === "Received" ? "success" : type === "Shipped" ? "info" : "neutral"}>{type}</StatusBadge>
-                <strong>{quantity} <span className="sr-only">units</span></strong>
-                <time>{time}</time>
-              </li>
-            ))}
-          </ul>
-        }
+        replenishmentPanel={<ReplenishmentLab />}
+        activityPanel={<ActivityLab />}
       />
     </main>
   );

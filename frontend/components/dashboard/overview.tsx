@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import {
-  ArrowLeftRight, Building2, CalendarDays,
-  ListFilter, LockKeyhole, PackageCheck,
+  Building2, CalendarDays,
+  ListFilter, LockKeyhole,
 } from "lucide-react";
 import { Sparkline } from "@/components/charts/sparkline";
 import { Button } from "@/components/ui/button";
@@ -10,9 +10,10 @@ import {
   compactMetricFormat, compareMetricCounts, formatMetricCount, formatMetricDate,
   isMetricCount, overviewMetrics, type OverviewMetricKey, type OverviewMetrics,
 } from "@/lib/dashboard-metrics";
-import { ChartCard, EmptyState, MetricCard, PageHeader } from "./index";
+import { MetricCard, PageHeader } from "./index";
 import { DemandCard } from "./demand-card";
 import { InventoryHealth, StockoutRisk } from "./inventory-panels";
+import { InventoryActivity, ReplenishmentInsights } from "./operations-panels";
 import "./overview.css";
 
 const metricKeys = ["products", "stock", "low", "orders"] as const;
@@ -23,8 +24,8 @@ type OverviewProps = {
   healthPanel?: ReactNode;
   demandPanel?: ReactNode;
   riskPanel?: ReactNode;
-  replenishment?: ReactNode;
-  activity?: ReactNode;
+  replenishmentPanel?: ReactNode;
+  activityPanel?: ReactNode;
 };
 
 function OverviewMetricCard({ metricKey, values }: { metricKey: OverviewMetricKey; values?: OverviewMetrics }) {
@@ -93,7 +94,7 @@ function OverviewHeader({ context, dateControl }: Pick<OverviewProps, "context" 
 }
 
 // The protected route supplies no business data. Each slot can be populated independently.
-export function Overview({ context, dateControl, values, healthPanel, demandPanel, riskPanel, replenishment, activity }: OverviewProps) {
+export function Overview({ context, dateControl, values, healthPanel, demandPanel, riskPanel, replenishmentPanel, activityPanel }: OverviewProps) {
   return (
     <div className="inventory-overview">
       <OverviewHeader context={context} dateControl={dateControl} />
@@ -106,20 +107,8 @@ export function Overview({ context, dateControl, values, healthPanel, demandPane
         {riskPanel ?? <StockoutRisk />}
       </div>
       <div className="overview-operations motion-stagger">
-        <ChartCard title="Replenishment insights"
-          emptyState={
-            <EmptyState icon={<PackageCheck size={23} />} title="No suggestions yet"
-              description="Order planning requires a forecast, incoming orders and supplier terms." />
-          }>
-          {replenishment}
-        </ChartCard>
-        <ChartCard title="Recent inventory activity"
-          emptyState={
-            <EmptyState icon={<ArrowLeftRight size={22} />} title="No movement history"
-              description="Receipts, shipments and stock adjustments will appear here once recorded." />
-          }>
-          {activity}
-        </ChartCard>
+        {replenishmentPanel ?? <ReplenishmentInsights />}
+        {activityPanel ?? <InventoryActivity />}
       </div>
     </div>
   );

@@ -1,0 +1,55 @@
+@reference "../../app/globals.css";
+
+.operations-list { align-self: start; }
+.operations-row {
+  @apply text-nav;
+  display: grid;
+  gap: --spacing(2);
+  padding-block: --spacing(3);
+  border-top: 1px solid var(--border);
+  overflow-wrap: anywhere;
+}
+.operations-row-main {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  gap: --spacing(2);
+}
+.operations-row h3 { @apply text-card-title; }
+.operations-quantity { @apply font-mono tabular-nums; text-align: end; }
+.operations-meta, .operations-row-meta { @apply text-caption text-secondary-foreground; }
+.operations-row-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: --spacing(1) --spacing(2);
+}
+.operations-evidence {
+  padding-inline: --spacing(2.5);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  background: var(--elevated);
+}
+.operations-evidence summary {
+  display: flex;
+  gap: --spacing(1);
+  align-items: center;
+  min-height: 32px;
+  color: var(--accent-text);
+  cursor: pointer;
+  list-style: none;
+}
+.operations-evidence summary::-webkit-details-marker { display: none; }
+.operations-evidence[open] summary svg { transform: rotate(180deg); }
+.operations-evidence[open] { padding-bottom: --spacing(2.5); }
+.operations-evidence p, .operations-evidence dl, .operations-sources { margin-top: --spacing(2); }
+.operations-evidence dl > div {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: --spacing(2);
+  padding-block: --spacing(1);
+  border-top: 1px solid var(--border);
+}
+.operations-evidence dd { @apply font-mono tabular-nums; text-align: end; }
+.operations-sources { @apply text-caption text-secondary-foreground; }
