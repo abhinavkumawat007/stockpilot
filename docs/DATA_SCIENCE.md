@@ -1,0 +1,800 @@
+# M5 research foundation — Phase 6
+
+## Acquisition and permitted use
+
+The research source is the official [M5 Forecasting - Accuracy competition](https://www.kaggle.com/competitions/m5-forecasting-accuracy), hosted by Kaggle with historical Walmart retail sales. The [Kaggle data listing](https://www.kaggle.com/c/m5-forecasting-accuracy/data?select=sales_train_validation.csv) identifies five CSV files and a published total size of 450.47 MB. The individual files are accessible after signing in and agreeing to the competition rules.
+
+The [competition rules](https://www.kaggle.com/c/m5-forecasting-accuracy/rules) restrict data use to noncommercial purposes, including education and academic research. They also restrict sharing competition data with people who have not accepted those rules. Keep M5 research private within the permitted scope. Commercial deployment, external redistribution or use of M5-derived assets would require appropriate authorization. The research dataset remains separate from StockPilot's real customer inventory and purchasing records.
+
+The completed development-only pipeline is documented in [Phase 6.6](#phase-66--end-to-end-development-pipeline-and-final-audit). The historical full-source acquisition and initial holdout construction commands below describe earlier work. Use the Phase 6.6 pipeline during model development to preserve the evaluation boundary.
+
+### Download the official files
+
+1. Sign in to your Kaggle account at the [official data page](https://www.kaggle.com/competitions/m5-forecasting-accuracy/data). Read the rules and accept them if you agree.
+2. Download the competition CSV files or the official `m5-forecasting-accuracy.zip` archive from that page. Keep any Kaggle token or credential file in your private Kaggle configuration, outside this repository.
+3. From the repository root, create the intended raw source directory. Place the five extracted CSVs directly inside it. If downloading an archive, move the official ZIP into that directory and extract only the expected filenames without overwriting existing files.
+
+```bash
+mkdir -p data/raw/m5-forecasting-accuracy
+raw_dir=data/raw/m5-forecasting-accuracy
+unzip -l "$raw_dir/m5-forecasting-accuracy.zip"
+unzip -n "$raw_dir/m5-forecasting-accuracy.zip" \
+  calendar.csv sell_prices.csv sales_train_validation.csv \
+  sales_train_evaluation.csv sample_submission.csv -d "$raw_dir"
+```
+
+If you already use the authenticated [official Kaggle CLI](https://github.com/Kaggle/kaggle-cli), the competition download command is `kaggle competitions download -c m5-forecasting-accuracy -p data/raw/m5-forecasting-accuracy`. Accept the rules through Kaggle first. The browser download avoids needing the CLI in this research environment. Preserve the original CSV contents and record the date you acquired them. Use a separate versioned directory for a subsequent source release.
+
+## Actual inspection — December 18, 2026
+
+The account holder confirmed acquisition of the official dataset on December 18, 2026. All five CSVs were present in `data/raw/m5-forecasting-accuracy/`. The actual [local inspection report](../data/reports/m5-inspection.json) was regenerated at 11:07:48 UTC using the pinned ML environment. File counts, shapes, fingerprints and the published sales-day ranges were verified.
+
+| File | Size (bytes) | Rows | Columns | Parsed column types |
+| --- | ---: | ---: | ---: | --- |
+| `calendar.csv` | 103,469 | 1,969 | 14 | 7 string, 7 int64 |
+| `sales_train_validation.csv` | 120,007,726 | 30,490 | 1,919 | 6 string, 1,913 int64 |
+| `sales_train_evaluation.csv` | 121,736,518 | 30,490 | 1,947 | 6 string, 1,941 int64 |
+| `sample_submission.csv` | 5,228,786 | 60,980 | 29 | 1 string, 28 int64 |
+| `sell_prices.csv` | 203,395,785 | 6,841,121 | 4 | 2 string, 1 int64, 1 float64 |
+
+The CSVs total 450,472,284 bytes (429.60 MiB). The downloaded `m5-forecasting-accuracy.zip` was 48,009,163 bytes, with SHA-256 `0349ba38a2efd30d0f5acc6394c1110e140e1a990c650d7b5ca44c5b25dd12f5`. All five archive members were read to completion to verify CRC integrity. Their decompressed byte lengths and SHA-256 values exactly matched the raw CSVs and the inspection report. These checks establish integrity of the local copy of the account holder's archive. The file-level SHA-256 fingerprints are recorded in the local JSON report.
+
+### Sales and historical coverage
+
+Both sales files contain the same 30,490 unique product/store series, covering 3,049 products, 7 departments, 3 categories, 10 stores and 3 states. All identifier fields are present, with zero duplicate IDs, duplicate pairs or ID/pair mismatches.
+
+| Measure | Validation | Evaluation |
+| --- | ---: | ---: |
+| Observed day columns | 1,913 | 1,941 |
+| First date | 2011-01-29 | 2011-01-29 |
+| Last date | 2016-04-24 | 2016-05-22 |
+| Recorded daily unit-sales cells | 58,327,370 | 59,181,090 |
+| Recorded zeros | 39,777,094 (68.20%) | 40,241,819 (68.00%) |
+| Missing cells | 0 | 0 |
+| Negative, non-finite, fractional or other invalid sales values | 0 | 0 |
+
+All sales day columns match consecutive calendar day keys. The evaluation file adds 28 days to the validation file and shares all 30,490 series and the first 1,913 day columns. The supplemental acceptance check read aligned sales chunks from both files and compared all 58,327,370 overlapping observed values. Every shared value and corresponding product/store hierarchy matched. Preserve the overlapping files separately for chronological research. Recorded zeros are observed unit-sales values; availability and unconstrained demand cannot be inferred from zero sales alone.
+
+### Calendar, price and submission quality
+
+- Calendar coverage runs from January 29, 2011 through June 19, 2016, across 1,969 unique dates and 282 weeks. There are zero duplicate dates or day keys, invalid dates, or invalid calendar numeric fields. All 7,542 missing cells are in the event name/type columns. The first event pair has 1,807 blanks per column and the second has 1,964 blanks per column. Name/type missingness matches within both event slots, and every day key maps to its consecutive chronological date.
+- All 6,841,121 price records have complete key fields. No duplicate product/store/week keys, missing prices, negative prices, zero prices or invalid numeric values were detected. Every price week exists in the calendar, and all price product/store pairs match both historical sales files.
+- Submission contains 60,980 unique, complete IDs matching the union of historical sales IDs exactly. Every one of its 1,707,440 forecast placeholders is zero. These cells are competition submission-template values.
+
+Historical price coverage is measured across all product/store/week combinations in each sales file. A missing key is a coverage observation, and no price values were imputed.
+
+| Price-key coverage | Validation | Evaluation |
+| --- | ---: | ---: |
+| Historical calendar weeks | 274 | 278 |
+| Historical series/week keys | 8,354,260 | 8,476,220 |
+| Keys with a price record | 6,597,201 | 6,719,161 |
+| Keys without a price record | 1,757,059 (21.03%) | 1,757,059 (20.73%) |
+
+Every sales series has at least one weekly price record. A supplemental bounded evaluation-sales scan identified 12,299,413 historical daily observations whose corresponding product/store/week has no price record. All of those observations have zero recorded sales, with zero positive sales observations lacking a price record. Weeks after the observed sales cutoff remain in the independent price and calendar files. Future feature construction must preserve the distinction between absent price records, observed sales and availability evidence.
+
+## Isolated environment
+
+Run the following from the repository root. The tested environment is Python 3.14.2 on macOS arm64, using the locally installed `python3`. The ML environment is independent of the Python 3.12 FastAPI environment. The requirements pin NumPy 2.3.5, pandas 2.3.3 and pytest 9.0.2, plus their resolved runtime and test dependencies.
+
+```bash
+python3 -m venv ml/.venv
+ml/.venv/bin/python -m pip install -r ml/requirements.txt
+ml/.venv/bin/python -m pip check
+ml/.venv/bin/python -m pytest ml/tests -q
+```
+
+`pip check` reported no broken requirements. No training framework, notebook server or Kaggle library is needed for this subphase.
+
+## Reproduce the inspection
+
+Run the following command from the repository root to reproduce the inspection of the December 18, 2026 acquisition. For a later acquisition, provide its actual date. An omitted acquisition date is recorded as unknown.
+
+```bash
+ml/.venv/bin/python -m ml.m5.inspect \
+  --data-dir data/raw/m5-forecasting-accuracy \
+  --acquired-on 2026-12-18 \
+  --output data/reports/m5-inspection.json
+```
+
+The minimum inputs are the calendar, prices and at least one of the sales files. All present canonical files are inspected, with absent optional files listed explicitly. The command validates required column names, unique headers and consecutive daily columns beginning at `d_1`. Evaluation and validation sales files are inspected independently because their day ranges overlap. The report compares their observed axes and product/store identifiers, and records whether each header matches the published day range. The separate acceptance check described above additionally compared the overlapping sales observations.
+
+The output JSON contains source and acquisition information, UTC inspection time, Python and library versions, exact local byte lengths and streamed SHA-256 digests. All processing settings are recorded. Checksums identify the bytes inspected and allow future repeatability checks. They are locally computed fingerprints, and provenance still depends on acquiring the archive through the official channel. The inspector checks file size and modification time across the inspection and refuses a changed source. It writes reports atomically outside the raw storage directory. Failed inspections do not replace an existing successful report.
+
+### What the inspection records
+
+| Area | Observations recorded |
+| --- | --- |
+| Each available file | Exact size, SHA-256, row and column counts, observed pandas dtypes by column, missing cell counts and largest parsed chunk size. |
+| Sales | Day axes, date coverage through calendar keys, distinct identifiers for item, department, category, store and state, duplicate IDs and product/store series, inconsistent ID suffix/pair, observed zero cells, missing cells and value quality. |
+| Calendar | Valid date range, day/date duplicate counts, invalid day/date tokens, distinct weeks and calendar numeric field quality. Ambiguous duplicate day keys are excluded from the day mapping. |
+| Prices | Distinct product/store pairs and week keys, duplicate product/store/week keys, invalid or missing key fields, observed price quality, weeks absent from calendar and mapped date range. |
+| Submission | ID counts, duplicate/missing/invalid IDs, the 28 forecast columns, placeholder numeric quality and overlaps with IDs in the available sales files. |
+| Relationships | Sales days without a unique valid calendar mapping, mapped day/date/week coverage, distinct sales pairs with no price key, price pairs absent from a sales file, and historical series/week keys with and without a price record. |
+
+Blank CSV cells are treated as missing. Identifier text is preserved, with missing, blank or surrounding-whitespace identifiers reported as invalid for key matching. Parsed dtypes may differ across chunks and all observed dtypes are reported. Sales quantities are checked as finite, nonnegative, whole numeric values within the exact-integer range of the inspection's float64 numeric representation. Calendar fields use their corresponding integer ranges; prices and submission values are checked for finite nonnegative values. Counts of invalid values are a union of the relevant checks, and individual diagnostic counts can overlap. Duplicate counts count occurrences beyond the first valid key, including duplicates spanning chunks. A price record's key coverage is measured independently of its price-value validity and duplicate status. Neither a blank sales cell nor a missing weekly price is imputed. Submission zero placeholders are reported independently from observed sales zeros.
+
+## Deterministic subset access
+
+The default subset source is validation sales when available, with evaluation sales available through `--sales-file sales_train_evaluation.csv`. The default selection takes the lexicographically first observed valid store and the first 20 distinct observed item IDs in that store. The actual M5 selection is store `CA_1` and 20 food items in the `FOODS_1` department. The exact identifiers are in the local report.
+
+```bash
+ml/.venv/bin/python -m ml.m5.inspect \
+  --data-dir data/raw/m5-forecasting-accuracy \
+  --max-stores 2 --max-items-per-store 50 \
+  --sales-chunk-rows 128 --narrow-chunk-rows 25000 \
+  --output data/reports/m5-two-store-inspection.json
+```
+
+Choose explicit observed identifiers using repeatable `--store` and `--item` flags. Explicit lists replace the relevant default count limit. The inspector rejects unknown requested stores, items absent from the selected stores and selected stores that have none of the requested items. With partial product coverage across stores, it selects available requested pairs. Sorting the observed identifiers makes the selection deterministic across CSV row order and chunk size. The exact selected store/item pairs and matching source-row count are in the report.
+
+For downstream code, `ml.m5.dataset.iter_sales_subset` yields the selected wide sales rows in bounded chunks, retaining all existing chronological day columns. It does not randomly sample dates. A consumer can use the recorded pairs rather than reselecting after a data update. The default lexicographic subset is a reproducible engineering subset and may overrepresent early identifiers, categories or stores. It requires additional sampling design before drawing conclusions about the full retail population. Chronological training and evaluation windows will be specified separately in a later phase.
+
+The actual-data inspection was repeated with sales chunks of 128 rows and narrow chunks of 25,000 rows. All substantive file statistics, SHA-256 fingerprints, relationship counts and the exact selected series matched the default run. Actual subset access through `iter_sales_subset` also yielded identical frames with sales chunks of 128 and 256 rows. The selected frame contains 20 rows, 1,919 columns and 38,260 recorded daily sales values, covering January 29, 2011 through April 24, 2016. Its parsed size is 0.30 MiB.
+
+## Memory considerations
+
+Wide sales files are scanned in 256-row chunks by default, and the price, calendar and submission files in 50,000-row chunks. An array with 256 rows and 1,941 numeric day columns occupies roughly 3.8 MiB at eight bytes per value. Parser overhead, string columns, missing-value masks and numeric quality operations require additional memory. The full wide sales matrix and a fully reshaped daily table are avoided. Distinct identifiers and product/store counts are kept in sets and counters. Price keys are represented by a bitset for each store/item pair, with one bit for each distinct observed week code, avoiding one retained Python tuple per price row. Memory for this index depends on the number of series and distinct week codes. File hashes are computed using one MiB blocks.
+
+A separate explicitly synthetic fixture with 256 series, 1,941 evaluation day columns and 72,192 weekly price rows was inspected using the default settings. This run measured 118.77 MiB process peak RSS on macOS and largest parsed chunks of 3.89 MiB for evaluation sales and 6.77 MiB for prices. The inspection took 0.22 seconds locally. These are small-fixture measurements and do not estimate the actual competition dataset's peak memory or elapsed time. Reduce either chunk size if necessary on a constrained machine. A report records the largest parsed chunk per file, which excludes other temporary arrays, identifier indexes and process overhead.
+
+### Actual full-dataset memory measurements
+
+Each actual run used a separate Python 3.14.2 process on macOS arm64. Peak resident memory includes the interpreter, parser, NumPy temporaries, indexes and accumulated report data. It was measured using `resource.getrusage(resource.RUSAGE_SELF).ru_maxrss` (bytes on macOS). Wall time was measured using `time.perf_counter()`.
+
+| Sales / narrow chunk rows | All-file inspection time | Peak process RSS | Largest parsed chunk overall |
+| --- | ---: | ---: | ---: |
+| 256 / 50,000 (default, including report write) | 21.505 s | 400.91 MiB | 14.39 MiB |
+| 128 / 25,000 (comparison run, in-memory report) | 30.98 s | 260.12 MiB | 7.20 MiB |
+
+In the default run, the largest parsed validation and evaluation sales chunks were 3.83 MiB and 3.88 MiB, respectively. The largest price chunk was 6.34 MiB, calendar chunk 0.85 MiB and submission chunk 14.39 MiB. Smaller chunks reduced peak memory by about 35%, with identical substantive inspection results. These are local measurements from the complete downloaded dataset.
+
+## Storage and handoff
+
+| Path | Contents |
+| --- | --- |
+| `data/raw/m5-forecasting-accuracy/` | Acquired official source files, treated as immutable and excluded from Git. |
+| `data/processed/` | Future versioned derived datasets, excluded from Git. |
+| `data/reports/` | Local inspection, provenance and future derived reports, excluded from Git. |
+| `ml/m5/` | Reusable discovery, schema validation, inspection and subset access code. |
+| `ml/tests/` | Explicitly synthetic test fixtures generated in temporary directories. |
+| `ml/notebooks/` | Research notebook source when needed. Clear data-bearing cell outputs before tracking a notebook, and keep generated outputs under the ignored reports directory. |
+| `ml/artifacts/` | Future model artifacts, excluded from Git. |
+| `ml/.venv/` | Isolated Python environment, excluded from Git. |
+
+The existing `ml/preprocessing`, `ml/features`, `ml/training`, `ml/evaluation` and `ml/inference` directories retain their placeholders. The ignore rules were checked for raw CSVs, processed files, JSON reports, virtual environments, notebook checkpoints, model artifacts, Kaggle credential files and M5 ZIP archives. Later phases will map external product and store identifiers explicitly and preserve source, version and time-boundary information as described in the [architecture handoff](ARCHITECTURE.md#data-science-handoff).
+
+M5 records are fulfilled retail sales observations. Availability may constrain those sales, and unconstrained demand requires additional evidence. M5 cannot establish StockPilot's current on-hand inventory, stock movements, supplier performance or order history. Access to research files is local and independent of the operational API. No inventory records, feature transformations, model training or forecasts are part of this subphase.
+
+## Verification
+
+All 14 focused pytest cases passed using generated synthetic inputs, and passed again during actual-data acceptance. The checks exercise file discovery and optional files, duplicate/missing/misordered columns, empty and malformed CSVs, deterministic subset selection, unchanged chronological coverage, duplicate keys spanning chunks, missing and invalid source values, sales/calendar/price coverage, checksums, provenance and raw-directory output safeguards. The five actual source files passed archive integrity, schema, observed-value quality, historical coverage, relationship and reproducibility checks. Calendar event blanks and absent weekly price records are documented coverage characteristics. Git ignore checks confirmed that all five actual CSVs, the generated report and future processed data/artifacts are excluded. Phase 6.1 acceptance is complete.
+
+## Phase 6.2 — Cleaning, normalization and validation
+
+The preprocessing command reads the verified Phase 6.1 report and verifies source file lengths and SHA-256 fingerprints before processing. All five supplied source files are fingerprinted again before publication. The validation sales file determines the selected product/store series using the existing deterministic selection function. Evaluation series must match the validation identities and hierarchy, with the overlapping selected sales observations checked for exact equality. The source submission template is fingerprinted and remains unused in preprocessing.
+
+### Normalization and cardinality rules
+
+- Required identifiers retain their original source spelling. Empty, whitespace-bearing, nonprintable and inconsistent identifiers are rejected. Each source row must have a unique product/store pair and a matching source ID. Item, department, category, store and state hierarchy relationships must remain consistent across the sales files. `series_id` is the stable item/store composite shared across both files, and `source_id` retains the original validation or evaluation suffix. `day_id` retains the source daily column identifier.
+- Selected sales quantities are read as original CSV tokens to validate nonnegative whole integers exactly. The supported upper bound is 2^53 − 1, consistent with the Phase 6.1 inspection contract. Invalid, fractional, negative and missing sales fail preprocessing. No selected sales cell is removed or adjusted, including large observed quantities.
+- Calendar day keys and dates must be unique and consecutive, with consistent month, year, weekday, day-of-week, week code and binary SNAP flags. Each observed day must map to exactly one calendar record. Both blank fields in a calendar event slot indicate an absent event. A complete pair indicates a present event. A partial pair is explicitly classified as unknown, retaining the available text and nullable missing field. Missing calendar rows fail the join.
+- Weekly prices must have unique product/store/week keys. Finite nonnegative decimal prices fit `decimal128(18,4)` exactly; excess precision fails rather than being rounded. A complete source scan confirmed at most three integer digits and two fractional digits in all 6,841,121 actual price records. Missing weekly keys and explicit missing price values remain null. `price_record_present` distinguishes an absent price row from a recorded row without a price value. No price interpolation or forward filling takes place.
+- A temporary disk-backed SQLite index contains only selected product/store/week records relevant to the two observed sales periods. The unique key and calendar lookup implement many-to-one joins. Each selected daily sales cell yields exactly one output row. Wide source rows and small batches of selected long rows are streamed, and Parquet row groups are read back to verify unique series/date coverage, exact source quantities and the joined identifiers, calendar and price fields.
+
+### Temporal and storage boundaries
+
+The development artifact uses only `sales_train_validation.csv` through `d_1913`. The evaluation artifact includes only the additional observations `d_1914` through `d_1941`. The validation history is never appended again from the evaluation file. Develop future features and fitting inputs using the explicit development artifact path. Later observations are held in a separate directory, with their role recorded in the manifest. Calendar and weekly price lookups address the dates of each respective observation. Calendar and price records beyond `d_1941` are excluded from these joins. The current step establishes the source-data boundary; later model-specific chronological splits remain deferred.
+
+The processed run contains the following files under the Git-ignored `data/processed/m5-prepared/` directory.
+
+```text
+development/sales.parquet
+holdout/sales.parquet
+manifest.json
+```
+
+Schema version 1 contains 26 columns. All identifier and indicator fields are required except event text and selling price, which are nullable as described above.
+
+| Fields | Parquet logical type |
+| --- | --- |
+| `series_id`, `source_id`, `item_id`, `store_id`, `category_id`, `department_id`, `state_id`, `day_id`, `weekday` | String |
+| `date` | Date32 (calendar day) |
+| `units_sold` | Int64 |
+| `wm_yr_wk` | Int32 |
+| `wday`, `month` | Int8 |
+| `year` | Int16 |
+| `event_name_1`, `event_type_1`, `event_name_2`, `event_type_2` | Nullable string |
+| `event_status_1`, `event_status_2` | String (`present`, `absent`, `unknown`) |
+| `snap_CA`, `snap_TX`, `snap_WI`, `price_record_present` | Boolean |
+| `sell_price` | Nullable decimal128(18,4) |
+
+The manifest records the input inspection fingerprint, source provenance, exact file fingerprints and counts, selected source identifiers, chunk and storage parameters, schema and separate artifact roles. Each artifact records scanned and selected input records, excluded overlap, expected and actual output counts, chronological coverage, sales totals, observed zeros, missing values, event states, size and SHA-256. The temporary staging directory is removed on failure. Existing output with identical manifest and artifact fingerprints is retained on repetition; conflicts are rejected. The processing configuration and identical inputs reproduce the same output bytes.
+
+### Run and verify
+
+The only new dependency is `pyarrow==23.0.1` in the isolated pinned ML environment. Its Python 3.14 macOS arm64 wheel and Zstandard codec were verified. Typed Parquet supports exact nullable decimal prices, date fields and incremental row-group writes. [PyArrow ParquetWriter documentation](https://arrow.apache.org/docs/python/generated/pyarrow.parquet.ParquetWriter.html)
+
+The following historical command constructed the original development and holdout partitions before the final holdout was sealed. Current research uses the development-only Phase 6.6 pipeline for any new cohort.
+
+```bash
+ml/.venv/bin/python -m pip install -r ml/requirements.txt
+ml/.venv/bin/python -m ml.m5.preprocess \
+  --data-dir data/raw/m5-forecasting-accuracy \
+  --inspection-report data/reports/m5-inspection.json \
+  --output-dir data/processed/m5-prepared
+ml/.venv/bin/python -m pytest ml/tests -q
+```
+
+Repeat the preprocessing command to verify the same manifest and artifact checksums. Each execution validates the source files and reads back its generated partitions before publishing or accepting an identical result. To select a larger subset, use `--max-stores`, `--max-items-per-store` or repeated explicit `--store` and `--item` flags. The `--batch-series` parameter defaults to eight, controlling long-row batch size independently of the selected population. Use a separate output directory for different parameters.
+
+```bash
+ml/.venv/bin/python -m ml.m5.preprocess \
+  --max-stores 2 --max-items-per-store 50 --batch-series 8 \
+  --output-dir data/processed/m5-prepared-100
+```
+
+### Actual preprocessing results
+
+The default selection exactly matches the Phase 6.1 report's 20 product/store series in `CA_1`. All 20 series were present in both files. An independent acceptance scan used the existing subset reader, reshaped only the selected source rows and performed pandas many-to-one joins against the raw calendar and filtered weekly prices. Every stored field and unit-sales value matched the independent result, with unique series/date keys. There were no positive sales observations lacking a price record in either partition.
+
+| Measure | Development | Holdout |
+| --- | ---: | ---: |
+| Source day range used | `d_1`–`d_1913` | `d_1914`–`d_1941` |
+| Dates | 2011-01-29 – 2016-04-24 | 2016-04-25 – 2016-05-22 |
+| Selected series | 20 | 20 |
+| Expected and verified daily rows | 38,260 | 560 |
+| Exact total units sold | 76,789 | 1,077 |
+| Recorded zero-sales rows | 21,085 | 250 |
+| Missing sales or invalid quantities | 0 | 0 |
+| Rows with absent weekly price key | 3,738 | 0 |
+| Rows with present price key but missing recorded price | 0 | 0 |
+| First event slot absent / unknown | 35,180 / 0 | 480 / 0 |
+| Second event slot absent / unknown | 38,180 / 0 | 560 / 0 |
+| Parquet artifact bytes | 176,148 | 18,746 |
+
+The evaluation source's selected 38,820 cells include 38,260 validated overlapping cells. Those overlapping values were excluded from holdout output, leaving 560 later source observations. All 3,738 missing development prices remained null, with zero recorded sales on those observations. The local [preprocessing manifest](../data/processed/m5-prepared/manifest.json) records the exact source and output fingerprints and complete column-level missing counts.
+
+### Performance and reproducibility
+
+The initial actual default run took 9.957 seconds with a process peak RSS of 159.98 MiB on macOS arm64. It scanned 6,841,121 price records and indexed 5,026 selected relevant keys. The published Parquet data files total 194,894 bytes, plus a 9,865-byte manifest. Exporting the same default tables as uncompressed CSV would use 6,604,852 bytes, a measured 97.05% reduction with Parquet when considering data files alone. Parquet also retains the typed schema and nulls in the files.
+
+Repeated processing of identical inputs reproduced byte-identical Parquet and manifest SHA-256 checksums. The actual two-store, 100-series test used the same eight-series batches and produced 191,300 development records and 2,800 holdout records, with 13 row groups in each partition. It completed in 7.928 seconds with measured peak RSS of 133.22 MiB. Its temporary outputs were removed after validation. These local timings vary with file-system caching and process startup, and full-population preprocessing performance remains unmeasured.
+
+PyArrow reported macOS sandbox restrictions on hardware cache-size and NEON information queries. Codec support, file writes, schema checks, read-back validation and the independent join checks succeeded. No warnings were suppressed.
+
+### Phase 6.2 verification and boundaries
+
+All 35 focused ML tests passed, including the 14 Phase 6.1 tests and 21 additional preprocessing tests. They exercise exact typed normalization, malformed and missing sales, price gaps, calendar event states, duplicate keys, incorrect calendar fields, decimal precision, temporal separation, inconsistent overlap, artifact integrity, raw output safeguards and deterministic repetition. Dependency consistency and Git diff checks passed. Actual raw file checksums remain equal to Phase 6.1; the prepared Parquet files and manifest are ignored by Git.
+
+The retained default research subset is deliberately small and concentrated in one store and department. Use an appropriate future sampling plan before drawing broader conclusions. These are fulfilled unit-sales observations, with zero sales and missing price records retaining their separate meanings. Availability, unconstrained demand and production inventory cannot be established from these fields alone. Feature construction, chronological model-fitting splits, full EDA and model training remain deferred. Phase 6.2 does not change operational application functionality or write business data.
+
+## Phase 6.3 — Exploratory data analysis
+
+### Development-only scope and reproducibility
+
+The EDA command (`ml.m5.eda`) consumes the existing Phase 6.2 preprocessing manifest and its explicit `development/sales.parquet` artifact. It verifies the development role, validation source, day cutoff (at most `d_1913`), schema, SHA-256, identities, chronological coverage and manifest totals before analysis. The analysis reads no raw CSV or holdout sales bytes. It loads only the selected processed development history. Its output is a staged report directory that is published after the source fingerprints are rechecked. Repeated identical results are accepted without replacing existing files; differing analysis results need a new `--output-dir`.
+
+The default subset comprises 20 distinct products in department `FOODS_1`, category `FOODS`, store `CA_1` (California), covering 1,913 days from **2011-01-29 to 2016-04-24**. It has 38,260 series-day records with no missing sales and no duplicate series/date keys. No additional subset was analyzed. This provides temporal depth but limited cross-store and product-category diversity. All results below describe this subset; they cannot be generalized to the full M5 population without broader sampling. Future subset choices should use store and category coverage and deterministic identifiers independent of future sales outcomes.
+
+The calculations live in `ml/m5/eda_stats.py`; the headless Matplotlib charts live in `ml/m5/eda_charts.py`. The [educational notebook](../ml/notebooks/m5-eda.ipynb) uses the command's shared functions and report files. Matplotlib 3.10.8 and its six newly required pinned runtime dependencies are included in `ml/requirements.txt`. Optional Notebook 7.5.2, IPykernel 7.1.0 and their resolved dependencies are pinned in `ml/requirements-notebook.txt` for the verified macOS arm64 Python 3.14.2 environment. Seaborn and model-training frameworks were unnecessary. [Matplotlib package](https://pypi.org/project/matplotlib/3.10.8/) · [Jupyter Notebook package](https://pypi.org/project/notebook/7.5.2/)
+
+From the repository root:
+
+```bash
+ml/.venv/bin/python -m pip install -r ml/requirements.txt
+ml/.venv/bin/python -m ml.m5.eda \
+  --prepared-dir data/processed/m5-prepared \
+  --output-dir data/reports/m5-eda
+ml/.venv/bin/python -m pytest ml/tests -q
+ml/.venv/bin/python -m pip check
+```
+
+Repeat the EDA command to compare all report checksums. Keep the tracked notebook output-free. Open a working copy in the ignored reports directory if you want to run and save cells interactively.
+
+```bash
+ml/.venv/bin/python -m pip install -r ml/requirements-notebook.txt
+cp ml/notebooks/m5-eda.ipynb data/reports/m5-eda-notebook.ipynb
+ml/.venv/bin/jupyter notebook data/reports/m5-eda-notebook.ipynb --ip=127.0.0.1
+```
+
+Run all notebook cells using the environment's Python 3 kernel. The notebook also works with the CLI reports already present. All generated charts, CSVs, JSON and saved notebook results in `data/reports/` are ignored by Git. The source `.ipynb` includes only explanatory text and executable cells, with empty outputs and null execution counts.
+
+### Descriptive sales statistics
+
+Totals are sums of recorded unit sales. Series-day statistics are across the 38,260 observations; aggregate daily statistics sum the 20 series on each complete date. Quantiles use linear interpolation and standard deviation uses the sample denominator. A zero is an observed quantity and participates in all applicable summaries.
+
+| Measure | Series-day units | Aggregate daily units |
+| --- | ---: | ---: |
+| Observations | 38,260 | 1,913 |
+| Total units | 76,789 | 76,789 |
+| Mean | 2.007 | 40.141 |
+| Sample standard deviation | 4.233 | 17.486 |
+| Minimum | 0 | 0 |
+| 5th percentile | 0 | 15 |
+| 25th percentile | 0 | 28 |
+| Median | 0 | 38 |
+| 75th percentile | 2 | 51 |
+| 95th percentile | 11 | 72 |
+| 99th percentile | 21 | 88 |
+| Maximum | 71 | 141 |
+
+There are 21,085 zero-sales observations (55.11%) and 3,738 missing prices (9.77%). The highest-selling series contributes 24.18% of all units, the top five 71.12% and the top ten 86.82%. The median series-level daily sales standard deviation is 1.37 units, ranging from 0.56 to 8.87 units. The `series_statistics.csv` table contains each product/store distribution, total, sales share, variability and price coverage; the plotted boxplots include zero observations.
+
+### Temporal structure and unusual observations
+
+Daily plots include trailing 7- and 28-day descriptive means, requiring complete windows. Weekly aggregation uses Saturday–Friday M5 calendar weeks. Monthly aggregation uses calendar months, including leap-year days. The dataset contains 273 complete weeks and a final two-day partial week, plus 62 complete months and two partial months (three days of January 2011 and 24 days of April 2016). Period tables include dates present, expected days, complete days, partial-period flags and recorded unit totals. Partial totals have separate open markers and are excluded from complete-month seasonality comparisons. The month-of-year mean is day-weighted across complete months, avoiding distortions from unequal month lengths.
+
+| Weekday | Complete days | Mean aggregate units/day |
+| --- | ---: | ---: |
+| Monday | 273 | 36.07 |
+| Tuesday | 273 | 33.86 |
+| Wednesday | 273 | 34.57 |
+| Thursday | 273 | 35.94 |
+| Friday | 273 | 43.54 |
+| Saturday | 274 | 52.39 |
+| Sunday | 274 | 44.54 |
+
+Saturday has the highest mean and Tuesday the lowest. Among complete months, July has the highest mean daily units (45.75, 5 months and 155 days) and November the lowest (31.53, 5 months and 150 days). Longer-term changes in series activity and price coverage may affect these comparisons. The identifier-selected individual histories are `FOODS_1_001_CA_1`, `FOODS_1_002_CA_1` and `FOODS_1_003_CA_1`.
+
+The descriptive spike rule flags quantities strictly above Q3 + 1.5 × IQR of each series' positive observations when at least four positives exist. It identifies 853 observations across the 20 series. The largest observation is 71 units for `FOODS_1_004_CA_1` on 2012-12-23. Every sales observation is retained. These are candidates for contextual review, and the full-history thresholds are descriptive statistics unavailable to an earlier-time model.
+
+### Intermittent sales
+
+The per-series tables report zero-sales percentage, nonzero-sales day count, longest consecutive zero run, average demand interval (ADI, observed days divided by nonzero-sales days), and sample standard deviation and squared coefficient of variation (CV²) of positive quantities. Missing observations or a date gap interrupt a known zero run. ADI is undefined for all-zero series; CV² requires at least two positive observations and a positive mean. No all-zero series appears in the actual subset, and both statistics are defined for all 20 series.
+
+| Measure across series | Minimum | Median | Maximum |
+| --- | ---: | ---: | ---: |
+| Zero-sales percentage | 2.77% | 53.35% | 88.13% |
+| Longest zero run (days) | 7 | 238.5 | 845 |
+| ADI (observed days per positive day) | 1.03 | 2.14 | 8.43 |
+| Positive-sales CV² | 0.271 | 0.502 | 1.004 |
+
+Long zero runs may reflect different listing histories, availability, sales patterns or other factors absent from M5. Zero sales alone cannot establish stockouts or lost sales. The forecasts in future phases must remain forecasts of observed sales unless separate availability and demand evidence supports a different target definition.
+
+### Price and calendar associations
+
+The 34,522 priced series-days have 44 distinct recorded selling prices. All 3,738 missing-price rows have absent weekly price keys and recorded zero sales. Missing-price records are retained, and no price imputation is performed. Missingness ranges from 0% to 43.91% by series. The last month with missing prices is May 2013 (17 of 620 series-days); from June 2013 through the cutoff every selected series-day has a recorded price.
+
+The following price bands use deduplicated empirical quartile boundaries over the priced observations. The first band includes both bounds; subsequent bands exclude the lower bound and include the upper bound. Prices retain source selling-price units; they do not identify inventory acquisition costs.
+
+| Selling price band | Series-days | Mean units/series-day | Median units |
+| --- | ---: | ---: | ---: |
+| 0.97–1.78 | 8,865 | 5.320 | 3 |
+| >1.78–2.38 | 8,410 | 1.633 | 0 |
+| >2.38–3.28 | 10,396 | 0.783 | 0 |
+| >3.28–9.48 | 6,851 | 1.132 | 0 |
+
+The exact price-level table and the within-series price variation and correlations avoid relying solely on pooled price bands. Within-series Pearson and Spearman correlations require at least three paired sales/price days and variation in both quantities. Spearman correlations are defined for 18 series and range from −0.417 to +0.240 (median −0.073). The observed price-band differences can reflect item mix, time-varying assortment, calendar patterns and repeated weekly prices. These associations cannot establish price elasticity, promotion effects or causal relationships.
+
+Event dates have at least one present calendar event slot. Non-event dates have both slots known absent; other dates are unknown. SNAP uses only the state-specific flag matching the series' state and compares complete state-aggregated days. The selected subset is exclusively Californian, so the other state flags do not enter the comparisons.
+
+| Group | Complete dates | Series-days | Mean aggregate units/day |
+| --- | ---: | ---: | ---: |
+| Non-event | 1,759 | 35,180 | 40.37 |
+| Event | 154 | 3,080 | 37.50 |
+| CA SNAP inactive | 1,283 | 25,660 | 40.33 |
+| CA SNAP active | 630 | 12,600 | 39.75 |
+
+There were no unknown event or relevant SNAP states in this subset. Event type, weekday, season and product mix may confound these descriptive differences. SNAP flags indicate calendar policy timing, without identifying individual eligibility, purchasing behavior or causal impact.
+
+### Generated reports and charts
+
+The local [EDA report](../data/reports/m5-eda/summary.json) records the input and manifest fingerprints, subset identifiers, dependency versions, statistics and each generated artifact's checksum and byte length. It accompanies 14 CSV tables for reproducible numerical analysis and nine PNG figures, each labeled with subset size, store and date coverage.
+
+| Chart | Purpose |
+| --- | --- |
+| [Daily sales](../data/reports/m5-eda/daily-sales.png) | Aggregate recorded units and 7-/28-day trailing means |
+| [Weekly and monthly sales](../data/reports/m5-eda/period-sales.png) | Complete totals and explicit partial-period markers |
+| [Seasonality](../data/reports/m5-eda/seasonality.png) | Weekday and complete-month means with sample counts |
+| [Product distributions](../data/reports/m5-eda/product-distributions.png) | Total sales shares and daily boxplots |
+| [Individual series](../data/reports/m5-eda/individual-series.png) | Identifier-selected histories and positive-sales spike flags |
+| [Intermittency](../data/reports/m5-eda/intermittency.png) | Series zero shares, ADI versus positive-sales CV² and daily variability |
+| [Price relationships](../data/reports/m5-eda/price-relationships.png) | Price-band distribution and within-series rank association |
+| [Missing prices](../data/reports/m5-eda/missing-prices.png) | Monthly and product/store price coverage |
+| [Calendar patterns](../data/reports/m5-eda/calendar-patterns.png) | Event and relevant state SNAP associations with sample counts |
+
+### Performance, verification and future model selection
+
+On the local macOS arm64 environment, the first measured CLI run took 13.06 seconds including Matplotlib's initial font-cache construction, with 248.36 MiB peak process RSS. A repeat with the font cache present took 1.43 seconds at 246.47 MiB peak RSS. This includes statistics, CSV and PNG creation, checksum generation and output checking; the pipeline never expands the full M5 history. The 176,148-byte development Parquet produces 1,384,017 output bytes across 24 report files (1,232,489 bytes of PNGs, 140,951 bytes of CSVs and 10,577 bytes of JSON). All 24 report checksums matched on repeat execution. These measurements depend on local caching, chart rendering and environment; larger EDA subsets were not benchmarked.
+
+Before and after execution, the size, modification time, metadata change time and inode of all five raw CSVs, both processed Parquet files and the preprocessing manifest matched. The development Parquet and manifest SHA-256 also matched. Raw and holdout artifacts were checked using file metadata only, so their sales bytes were never opened during EDA. Git exclusions were verified for the actual raw and processed artifacts, generated reports, notebook outputs and virtual environment. PyArrow's existing macOS sandbox hardware-information warnings remain, without affecting report validation. All nine rendered figures were visually inspected. All seven code cells of the Jupyter notebook executed successfully using a local kernel; no executed notebook was written back to the source file.
+
+All 47 ML tests passed, including 12 new synthetic EDA tests covering distributions, aggregation, complete periods and missing observations, intermittency and zero boundaries, missing prices and calendar flags, spike preservation, explicit development-only access, artifact validation and reproducibility. The targeted run with Python `FutureWarning` treated as an error also passed. Dependency consistency checks passed.
+
+The observed weekly structure motivates comparing naive and seasonal-naive baselines in later chronological evaluation. Zero-heavy series motivate evaluating intermittent-sales approaches alongside general forecasting methods. MAPE is undefined when actual sales are zero; use appropriate MAE, RMSE and scaled error metrics with valid scaling denominators, and consider aggregate WAPE only when aggregated actual units are positive. Use series-level as well as aggregate evaluation to avoid hiding weaker performance in low-volume products. Fit preprocessing and model features using only the training history available at each chronological cutoff. EDA moving means, full-history thresholds, descriptive price bands and correlations are exploratory outputs only and must not become historical features calculated using future data. Broader identifier-based sampling, model-fitting splits, feature engineering, holdout evaluation and model training remain future work. No operational data or application functionality changed.
+
+## Phase 6.4 — Leakage-safe time-series features
+
+### Source boundary and implementation
+
+`ml/m5/features.py` reuses the verified Phase 6.3 development loader, the Phase 6.2 typed schema and the existing artifact checksum and publication utilities. The default input is the original 20-product/store, 1,913-day development Parquet through `d_1913`. The loader validates its path, SHA-256, schema, validation source identifiers, date bounds and manifest totals before computing features. The evaluation partition and raw evaluation CSV are never opened, including during verification. The feature pipeline consumes only the prepared development observations.
+
+Each product/store series is sorted by calendar date and processed separately. Series identity, unique dates, source day identifiers, weekday, month and year are checked. Dates remain timezone-free calendar days. Within a series, reindexing to a complete daily calendar makes missing dates explicit, with nullable quantities; the resulting features are aligned back to the original observations. All original rows, including warm-up rows, genuine zeros and the original target values, are retained. The existing development loader requires complete recorded targets. The pure feature builder can also represent missing target observations for future reuse and synthetic gap tests.
+
+The loader holds the small selected development input in memory. The output is built and written one series at a time as Zstandard-compressed Parquet row groups, keeping the working feature table bounded by one series. A read-back pass validates the exact identifiers, original dates and targets in each row group, the schema, counts and missing-value totals. Staged artifacts are published only after development and preprocessing manifest hashes are rechecked. Identical repeated outputs are accepted without overwriting files; conflicting outputs fail and require a separate output directory. No additional dependency was required.
+
+### Feature contracts and availability
+
+The default artifact has ten source columns plus 38 generated features (48 total columns). Each column's manifest entry contains its name, Arrow logical type, nullability, availability classification, units, original source columns, lookback in calendar days, definition and missing-value rule. The source identifiers `series_id`, `source_id`, `item_id`, `store_id`, `category_id`, `department_id`, `state_id` and `day_id` remain strings, `date` remains Date32, and `units_sold` remains Int64. The target is nullable in the reusable output schema, though all 38,260 actual target values are present. `series_id` and `date` are observation keys. The source and day identifiers carry provenance; the target is a label. Product, category, department, store and state identifiers are static metadata. Later fitting code must explicitly select feature columns and handle metadata according to its role.
+
+There are eight known-in-advance calendar features, 26 previously observed sales features and four previously observed price features. The calendar values use deterministic dates or the verified event and SNAP calendar. Event and SNAP schedules are available to future forecasting only when the relevant schedule was known at the forecast origin. Their recorded values do not establish customer purchase behavior or eligibility.
+
+#### Calendar features (8)
+
+| Feature | Definition | Parquet type |
+| --- | --- | --- |
+| `day_of_week` | ISO weekday, Monday 1 to Sunday 7 | Int8 |
+| `day_of_month` | Calendar day 1–31 | Int8 |
+| `month` | Calendar month 1–12 | Int8 |
+| `week_of_year` | ISO week number 1–53 | Int8 |
+| `is_weekend` | Saturday or Sunday | Boolean |
+| `event_1`, `event_2` | True for a known present event, false for a known absent event | Nullable Boolean |
+| `snap_active` | SNAP indicator for the product/store's own state (CA, TX or WI) | Nullable Boolean |
+
+Unknown event status and an unknown state or SNAP flag remain null. ISO week numbering is derived from the date and may cross calendar-year boundaries. It is distinct from the M5 Saturday–Friday retail week used for the source selling price join.
+
+#### Historical sales lags (4)
+
+For prediction date `t`, `lag_k = units_sold[t − k calendar days]`, with default `k ∈ {1, 7, 14, 28}`. Lag values are nullable Int64 unit counts. A lag is null when the required date or its quantity is unavailable; an observed zero is retained as zero. The configurable lags and rolling windows accept distinct positive integer day counts up to 1,913, sorted deterministically.
+
+#### Historical rolling features (18)
+
+Each default window `w ∈ {7, 14, 28}` comprises exactly the calendar dates `t − w, ..., t − 1`, all strictly before `t`. The implementation shifts sales by one day before applying the rolling calculation. Every date in the window must have a recorded quantity; missing dates and unknown quantities invalidate the entire window. The following six features are produced for each window:
+
+| Feature name (`w` is the window length) | Formula | Parquet type |
+| --- | --- | --- |
+| `rolling_mean_w` | Sum of window quantities divided by `w` | Nullable Float64 |
+| `rolling_std_w` | Sample standard deviation, denominator `w − 1` | Nullable Float64 |
+| `rolling_min_w` | Minimum quantity in the window | Nullable Int64 |
+| `rolling_max_w` | Maximum quantity in the window | Nullable Int64 |
+| `rolling_zero_ratio_w` | Count of recorded zero days divided by `w` | Nullable Float64 |
+| `rolling_nonzero_days_w` | Count of days with positive recorded sales | Nullable Int32 |
+
+A configured one-day window has undefined sample standard deviation. Ratios are fractions from 0 to 1. A complete zero-only window has zero mean, minimum, maximum and nonzero-day count, and its zero ratio is 1. Standard deviation is zero when at least two quantities are present and equal. All other incomplete-window values remain null, including minima and counts.
+
+#### Expanding intermittent-sales features (4)
+
+These summarize only the available observations before `t`, within the same product/store series.
+
+| Feature | Formula | Parquet type / missing rule |
+| --- | --- | --- |
+| `historical_observed_days` | Count of all prior days with recorded sales | Int32; zero before any observation |
+| `historical_zero_ratio` | Prior zero-sales count divided by prior observed-day count | Nullable Float64; null if no recorded prior days |
+| `days_since_last_positive` | Calendar difference from the most recent prior **recorded** positive-sale date | Nullable Int32; null if a prior positive sale has never been observed |
+| `historical_nonzero_mean` | Sum of prior positive quantities divided by prior positive-day count | Nullable Float64; null before any recorded positive sale |
+
+Missing dates and unknown quantities contribute to neither count nor quantity summaries. Days since last positive measures elapsed calendar time from the last known positive observation, including gaps; it cannot establish the actual time of the most recent sale across unknown dates. Never-sold and all-zero histories retain null positive-sales statistics. Zero sales are observed sales quantities and cannot establish stockouts or unconstrained demand.
+
+#### Historical price features (4)
+
+The source selling price is the recorded weekly price aligned to each daily observation, represented by an exact nullable decimal. M5 does not establish when future realized selling prices are announced or available. The currently dated `sell_price` remains in the prepared artifact for retrospective research. The feature output uses historical prices as of dates before `t` and assumes they have been recorded and are available by the prediction origin.
+
+| Feature | Formula / missing behavior | Parquet type |
+| --- | --- | --- |
+| `price_lag_1` | Recorded price on `t − 1`; unavailable date or price yields null | Nullable Decimal128(18,4) |
+| `price_lag_1_missing` | True when the previous day's price is unavailable, including start of history | Boolean |
+| `price_change_1d` | `price[t − 1] − price[t − 2]`; null unless both prices are available | Nullable Decimal128(18,4) |
+| `price_relative_change_1d` | `price_change_1d / price[t − 2]`; null if either price is missing or denominator is zero | Nullable Float64 |
+
+The relative price change is a fraction, and both prices and absolute changes retain source selling-price units. Repeated weekly prices can produce real zero daily changes. Missing prices are retained without forward-filling or interpolation. No information about current or future realized prices is included in these features. Forecasting with a known future price schedule would require explicit proof of its availability at the origin and a documented future feature contract. Selling prices are distinct from inventory acquisition costs.
+
+### Run and verify
+
+From the repository root, reuse the isolated environment and pinned dependencies.
+
+```bash
+ml/.venv/bin/python -m pip install -r ml/requirements.txt
+ml/.venv/bin/python -m ml.m5.features \
+  --prepared-dir data/processed/m5-prepared \
+  --output-dir data/processed/m5-features
+ml/.venv/bin/python -m pytest ml/tests -q -W error::FutureWarning
+ml/.venv/bin/python -m pip check
+```
+
+The two output files are local, Git-excluded [features.parquet](../data/processed/m5-features/features.parquet) and [manifest.json](../data/processed/m5-features/manifest.json). `schema_version` 1 and `processing_version` `m5-causal-features-v1` identify the definition. The manifest captures the exact input development and preprocessing manifest hashes, subset identifiers, dependency versions, date coverage, feature configuration, source and feature schema, row totals, target quantities, missing counts and output checksum. Re-run the same command to verify deterministic publication. Different lag or window configurations require a new output directory, for example:
+
+```bash
+ml/.venv/bin/python -m ml.m5.features \
+  --lags 1 7 14 --windows 7 14 \
+  --output-dir data/processed/m5-features-short
+```
+
+### Actual M5 verification results
+
+All 38,260 original series/date observations remain, with exactly 76,789 units sold and all 21,085 recorded zero-sales rows. There are 20 row groups, one for each product/store series, and 38,260 unique series/date keys. Date coverage remains 2011-01-29 through 2016-04-24. The default artifact contains 48 columns. Independent NumPy window calculations, prior-date lookups, calendar computations and explicit history accumulation verified all 1,453,880 generated feature cells across all 20 series, including exact integer, Boolean, decimal and null results. Floating-point statistics matched within numerical tolerance; the maximum absolute rolling standard deviation difference was approximately 1.36 × 10⁻¹² units. All source identifiers, dates and targets matched exactly. Additional real-data prefix generation and target/price perturbation checks passed for each of the 20 series.
+
+| Default feature | First valid date across the complete histories | Null rows |
+| --- | --- | ---: |
+| `lag_1` | 2011-01-30 | 20 (0.052%) |
+| `lag_7`, each 7-day rolling feature | 2011-02-05 | 140 (0.366%) each |
+| `lag_14`, each 14-day rolling feature | 2011-02-12 | 280 (0.732%) each |
+| `lag_28`, each 28-day rolling feature | 2011-02-26 | 560 (1.464%) each |
+| `historical_observed_days` | 2011-01-29 | 0 |
+| `historical_zero_ratio` | 2011-01-30 | 20 (0.052%) |
+| `days_since_last_positive`, `historical_nonzero_mean` | Series-dependent | 3,797 (9.924%) each |
+| `price_lag_1` | Series-dependent | 3,758 (9.822%) |
+| `price_lag_1_missing` | 2011-01-29 | 0 |
+| `price_change_1d`, `price_relative_change_1d` | Series-dependent | 3,778 (9.874%) each |
+
+All calendar fields, static identifiers and targets are complete in the actual subset. The 3,758 unavailable previous-day prices comprise 20 initial observations and the 3,738 previously verified missing source prices; the non-null missing indicator marks them explicitly. Of 38,260 rows, 34,163 contain non-null values across all 48 columns. No rows are removed due to missing warm-up, price or intermittent-sales features. The manifest includes full column-level coverage.
+
+### Correctness, performance and source integrity
+
+All 65 ML tests passed, comprising the existing 47 tests and 18 new synthetic feature tests, with `FutureWarning` treated as an error. The tests check exact lags and rolling formulas, window boundaries, genuine zeros, gaps and unknown quantities, intermittent and all-zero histories, calendar alignment, state-specific SNAP, known/unknown event flags, historical prices and denominator handling, duplicate and mixed-series rejection, schema and row preservation, development-only file access and deterministic artifacts. The three explicit leakage regressions verify that changing the current target/price leaves same-date features unchanged, perturbing all future targets/prices leaves the earlier values identical, and prefix-only generation equals the corresponding full-history prefix exactly. All three checks also passed over the actual 20 series with no exceptions.
+
+| Measure | First run | Repeat run |
+| --- | ---: | ---: |
+| End-to-end feature CLI time | 0.590 s | 0.546 s |
+| Peak process RSS on macOS arm64 | 163.33 MiB | 163.81 MiB |
+| Feature Parquet bytes | 1,628,904 | 1,628,904 |
+| Manifest bytes | 24,111 | 24,111 |
+
+The feature Parquet SHA-256 is `042e5d745cf6e969959c7bfefa0fed78facab6211769cac0eddf3d9ef756983f`. Both Parquet and manifest reproduced byte-identically across two fresh CLI processes. Timings include Python imports, generation, read-back, hash checks and publication. RSS includes Python, pandas and PyArrow; it is the observed peak on the default subset, and it is not a full-population benchmark. The temporary 100-series preprocessing output from Phase 6.2 no longer exists. A larger prepared subset can be supplied through the same `--prepared-dir` contract, but it was not recreated or benchmarked in this phase because that would exceed the specified development-only data boundary. Multi-series grouping and isolation are verified by synthetic fixtures and the real 20-series run.
+
+Before and after both executions, the five raw CSVs, both original Parquet partitions and preprocessing manifest matched by inode, size, modification time and metadata change time. The four raw files without evaluation targets were additionally rehashed against the Phase 6.2 manifest and verified unchanged, along with the development Parquet and preprocessing manifest SHA-256. The raw evaluation CSV and processed holdout were checked by filesystem metadata only, preserving the explicit holdout-access restriction. Git exclusions cover all actual source and generated files. `pip check` and Git diff checks passed. Existing PyArrow macOS sandbox warnings for hardware cache-size and NEON queries remain; feature generation and Parquet verification succeeded.
+
+### Future chronological evaluation and multi-step forecasting
+
+The generated feature rows describe a one-day-ahead information boundary, assuming all historical observations through `t − 1` are available. For a later horizon with fixed forecast origin, the actual sales on intervening future dates are unavailable. Recursive predictions, direct horizon-specific features or another explicitly origin-aware strategy will be necessary. Rolling and expanding historical features must also be updated from data available at the origin or from appropriately identified model predictions under that chosen strategy. Observed price lags are usable only when their observation dates fall within the origin's known information; future prices and future event/SNAP calendars require explicit availability contracts.
+
+The artifact retains warm-up and missing values for the subsequent chronological splitting phase to handle explicitly. It uses no global fitted statistics, scaling, imputation or target encoding. The next phase must preserve chronology and choose feature columns using their availability classifications, fitting transformations only to the appropriate training history. Model training and final evaluation remain deferred. The observations represent fulfilled sales, with stockouts, lost sales and unconstrained demand unobserved. This phase made no production application or inventory changes.
+
+## Phase 6.5 — Temporal splitting and leakage-safe preprocessing
+
+### Expanding-window validation
+
+A chronological backtest reproduces the information boundary under which a forecast would have been issued. Random row splitting can place later observations of the same series in a training set and let temporal patterns or derived features inform earlier predictions. Each expanding fold here trains from the first development date through its inclusive forecast origin, then evaluates the next 28 calendar days from that single origin. Later folds extend their training histories with observations that have become available since the preceding origin. They have disjoint validation windows, and every product/store series uses exactly the same cutoffs.
+
+`ml/m5/backtest.py` reuses the verified Phase 6.4 feature manifest and Phase 6.2 development loader. It checks the causal feature artifact identity, declared path, checksum, configuration, schema, counts and column missingness. It also verifies that every original source identifier, date and target matches the prepared development table exactly. The split logic requires complete common series/date coverage, unique contiguous series blocks, ascending identifier order and validation-source identifiers through at most `d_1913`. The evaluation partition remains separate and unread.
+
+The actual 20-series subset covers 2011-01-29 through 2016-04-24. All three proposed folds were verified against this history.
+
+| Fold | Training through | Forecast origin | Validation days | Validation dates (inclusive) | Training rows | Validation targets |
+| --- | --- | --- | --- | --- | ---: | ---: |
+| 1 | `d_1829` | 2016-01-31 | `d_1830`–`d_1857` | 2016-02-01 – 2016-02-28 | 36,580 | 560 |
+| 2 | `d_1857` | 2016-02-28 | `d_1858`–`d_1885` | 2016-02-29 – 2016-03-27 | 37,140 | 560 |
+| 3 | `d_1885` | 2016-03-27 | `d_1886`–`d_1913` | 2016-03-28 – 2016-04-24 | 37,700 | 560 |
+
+Each training period starts on `d_1` (2011-01-29). The origin is defined as the end of the recorded origin day, when the history through that day is assumed available. The horizon starts the following date and includes steps 1–28. Each validation window contains 28 labels for every one of the 20 series, giving 1,680 unique validation series/date keys across 84 days. Training windows intentionally overlap, and earlier validation observations become eligible for training only once a later origin makes them historical. Fold 3 accounts for all 38,260 development rows between training and validation. The final 28-day evaluation holdout remains beyond the development boundary.
+
+### Fixed forecast origin and availability policy
+
+Phase 6.4 generated causal features for individual observation dates, suitable for one-step information availability. For example, `lag_1` at date `t` uses recorded sales on `t − 1`. When forecasting 28 dates from origin `o`, the realized sales at `o + 6` are unavailable when issuing the step-7 forecast. Using the precomputed `lag_1` at step 7 would leak the sixth validation target. Similar leakage can arise through rolling statistics, expanding intermittency summaries and realized price lags.
+
+The new model-facing interface constructs 28-step inputs using only the selected historical rows and calendar dates generated directly from the origin and horizon. It does not consult the validation rows to construct its features. The contract records the following availability policies for every source and generated field.
+
+| Information | Fixed-origin availability |
+| --- | --- |
+| Training targets and one-step historical sales features | History through the origin only; retain original quantities and earlier causal features |
+| Validation targets | Separate scoring labels keyed by series, origin, target date and horizon step |
+| Deterministic date fields | Generate weekday, day of month, month, ISO week and weekend directly from forecast dates |
+| Calendar event and SNAP schedules | Historical values retained; future schedule requires evidence of publication or availability at the origin |
+| Previously observed selling prices | Historical price lags, changes and missing indicators retained through origin; future realized price fields unavailable |
+| Static product/store metadata | Fit the identity mapping on training rows only; use that mapping to populate future inputs |
+| Source identifiers | Retain in original features for provenance; the model interface uses explicit series and date keys |
+
+The preprocessor accepts an exact calendar-input schema and verifies every value against origin-derived dates. It rejects extra target, lag, rolling, intermittency, price or unverified schedule fields even when a caller tries to append them explicitly. Prediction output is checked again against its exact schema, series identity, origin and horizon dates. The conservative uniform prediction policy keeps every precomputed future historical-sales or price feature outside the 28-step prediction table, including features that a later model strategy might be able to construct safely for individual early steps. This prevents accidentally treating an ordinary one-step feature row as a fixed-origin model input.
+
+M5's recorded calendar contains event and SNAP indicators but does not establish their origin-specific publication history. The default future input therefore contains deterministic date features only, while historical event and SNAP values remain available as context. Any future known-ahead covariate must enter through a separate origin-dated schedule with an explicit series/target-date key, immutable source and version, and verified availability date at or before the forecast origin. The manifest records this contract and an empty optional known-ahead covariate list. Realized prices do not qualify as known-ahead price plans. No schedule availability is inferred from retrospectively recorded values.
+
+### Model input contract and training-only preprocessing
+
+`prepare_forecast_inputs` returns a `ForecastInputs` instance for one fold, with the following independent pieces:
+
+- `history_inputs` contains 45 columns, including series/date keys, static identifiers and Phase 6.4 historical features. Historical rows end at the forecast origin. The target and provenance-only fields are excluded from this table.
+- `history_targets` contains the same ordered `series_id` and `date` keys plus the original exact Int64 `units_sold` labels. These are the observed sales available by the origin.
+- `prediction_inputs` contains 14 typed columns: series identifier; original item, store, category, department and state identifiers from the training identity map; `forecast_origin` and target `date` (Date32); `horizon_step` (Int8); and the five deterministic calendar fields. Each series has exactly 28 ordered future dates. The object also carries the fold definition, fitted preprocessing contract and feature schema version 1.
+- `prepare_validation_targets` is a separate function returning a scoring table of `series_id`, `forecast_origin`, `date`, `horizon_step` and Int64 `units_sold`. Its keys align exactly with `prediction_inputs`. This table is supplied only during later evaluation, after predictions have been generated.
+
+The training selection is materialized from the exact fold row ranges, which also prevents historical table buffers from containing unselected later observations. Row ranges are stored as zero-based, start-inclusive and stop-exclusive positions in the verified feature Parquet's series/date order. No duplicated training, validation or forecast data tables are written to disk. The reusable API regenerates them as needed.
+
+For this phase, the genuinely needed preprocessing is a fold-scoped identity and schema contract. `FoldPreprocessor.fit` accepts only training inputs with exact fold keys. It checks consistent static metadata for each series and records training-only missing-value counts. Its prediction transformation populates static fields exclusively from the fitted history and validates the origin-generated calendar. Numeric and categorical values use their original types; categorical identifiers remain unchanged strings. Null features and the historical missing-price indicator remain intact. No rows are dropped, no prices are filled, and no scaler, encoder or imputer is fitted. This makes the absence of learned transformations explicit in each fold's manifest. If a future model needs one, its fitting must occur independently inside that fold using eligible training data only. Missing target labels, where present in later datasets, remain null and must be handled explicitly during model fitting or scoring. Genuine zero targets remain zero. The actual development dataset has complete targets.
+
+For future direct multi-horizon models, the history and origin-date/horizon keys provide an appropriate starting contract for constructing horizon-specific training examples. For future recursive models, predictions can update lag or rolling state without introducing intervening realized validation outcomes. Historical price lags in the history table retain their Phase 6.4 one-day availability semantics. They are not automatically advanced into the forecast period. Multi-step model architecture, horizon-specific feature construction and recursive state updates remain deferred to the modeling phase.
+
+The programmatic interface can be used without materializing copied fold datasets:
+
+```python
+from ml.m5.backtest import (
+    DEFAULT_PREPARED, DEFAULT_FEATURES, load_verified_features,
+    generate_folds, prepare_forecast_inputs, prepare_validation_targets,
+)
+
+features, config, provenance = load_verified_features(DEFAULT_PREPARED, DEFAULT_FEATURES)
+fold = generate_folds(features)[0]
+forecast = prepare_forecast_inputs(features, fold, config)
+# Future forecasting code receives forecast, which contains training history
+# and safe forecast-date inputs. The following label table is for scoring only.
+scoring_targets = prepare_validation_targets(features, fold)
+```
+
+### Evaluation contract
+
+Future forecasts must be joined to separate evaluation labels using the full `(series_id, forecast_origin, date, horizon_step)` key. Evaluate by series, horizon and pooled observation counts, report missing-label coverage, and compare model results only over consistent evaluation rows. Let `y` be observed units sold and `ŷ` be forecast units. The manifest contains metric definitions and undefined-denominator policies, with no computed model scores.
+
+| Metric | Definition | Units / boundary |
+| --- | --- | --- |
+| MAE | Mean of `abs(ŷ − y)` | Units sold |
+| RMSE | Square root of mean squared error | Units sold |
+| WAPE | `sum(abs(ŷ − y)) / sum(y)` | Fraction (multiply by 100 to express percent); null for zero total actual sales, report absolute error and counts |
+| Forecast bias | Mean of `ŷ − y` | Units sold; positive indicates overforecast and negative underforecast |
+| Optional MASE | Validation MAE divided by the training-only seasonal-naive mean absolute difference | Dimensionless; null if scale is unavailable or zero |
+
+For optional MASE, the scale is calculated independently for each fold and series as the mean of `abs(y[t] − y[t−7])` over valid seven-calendar-day pairs in the training period, both observed by the forecast origin. Missing pairs are excluded; no valid pairs or a zero denominator makes the metric undefined. Any aggregate MASE must report the valid-series count. Zero-sales labels are valid MAE, RMSE and bias observations, and their contribution to WAPE is handled via the aggregate denominator. This avoids MAPE's per-observation division by zero. Metric evaluation, predictions and model performance measurement are deferred until there are real forecast outputs to score. The target is observed fulfilled sales, with stockout-censored unconstrained demand requiring separate evidence.
+
+### Reproduction and generated artifacts
+
+From the repository root using the existing isolated pinned ML environment:
+
+```bash
+ml/.venv/bin/python -m ml.m5.backtest \
+  --prepared-dir data/processed/m5-prepared \
+  --feature-dir data/processed/m5-features \
+  --output-dir data/processed/m5-backtest
+ml/.venv/bin/python -m pytest ml/tests -q -W error::FutureWarning
+ml/.venv/bin/python -m pip check
+```
+
+The Git-excluded output consists of [folds.json](../data/processed/m5-backtest/folds.json), containing the three fold definitions, row ranges and training-only preprocessing reports, and [manifest.json](../data/processed/m5-backtest/manifest.json), containing schema version 1, processing version `m5-fixed-origin-backtest-v1`, checksums of the original development and feature artifacts and both input manifests, feature schema and availability rules, the explicit forecast input/scoring schemas, evaluation definitions, horizon, configuration and output checksum. The original development and feature Parquet files remain the single source of data. The two JSON files are staged before publication and the inputs rehashed. Repeating the command accepts byte-identical output; incompatible existing output fails rather than being overwritten. No additional dependencies were added.
+
+### Actual verification and resource usage
+
+All three actual folds were validated against independent date filters of the prepared development frame. Every selected training and validation label matched the original series/date key and quantity. The three validation windows contain 276, 268 and 268 genuine zero targets respectively, with all 1,680 target rows present and distinct. All prediction keys, 28-step horizons, date-derived calendar fields and training-only identity mappings matched the required contract. The history table contains 45 columns, and the prediction table contains 14 columns. The actual source contains 20 series in every fold.
+
+Adversarial tests also recomputed the actual Phase 6.4 features after replacing all post-origin sales, selling prices and event/SNAP observations within the development history. For each of the three origins and all 20 series, the altered realized validation lags and labels changed, while the entire model-facing historical input/target tables, training-only preprocessing contract and forecast-date input table were identical. This demonstrates fixed-origin isolation even when the precomputed validation `lag_1` at step 7 depends on modified realized step-6 sales. The changes were in memory only. The original source and feature files were retained unchanged.
+
+The complete regression suite passed **92 ML tests**, including the 65 previous tests and 27 new temporal validation and preprocessing regressions, with `FutureWarning` treated as an error. They cover exact phases of the expanding folds, date and series alignment, range and horizon bounds, disjoint training/validation ranges, preservation of integer/zero/missing labels, guarded calendar and identity contracts, rejection of post-origin sales and unproven prices or schedules, training-only fitting, validation-label perturbation, deterministic output and development-only file access including checks against a holdout alias.
+
+| Measurement on local macOS arm64 | First run | Repeat run |
+| --- | ---: | ---: |
+| End-to-end CLI time | 0.681 s | 0.657 s |
+| Peak process RSS | 193.98 MiB | 196.75 MiB |
+| Fold definitions file | 20,591 bytes | 20,591 bytes |
+| Backtest manifest | 35,113 bytes | 35,113 bytes |
+
+Both output files reproduced byte-identically across fresh processes, totaling 55,704 bytes with no duplicated Parquet data. The measured CLI includes Python startup/imports, verification, model-input contract checks, JSON generation, fingerprints and publication. Peak RSS includes the loaded development/feature tables and per-fold selected rows. The independent adversarial validation is a separate check and is excluded from these measurements. Full-population and larger-subset resource usage are unmeasured.
+
+All five raw CSVs, both original prepared Parquet partitions, the prepared manifest, the feature Parquet and feature manifest matched by file size, inode, modification time and metadata change time before and after generation. The four raw files without holdout target values were rehashed against the existing preprocessing manifest; the development Parquet, prepared manifest, feature Parquet and feature manifest also had matching SHA-256 fingerprints. The raw evaluation CSV and processed holdout were verified using metadata only, preserving the restriction against reading evaluation sales. Git exclusions cover all source and generated artifacts. Dependency consistency, Git diff checks and the full ML regression suite succeeded. Existing PyArrow sandbox hardware-information warnings remain and did not affect the checks.
+
+Phase 6.5 prepares reproducible chronological validation and origin-bound preprocessing for the selected 20-series research subset. Event/SNAP and possible future price schedules still require origin-dated evidence; multi-step strategy selection, actual forecast models and scoring remain later work. No production application, database or inventory data was changed.
+
+## Phase 6.6 — End-to-end development pipeline and final audit
+
+### Integrated lineage and execution
+
+`ml/m5/pipeline.py` orchestrates the existing inspector, preprocessing, feature engineering and temporal backtest functions in dependency order. EDA remains an optional reporting stage. The research workflow now has an explicit development-only allowlist consisting of `sales_train_validation.csv`, `calendar.csv` and `sell_prices.csv`. Missing required files, symbolic aliases and aliases of the evaluation source are rejected before reading their contents. The source evaluation CSV and processed evaluation holdout stay sealed. The submission template is also excluded from pipeline inspection. The earlier full-source inspector and preprocessing interfaces remain available for the historical acquisition procedure; current modeling work should use this development-only pipeline.
+
+```mermaid
+flowchart TD
+    R[Official validation sales, calendar and prices] --> I[Development inspection and source SHA-256]
+    P[Existing Phase 6.1 reference report] --> I
+    I --> C[Cohort selection from identifiers and metadata]
+    C --> N[Verified development Parquet and manifest]
+    N --> F[38 causal features and manifest]
+    N --> E[Optional EDA report and charts]
+    F --> B[Three expanding-window fold definitions]
+    B --> V[Origin-safe history, prediction and scoring contracts]
+    V --> M[Atomic pipeline bundle and lineage manifest]
+    E --> M
+    H[Sealed evaluation sales and holdout]:::sealed
+    classDef sealed stroke:#a3a3a3,stroke-dasharray:5 3
+```
+
+The new inspection mode validates only the three allowlisted source files using the previously implemented bounded chunk scans. Its report is deterministic, with source acquisition information, software versions, processing settings and excluded filenames; the inspection timestamp is null so a repeated run yields identical bytes. The original historical inspection report retains its original timestamp and source fingerprints. The recommended reference check compares the three current development source fingerprints and sizes to that Phase 6.1 report before processing. The legacy report is used for acquisition provenance and fingerprints, without revisiting evaluation statistics or reading evaluation sales. The new output contains only the prepared development partition. All original source data, earlier development artifacts and the separately prepared holdout are preserved.
+
+The orchestrator checks inspection, preprocessing, feature and backtest schema versions and declared scopes, selection identity and configuration, source-to-artifact checksums, feature definitions and fixed-origin availability annotations, preservation of source counts and targets, and temporal fold counts. The Phase 6.3 development loader now also validates the declared preprocessing schema and rejects a manifest path alias. Each stage retains its existing typed schema, source checks, read-back validation and feature/target separation. The final bundle records input file sizes and hashes, selected series, cohort characteristics, processing configuration, acquisition provenance, generated feature count, fold summaries and the SHA-256 and byte size of every output file. The original development, causal feature and fold checksums and manifests are additionally tied together by the stage manifests.
+
+The complete run is generated in a temporary sibling directory and atomically published only after verification and a final recheck of the three source fingerprints. Identical configurations are regenerated on repeat execution and compared against the existing manifest and every generated artifact fingerprint. Incompatible parameters, incorrect input fingerprints, malformed manifests, missing files, unexpected files, checksum differences and partial output directories cause a failure; existing artifacts remain intact. The pipeline writes no duplicate training/validation Parquet files. Optional EDA reuses the existing reporting function and is captured as part of the bundle when enabled. Generated staging directories are automatically removed after failure.
+
+### Reproduction commands and frozen cohorts
+
+From the repository root, use the previously verified Python 3.14.2 research environment and pinned dependencies. No new packages were introduced.
+
+```bash
+ml/.venv/bin/python -m pip install -r ml/requirements.txt
+ml/.venv/bin/python -m ml.m5.pipeline --cohort lightweight --reference-inspection data/reports/m5-inspection.json
+ml/.venv/bin/python -m ml.m5.pipeline --cohort diverse --series-count 100 --seed 0 --reference-inspection data/reports/m5-inspection.json
+ml/.venv/bin/python -m pytest ml/tests -q -W error::FutureWarning
+ml/.venv/bin/python -m pip check
+```
+
+The default output roots are `data/processed/m5-pipeline-lightweight/` and `data/processed/m5-pipeline-diverse/`. Both contain `inspection.json`, `prepared/development/sales.parquet`, `prepared/manifest.json`, `features/features.parquet`, `features/manifest.json`, `backtest/folds.json`, `backtest/manifest.json` and the root `manifest.json`. Provide `--data-dir`, `--output-dir`, `--series-count`, `--seed`, `--sales-chunk-rows`, `--narrow-chunk-rows` or `--batch-series` for configurable runs. A reference inspection from the desired acquisition can be supplied via `--reference-inspection`, and when the acquisition date is known it may be supplied with `--acquired-on`. Use a separate output directory whenever the configuration changes. The reference used in the completed actual runs is the original verified Phase 6.1 report, which records the December 18, 2026 acquisition. Default chunks are 128 sales rows, 50,000 narrow records and eight series per preprocessing row group.
+
+Charts are optional. The prior 20-series EDA report stays intact, and an optional integrated EDA run can be requested in a separate bundle:
+
+```bash
+ml/.venv/bin/python -m ml.m5.pipeline --cohort lightweight --reference-inspection data/reports/m5-inspection.json --eda --output-dir data/processed/m5-pipeline-lightweight-eda
+```
+
+The lightweight cohort retains the original deterministic lexicographic first store (`CA_1`) and its first 20 product identifiers. The independently generated diverse cohort uses `strata-round-robin-sha256-v1`, count 100 and seed 0. It groups all available validation product/store keys by `(store_id, category_id, department_id)` using metadata only. Within each stratum, items are ordered by SHA-256 of seed, store and item identifiers with lexical key tie-breaking. At each allocation, select the nonempty stratum with the fewest prior selections, then the least-represented category, then the least-represented store; the stratum key is the final deterministic tie-breaker. This prioritizes coverage across strata before adding further products, and distributes additional selections across categories and stores. The selected pairs are stored in stable `(store_id, item_id)` order. Neither target values nor future sales outcomes enter the allocation. Preprocessing recomputes the same selection from the normalized validation catalog and verifies it against the inspection report. The selection algorithm fails if the requested exact size exceeds the available series. Both actual cohort configurations and their full selected identities are frozen in the independent root manifests for Phase 7. The original lightweight development Parquet, feature Parquet and fold JSON fingerprints match the newly reproduced lightweight artifacts byte-for-byte; their new development-only lineage manifests are separate.
+
+### Actual cohort characteristics
+
+Both cohorts retain the same 1,913 development days, from 2011-01-29 through 2016-04-24, with no missing target observations or duplicate series/date keys. The diverse cohort has no product/store pair in common with the lightweight cohort in this frozen selection. It covers all ten stores, all three states, all three product categories and seven departments. Its deliberate allocation across categories and stores is designed for diagnostic diversity; the proportions are not estimates of the full M5 population.
+
+| Measure | Lightweight | Diverse diagnostic |
+| --- | ---: | ---: |
+| Product/store series | 20 | 100 |
+| Unique products | 20 | 99 |
+| Stores | 1 | 10 |
+| States | 1 | 3 |
+| Categories | 1 | 3 |
+| Departments | 1 | 7 |
+| Daily observations | 38,260 | 191,300 |
+| Recorded units sold | 76,789 | 170,501 |
+| Recorded zero-sales observations | 21,085 (55.11%) | 137,214 (71.73%) |
+| Missing selling-price observations | 3,738 (9.77%) | 44,695 (23.36%) |
+| Generated features | 38 | 38 |
+
+All missing-selling-price observations in both cohorts have absent weekly price keys; no present price keys with blank values were found. Missing values were retained without imputation. Warm-up missing counts for `lag_28` and the complete 28-day rolling features are 560 for the lightweight cohort and 2,800 for the diverse cohort. Each source and output schema matches the earlier research contract.
+
+The diverse cohort contains exactly ten product/store series in each of `CA_1`–`CA_4`, `TX_1`–`TX_3` and `WI_1`–`WI_3`, yielding state allocations of CA 40, TX 30 and WI 30. The category and department allocation is as follows.
+
+| Category | Department | Series |
+| --- | --- | ---: |
+| FOODS (34) | FOODS_1 | 14 |
+| FOODS (34) | FOODS_2 | 10 |
+| FOODS (34) | FOODS_3 | 10 |
+| HOBBIES (33) | HOBBIES_1 | 18 |
+| HOBBIES (33) | HOBBIES_2 | 15 |
+| HOUSEHOLD (33) | HOUSEHOLD_1 | 18 |
+| HOUSEHOLD (33) | HOUSEHOLD_2 | 15 |
+
+Use the frozen [lightweight manifest](../data/processed/m5-pipeline-lightweight/manifest.json) (SHA-256 `c006945a1a2c547360b1907c00299980355f6d918d10afb50308d66fbde7601d`) and [diverse manifest](../data/processed/m5-pipeline-diverse/manifest.json) (SHA-256 `885f8f9cacdb95055e318e8c24817784fd284954d740f7b7648d1b4bbc5e1d14`) to identify these datasets in later comparisons. Changing sampling parameters or selected identities creates a different research cohort and requires a distinct manifest and separately labeled results. Do not modify these frozen selections after observing model results.
+
+### Actual independent data and leakage verification
+
+For the diverse cohort, an independent read of the selected validation CSV rows matched all 191,300 original sales quantities and product/store identifiers to the normalized Parquet. A separate lookup of the raw calendar file and selected weekly selling-price records matched all 191,300 dated joins, including event status, state-specific SNAP flags, exact decimal prices and absent price keys. Input and output counts, unique series/date keys, sequence completeness and original zeros were verified. The same source schema is used across both cohorts.
+
+Independent NumPy lag and sliding-window calculations matched all 4,208,600 lag and rolling feature cells across the 100 series, including exact integer and null values and floating-point statistics. The maximum absolute sample standard deviation difference was approximately 1.11 × 10⁻¹² units. The relevant state SNAP and previous-day price features also matched the independent calculations. For every diverse series, feature generation using only its first 1,829 days matched the equivalent full-history prefix exactly. Replacing all later sales and recorded prices in memory also left that prefix unchanged, which verifies chronology and cross-series isolation. The diverse data contains 100 feature row groups, each representing one product/store series. The original lightweight lineage was verified separately against its existing inspection, preprocessing, feature and backtest manifests.
+
+The three expanding-window definitions are shared across both cohorts:
+
+| Fold | Origin | Validation dates | Lightweight train / validation | Diverse train / validation |
+| --- | --- | --- | ---: | ---: |
+| 1 | `d_1829`, 2016-01-31 | 2016-02-01 – 2016-02-28 | 36,580 / 560 | 182,900 / 2,800 |
+| 2 | `d_1857`, 2016-02-28 | 2016-02-29 – 2016-03-27 | 37,140 / 560 | 185,700 / 2,800 |
+| 3 | `d_1885`, 2016-03-27 | 2016-03-28 – 2016-04-24 | 37,700 / 560 | 188,500 / 2,800 |
+
+The model inputs expose exactly 28 steps per series, with 1,680 distinct lightweight and 8,400 distinct diverse validation label keys across the folds. For all three diverse origins, an adversarial modification of the post-origin realized sales and precomputed sales lags produced changed scoring labels while leaving training inputs, training targets, fitted identity data and prediction inputs identical. That is in addition to the per-series recomputation and prefix checks and the earlier Phase 6.5 full-data verification across the lightweight cohort. The guarded `FoldPreprocessor` continues to reject future sales-derived, realized-price and unverified event or SNAP fields. It materializes only eligible historical rows and constructs deterministic calendar values separately from validation targets. No evaluation sales were read.
+
+### Fixed Phase 7 evaluation protocol
+
+The frozen cohort manifests, causal feature schema version 1, fold definitions and fixed-origin interface identify the evaluation inputs for future modeling. Follow the same protocol for every compared model:
+
+1. Use the three listed expanding training windows and identical 28-day validation windows for each chosen cohort. Each origin is at the end of its recorded date. Use only observations through that origin, and fit any model-specific learned transformation within that fold. Preserve the original features, targets, zero quantities and missing values. The already implemented preprocessing retains the original numeric and categorical representations.
+2. Supply `prepare_forecast_inputs` with the verified feature artifact and fold definition. Its training inputs and historical labels end at the origin, and its future inputs include product/store metadata from training, target date, deterministic date-based calendar fields, forecast origin and horizon step. Use the same information availability for each model. Future event/SNAP schedules and known-ahead prices require separately versioned provenance proving availability at or before the origin. Their retrospectively realized values remain outside prediction inputs.
+3. Implement a direct-horizon or recursive forecasting approach in the later modeling phase. For a recursive implementation, update future lag, rolling and intermittency state using generated predictions, with the original observed history available only through the origin. For direct horizon estimation, construct each training example using its own eligible origin history and dated target. Never advance validation sales or prices into features during prediction. The Phase 6.4 per-date lag artifact alone cannot serve as a fixed-origin future feature matrix.
+4. After genuine model predictions exist, align them to the separate `prepare_validation_targets` table by `(series_id, forecast_origin, date, horizon_step)`. Verify one prediction per expected key and comparable coverage. Evaluate the MAE, RMSE, WAPE and signed mean forecast bias definitions from [Phase 6.5](#evaluation-contract). Report both per-series and pooled aggregate results and per-horizon/fold coverage. WAPE is undefined when summed actual units are zero; report absolute errors, null metric and sample counts explicitly. Optional MASE uses each series' training-only mean absolute seven-day seasonal-naive difference for its own fold, excluding missing pairs; if that scale is unavailable or zero, report null and valid-series counts.
+5. Label results with `lightweight` or `diverse`, the exact source and pipeline manifest fingerprints, the selected series identities, model/configuration version, fold origin and horizon. Compare models on the same cohort and rows with the same eligibility and information boundary. The lightweight cohort supports inexpensive iterative research; the deliberately stratified diagnostic cohort exposes a broader assortment of intermittency, category/store effects and missing-price coverage. Differences between their scores describe different evaluation populations and require separate interpretation; do not merge the scores into an unqualified population-wide performance claim.
+6. Keep the final 28-day evaluation holdout sealed throughout feature development, training/validation and model selection. It is reserved for later evaluation once model selection is complete, using only information available at that final origin. No final holdout metrics or predictions have been produced in Phase 6.
+
+### Resource usage and reproducibility
+
+Both actual integrated pipelines ran twice and reproduced all eight artifacts per bundle byte-for-byte. Local timings were measured in fresh Python CLI processes and include source fingerprint checks, raw inspection, preprocessing, features, folds, validation and publication. The optional EDA stage was not invoked for these actual measurements. The existing complete EDA report remains available and the optional integrated reporting path passed synthetic execution tests. Independent acceptance verification is reported separately from the measured pipeline runs.
+
+| Measure | Lightweight first | Lightweight repeat | Diverse first | Diverse repeat |
+| --- | ---: | ---: | ---: | ---: |
+| Execution time | 27.732 s | 27.474 s | 30.936 s | 31.520 s |
+| Peak process RSS | 354.39 MiB | 329.38 MiB | 597.23 MiB | 569.56 MiB |
+| Development Parquet | 176,148 bytes | 176,148 bytes | 821,557 bytes | 821,557 bytes |
+| Feature Parquet | 1,628,904 bytes | 1,628,904 bytes | 6,590,661 bytes | 6,590,661 bytes |
+| Complete bundle | 2,003,360 bytes | 2,003,360 bytes | 7,701,108 bytes | 7,701,108 bytes |
+
+The measurements reflect local macOS arm64 execution, including Python, pandas and PyArrow residency, cached file access and ambient system activity. The wide development sales and prices are scanned in bounded chunks; only the selected cohort is reshaped and materialized. The feature pipeline writes a series at a time. The backtest loader verifies the selected development and feature tables and selects per-fold historical rows. Full-population processing and model training resource usage are unmeasured. Existing PyArrow macOS sandbox hardware-information warnings remain, with all pipeline and data correctness checks passing.
+
+Before and after the actual diverse execution and both repeat runs, file size, inode, modification time and metadata change time matched for all 37 original source and earlier research artifact files checked. SHA-256 fingerprints also matched for 35 of those files, including the four raw files without evaluation targets, the original inspection, development and feature artifacts, fold definitions and EDA outputs. The two exceptions were the raw evaluation CSV and the processed holdout Parquet, verified solely by filesystem metadata so their sales bytes remained unread. The original lightweight Parquet and folds digests also exactly match the equivalent newly generated files. All 16 new bundle files passed manifest checksum verification, and all 53 actual raw and generated files checked are excluded by Git.
+
+### Data security, licensing and future datasets workspace
+
+The official source provenance and [competition research-use restrictions](https://www.kaggle.com/c/m5-forecasting-accuracy/rules) remain documented in the acquisition section. M5 is a private noncommercial research dataset under the accepted competition rules. Any future broader distribution or commercial use requires applicable permission. The original source and both processed bundles remain in ignored local directories, separate from operational data. They are neither production inventory records nor evidence of current stock or unmet demand.
+
+The scoped static security audit checked tracked paths and relevant Git history paths, credential ignore rules, tracked-file patterns for long secret/JWT/private key identifiers, the production FastAPI router registrations, the inventory proxy and application references to research paths. The tracked data/history paths contain placeholders only; no actual M5 files, generated tables or Kaggle credentials were found there. Environment files, local credentials, research virtual environments and artifacts are ignored. No literal matching credential patterns were found in the tracked content scanned, with token values excluded from the audit output. The API includes system, catalog, stock movement, purchase and dashboard routes, with no dataset routes or research static-file mount. The API Docker build context is `./backend` and the runtime copies the application and migrations only. The PostgreSQL mount is the existing operational data volume. No M5 paths are exposed by the inspected production routes or frontend source. This is a scoped repository and configuration check, with no production database access, deployment or credential rotation.
+
+Future Datasets workspace functionality must preserve the research/operational boundary and the [data science handoff](ARCHITECTURE.md#data-science-handoff). A future authorized dataset record should carry its workspace, source and license, immutable version and content fingerprint, file/schema validation and completeness information, date coverage and timezone, source product/location identifiers, explicit product mapping version, quantities and base units, observation cutoffs, feature availability and evaluation definitions. Authenticated, workspace-scoped metadata and access policies will be required before exposing any real dataset content. Dated sales, inventory movement and availability records must retain their distinct meanings. M5 files and their derived tables must retain the competition's research-access limitations. No production dataset upload, import or raw-data route was introduced.
+
+### Final verification and handoff
+
+All **100 ML regression tests** passed, including the previous 92 and eight focused pipeline integration tests, with `FutureWarning` treated as an error. The tests include deterministic stratification and category/store/department coverage, matching lightweight/diverse schemas, development-only file-access guards with invalid evaluation sentinels, alias rejection, raw source integrity, reference checksum and selection mismatches, incompatible preprocessing versions, corrupted or missing output artifacts, idempotent reruns, atomic failure cleanup, optional EDA generation and fixed-origin adversarial input checks. The actual two-cohort runs, independent raw quantity and calendar/price checks, all-series causal feature checks and three-fold adversarial checks completed successfully. Dependency consistency, actual artifact Git exclusions and Git diff checks passed. No operational application functionality changed.
+
+Phase 6 now provides two reproducible, frozen private research cohorts, typed preserved observations, causal features, explicit information availability and reusable chronological fold and scoring contracts. The next modeling phase has a defined evaluation protocol. Model-specific feature construction, future known-ahead schedule provenance, model training, hyperparameter tuning, genuine forecast results, broader population evaluation and final holdout scoring remain future work.

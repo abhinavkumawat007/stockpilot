@@ -242,9 +242,71 @@ Phase 4 is closed. Hosted account checks, Firefox coverage and manual screen-rea
 
 Phase 5 implementation and isolated verification are closed. Real-account acceptance and deployment-specific security review remain pending.
 
+## 6. Data science pipeline and chronological feature preparation
+
+### 6.1 Dataset acquisition and initial inspection
+
+- [x] Reviewed the existing data science handoff and verified the [official M5 Accuracy source, file listing and applicable data-use rules](docs/DATA_SCIENCE.md#acquisition-and-permitted-use). The intended use is isolated noncommercial research.
+- [x] Created and verified the pinned, isolated ML environment in `ml/.venv` with Python 3.14.2, pandas, NumPy and pytest. Production service dependencies are unaffected.
+- [x] Implemented read-only CSV discovery, structural validation, chunked quality inspection, calendar and price key coverage, acquisition metadata, SHA-256 fingerprints and deterministic wide-series selection. Documented storage conventions and verified Git exclusions.
+- [x] Passed all 14 focused synthetic-fixture tests. Verified bounded chunk access on a separate synthetic wide-data fixture and recorded its [memory measurements](docs/DATA_SCIENCE.md#memory-considerations).
+- [x] Confirmed acquisition of the five official M5 CSVs on December 18, 2026. Verified all ZIP member CRCs, byte lengths and SHA-256 fingerprints against the extracted raw files and the [actual inspection report](data/reports/m5-inspection.json).
+- [x] Completed [actual data inspection](docs/DATA_SCIENCE.md#actual-inspection--december-18-2026). Verified 30,490 distinct product/store series, 1,913 validation days, 1,941 evaluation days, 6,841,121 weekly price records, complete calendar mapping and identical overlapping sales observations. Documented observed zeros, calendar event blanks and the 1,757,059 absent historical price keys. Zero positive sales observations lacked a corresponding weekly price key.
+- [x] Repeated actual-data inspection with smaller chunks and verified identical substantive statistics, fingerprints and the 20-series selection. Actual peak RSS was 400.91 MiB using defaults and 260.12 MiB with smaller chunks. The selected wide rows retained all 1,913 chronological days. All 14 focused tests passed again, and Git exclusions cover the actual raw files and generated report.
+
+**Phase 6.1 is closed.** Official dataset acquisition, initial inspection and acceptance checks are complete. Subsequent data preparation and feature engineering are deferred.
+
+### 6.2 Data cleaning and validation
+
+- [x] Reused the verified Phase 6.1 fingerprints and deterministic subset. Added strict integer, identifier, calendar, event, SNAP and decimal-price normalization. Validated source hierarchy, unique keys and calendar coverage, with missing prices and observed zero sales preserved.
+- [x] Implemented bounded wide-to-long processing, a temporary keyed price lookup and read-back join and quantity verification. Stored typed, Zstandard-compressed Parquet development and holdout partitions with an immutable-source provenance manifest. Added only pinned PyArrow to the research environment.
+- [x] Preserved exactly 38,260 development records (20 series × 1,913 days, through `d_1913`) and 560 separate holdout records (`d_1914`–`d_1941`). Validated and excluded all 38,260 overlapping evaluation cells. Independent many-to-one joins against the raw subset matched every stored field and quantity.
+- [x] Verified deterministic byte-identical Parquet and manifest checksums on repeat execution. A 100-series actual-data run also passed with 191,300 development and 2,800 holdout records. Default preprocessing measured 9.957 s and 159.98 MiB peak RSS; the two data artifacts total 194,894 bytes. [Actual measurements and limitations](docs/DATA_SCIENCE.md#phase-62--cleaning-normalization-and-validation) and the [local manifest](data/processed/m5-prepared/manifest.json) record the results.
+- [x] Passed all 35 ML tests and dependency consistency checks. Verified unchanged raw fingerprints, Git exclusions for the generated files and documented reproducible execution. Inventory data and production services are unaffected.
+
+**Phase 6.2 is closed.** Data normalization and validation are complete. Feature engineering, model-fitting splits and model training remain deferred.
+
+### 6.3 Exploratory data analysis
+
+- [x] Implemented a development-only EDA loader and reproducible CLI with explicit validation-history boundaries, typed schema and checksum verification. Reused the 20-series development artifact through `d_1913`; no raw or holdout sales bytes were read for EDA.
+- [x] Calculated and documented [actual sales distributions, concentration, seasonality, intermittency, price and calendar associations](docs/DATA_SCIENCE.md#phase-63--exploratory-data-analysis). The 38,260 observations contain 76,789 units sold, 55.11% recorded zero sales and 9.77% missing prices. Marked partial weeks and months and retained all valid sales spikes.
+- [x] Generated 14 statistical CSV tables, nine visually reviewed charts and the [local report](data/reports/m5-eda/summary.json). Added the output-free educational [EDA notebook](ml/notebooks/m5-eda.ipynb) and verified all seven code cells through a local Jupyter kernel. Pinned Matplotlib in the research environment and Jupyter dependencies in a separate optional requirements file.
+- [x] Passed all 47 ML tests, with 12 additional synthetic EDA tests, dependency consistency and source-integrity checks. Verified all 24 report files reproduced byte-identically. The initial run took 13.06 s and 248.36 MiB peak RSS; a cached repeat took 1.43 s and 246.47 MiB. Generated output totals 1,384,017 bytes. Verified unchanged raw and processed file metadata, development and manifest hashes, and Git exclusions.
+- [x] Documented subset limitations, exact reproduction commands, sales versus unconstrained demand, missingness and association limits, and implications for future chronological evaluation and baseline selection.
+
+**Phase 6.3 is closed.** Development-only exploratory analysis and verification are complete. The evaluation holdout remains untouched. Feature engineering, model-fitting splits and model training remain deferred.
+
+### 6.4 Leakage-safe time-series feature engineering
+
+- [x] Implemented a development-only [feature pipeline and typed contracts](docs/DATA_SCIENCE.md#phase-64--leakage-safe-time-series-features), reusing the verified loader and Parquet schema. Built 38 generated features (48 total columns) covering known calendar fields, exact day-based sales lags, shifted rolling windows, expanding intermittent-sales history and strictly historical price observations. Preserved genuine zeros, explicit nulls and warm-up rows.
+- [x] Generated the [feature artifact and deterministic manifest](data/processed/m5-features/manifest.json) for all 38,260 original observations, 20 series and 76,789 units sold. Independently verified all 1,453,880 feature cells, original target values, unique series/date keys, chronological alignment and exact missing-value coverage. Passed current-target, future-value and prefix-only leakage checks on every actual series.
+- [x] Passed all 65 ML tests (18 new synthetic feature regressions), treating `FutureWarning` as an error. Verified byte-identical Parquet and manifest on repeat runs, Git exclusions, dependency consistency and Git diff checks. Verified all original source metadata and six source hashes, keeping raw evaluation and processed holdout sales bytes unread.
+- [x] Measured default output at 1,628,904 bytes of Parquet plus a 24,111-byte manifest. First and repeat CLI executions took 0.590 s and 0.546 s, using 163.33 MiB and 163.81 MiB peak RSS respectively. No dependencies added. Documented the larger-subset benchmark limitation and information availability requirements for future multi-step forecasting.
+
+**Phase 6.4 is closed.** Causal feature generation and verification are complete. The evaluation holdout remains untouched. Chronological model-fitting splits, fitted preprocessing and model training remain deferred.
+
+### 6.5 Temporal splitting and leakage-safe preprocessing
+
+- [x] Implemented [development-only fixed-origin backtesting](docs/DATA_SCIENCE.md#phase-65--temporal-splitting-and-leakage-safe-preprocessing) with three expanding 28-day folds, origins `d_1829`, `d_1857` and `d_1885`. Verified common calendar cutoffs, exact original targets, all 20 series and 1,680 distinct validation labels. Training counts are 36,580, 37,140 and 37,700, each with 560 validation targets.
+- [x] Defined the origin-safe model input and separate scoring-label contracts, explicit availability classifications and training-only identity preprocessing. Constructed future calendar inputs directly from dates and static identifiers from training; withheld precomputed future sales/price features and unverified event/SNAP schedules. Preserved label integers, warm-up nulls, price missing indicators and original category strings. Documented MAE, RMSE, WAPE, bias and optional training-scaled MASE definitions.
+- [x] Passed all 92 ML tests, including 27 new temporal and leakage regressions, with `FutureWarning` treated as an error. Verified actual folds independently and reproduced identical model inputs for each of the three origins after adversarially recomputing all post-origin development sales, prices and event/SNAP features across all 20 series. Validation labels remain separate and changed in the adversarial checks.
+- [x] Reproduced the [fold definitions](data/processed/m5-backtest/folds.json) and [manifest](data/processed/m5-backtest/manifest.json) byte-identically (55,704 bytes total). First and repeat CLI runs took 0.681 s and 0.657 s, using 193.98 MiB and 196.75 MiB peak RSS. Verified 10 original source files' metadata, eight source checksums, Git exclusions and dependency consistency. Raw evaluation and processed holdout sales bytes remain unread. No dependencies added.
+
+**Phase 6.5 is closed.** Temporal validation and origin-safe preprocessing are complete. Model-specific multi-horizon feature construction, model fitting and final evaluation remain deferred.
+
+### 6.6 End-to-end data pipeline integration and final audit
+
+- [x] Added the [development-only integrated pipeline](docs/DATA_SCIENCE.md#phase-66--end-to-end-development-pipeline-and-final-audit), reusing inspection, preprocessing, causal features and fixed-origin backtests. Validated acquisition fingerprints, stage manifests, versions, schemas, model availability contracts and output checksums; published complete bundles atomically. EDA remains optional. No raw evaluation or processed holdout sales bytes were read.
+- [x] Preserved the original lightweight 20-series cohort and froze a separate [100-series diagnostic cohort](data/processed/m5-pipeline-diverse/manifest.json) using deterministic identifier-only store/category/department stratification (seed 0). The diverse selection covers all ten stores, three states, three categories, seven departments and 99 distinct products. Both cohorts retain all 1,913 development days. The new lightweight development Parquet, feature Parquet and fold definitions exactly reproduce the original digests.
+- [x] Verified all 191,300 diverse development records against selected raw validation sales and independent calendar and price joins, all 4,208,600 lag/rolling cells, all-series prefix/perturbation causality, and 8,400 distinct validation label keys across the three fixed-origin folds. The diverse cohort has 38 generated features, 137,214 recorded zero sales and 44,695 missing prices. All three forecast-origin adversarial checks passed.
+- [x] Reproduced all eight artifacts per cohort byte-identically. Lightweight first/repeat executions measured 27.732/27.474 s and 354.39/329.38 MiB peak RSS; diverse first/repeat measured 30.936/31.520 s and 597.23/569.56 MiB peak RSS. Output bundles total 2,003,360 and 7,701,108 bytes respectively. Verified original source metadata, 35 original checksums, both new bundle manifests and Git exclusions for all 53 actual files.
+- [x] Passed all 100 ML tests (eight additional integration/adversarial tests), dependency consistency and Git diff checks. Reviewed production route registration, application references, build boundary, tracked data paths and credential exclusions. No additions to production functionality or dependencies.
+- [x] Documented [reproduction commands, lineage, fixed cohort and evaluation protocol](docs/DATA_SCIENCE.md#phase-66--end-to-end-development-pipeline-and-final-audit), verified results, resource usage, research-use limitations and future [Datasets workspace contract](docs/ARCHITECTURE.md#phase-6-research-pipeline-and-future-datasets-workspace).
+
+**Phase 6 is closed.** Both research cohorts, their causal feature artifacts, fixed-origin fold definitions and model input contracts are reproducible and verified. The evaluation holdout remains sealed. Model training, hyperparameter selection, genuine model predictions and final holdout evaluation remain deferred to later phases.
+
 ## Later phases
 
-6. Data science pipeline and chronological feature preparation
 7. Machine learning, rolling evaluation and model comparison
 8. Forecasting integration
 9. Smart recommendations and what-if simulator

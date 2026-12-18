@@ -13,8 +13,15 @@ data/raw/*
 !data/raw/.gitkeep
 data/processed/*
 !data/processed/.gitkeep
+data/reports/*
+!data/reports/.gitkeep
 ml/artifacts/*
 !ml/artifacts/.gitkeep
+.ipynb_checkpoints/
+kaggle.json
+.kaggle/
+access_token
+m5-forecasting-accuracy*.zip
 mlruns/
 .next-*-test/
 next-env.d.ts

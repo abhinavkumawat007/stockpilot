@@ -131,6 +131,101 @@ The security and integration audit uses isolated PostgreSQL with locally signed 
 
 The normal development stack was rebuilt with its original volume and credentials. Alembic remains at `0004_purchasing`. See the [security audit and deployment boundaries](docs/ARCHITECTURE.md#phase-57-security-and-integration-audit) and [data science handoff](docs/ARCHITECTURE.md#data-science-handoff).
 
+## M5 local research setup
+
+Phase 6.1 establishes a separate local environment for dataset inspection. Complete the [official M5 acquisition steps](docs/DATA_SCIENCE.md#download-the-official-files) and accept Kaggle's noncommercial research and data-access terms before placing the CSVs in `data/raw/m5-forecasting-accuracy/`. All five CSVs were acquired and verified on December 18, 2026, and Phase 6.1 acceptance checks passed. The inspection code and tests run independently of the inventory API and database.
+
+From the repository root, use the tested Python 3.14.2 research environment. The application backend continues to use its own dependencies.
+
+```bash
+python3 -m venv ml/.venv
+ml/.venv/bin/python -m pip install -r ml/requirements.txt
+ml/.venv/bin/python -m pytest ml/tests -q
+```
+
+The complete **development-only** workflow is now available under [Phase 6.6](#run-the-complete-development-only-research-pipeline). The original acquisition inspection included evaluation observations to establish the sealed holdout. Retain its existing report as the verified source fingerprint reference. Use the integrated development-only command for current research.
+
+The inspector streams wide sales rows and weekly price records, fingerprints local inputs and records deterministic product/store subset selections. See the [data science report](docs/DATA_SCIENCE.md) for provenance, findings, configurable parameters and memory considerations. Raw research files, generated data, reports and research credentials stay outside version control.
+
+### Phase 6.2 preprocessing
+
+The original Phase 6.2 run prepared separate development and holdout files during initial acquisition. Preserve those artifacts. For new cohorts and reproducible development preprocessing, use the Phase 6.6 command below, which inspects only the validation sales, calendar and prices and creates a development partition.
+
+The default 20-series preparation produces `data/processed/m5-prepared/development/sales.parquet` with 38,260 daily observations and `data/processed/m5-prepared/holdout/sales.parquet` with the 560 additional evaluation observations. Future development must load the explicit development file path. Preserve later observations separately until the appropriate evaluation phase. Both files retain typed dates, exact decimal prices, nullable event/price fields and source identifiers. The manifest contains source fingerprints, processing settings, output schema, counts, coverage and output fingerprints.
+
+Repeat the preprocessing command to verify reproducibility against the existing artifacts. Different subsets or processing parameters should use a new output directory. See [Phase 6.2 normalization and validation](docs/DATA_SCIENCE.md#phase-62--cleaning-normalization-and-validation) for actual measurements, detailed validation rules and a configurable larger-subset command.
+
+### Explore the prepared M5 development history
+
+Phase 6.3 analyzes the existing 20-series development Parquet with its verified preprocessing manifest. The command creates descriptive sales, seasonality, intermittency, selling-price and calendar reports and nine charts in the ignored `data/reports/m5-eda/` directory. It leaves the raw sources and evaluation holdout untouched.
+
+```bash
+ml/.venv/bin/python -m pip install -r ml/requirements.txt
+ml/.venv/bin/python -m ml.m5.eda --prepared-dir data/processed/m5-prepared --output-dir data/reports/m5-eda
+ml/.venv/bin/python -m pytest ml/tests -q
+```
+
+For the educational notebook, install the optional pinned Jupyter environment and open an ignored working copy so executed cell outputs stay outside Git.
+
+```bash
+ml/.venv/bin/python -m pip install -r ml/requirements-notebook.txt
+cp ml/notebooks/m5-eda.ipynb data/reports/m5-eda-notebook.ipynb
+ml/.venv/bin/jupyter notebook data/reports/m5-eda-notebook.ipynb --ip=127.0.0.1
+```
+
+See [Phase 6.3 exploratory analysis](docs/DATA_SCIENCE.md#phase-63--exploratory-data-analysis) for verified subset findings, statistical definitions, local charts, reproducibility and performance measurements. The analysis describes observed sales only; forecasting and feature engineering are deferred.
+
+### Generate leakage-safe daily features
+
+Phase 6.4 builds the feature artifact from the verified development Parquet only. It preserves every original target row and includes calendar, prior-day sales lags, trailing rolling statistics, intermittent-sales history and strictly historical price features. Warm-up and unavailable values remain null. The typed manifest specifies each feature's information availability and lookback.
+
+```bash
+ml/.venv/bin/python -m ml.m5.features \
+  --prepared-dir data/processed/m5-prepared \
+  --output-dir data/processed/m5-features
+ml/.venv/bin/python -m pytest ml/tests -q -W error::FutureWarning
+```
+
+The default run creates `data/processed/m5-features/features.parquet` and `manifest.json`, with 38 generated features for all 38,260 development observations. Repeat the command to verify identical output bytes. To configure day-based lag and rolling windows, use `--lags` and `--windows` with a separate output directory. See [Phase 6.4 feature definitions and verification](docs/DATA_SCIENCE.md#phase-64--leakage-safe-time-series-features) for exact formulas, missingness, measurements and multi-step forecasting boundaries.
+
+### Prepare fixed-origin temporal backtests
+
+Phase 6.5 defines three expanding-window, 28-day development-only folds with origins at `d_1829`, `d_1857` and `d_1885`. The pipeline verifies the original development and feature artifacts, retains training observations through each origin, and constructs forecast-date inputs from deterministic calendar fields and training-known static metadata. Validation targets are accessed separately for later scoring. Precomputed future sales lags, rolling statistics, selling prices and unverified schedules are excluded from the prediction inputs.
+
+```bash
+ml/.venv/bin/python -m ml.m5.backtest \
+  --prepared-dir data/processed/m5-prepared \
+  --feature-dir data/processed/m5-features \
+  --output-dir data/processed/m5-backtest
+ml/.venv/bin/python -m pytest ml/tests -q -W error::FutureWarning
+```
+
+The generated `data/processed/m5-backtest/folds.json` contains compact training and validation row ranges and fold-scoped preprocessing information; `manifest.json` records source checksums, availability contracts, schemas, evaluation definitions and output checksum. Each validation window contains 560 targets (20 series × 28 days), and no fold data is duplicated on disk. Repeat the command to verify identical output. See [Phase 6.5 temporal backtesting](docs/DATA_SCIENCE.md#phase-65--temporal-splitting-and-leakage-safe-preprocessing) for the Python model-input interface, metric definitions, actual verification and resource measurements.
+
+### Run the complete development-only research pipeline
+
+Phase 6.6 integrates development inspection, preprocessing, feature engineering and fixed-origin backtest validation. The original 20-series artifacts remain in place; the integrated workflow publishes separate atomic, Git-excluded bundles. The reference inspection verifies the fingerprints of the official acquired development sources.
+
+```bash
+# Original 20-series cohort, independently reproduced
+ml/.venv/bin/python -m ml.m5.pipeline --cohort lightweight --reference-inspection data/reports/m5-inspection.json
+
+# Frozen 100-series stratified diagnostic cohort
+ml/.venv/bin/python -m ml.m5.pipeline --cohort diverse --series-count 100 --seed 0 --reference-inspection data/reports/m5-inspection.json
+
+ml/.venv/bin/python -m pytest ml/tests -q -W error::FutureWarning
+```
+
+The commands generate `data/processed/m5-pipeline-lightweight/` and `data/processed/m5-pipeline-diverse/`. Each includes a source inspection, typed development Parquet, 38 generated features with their manifest, three expanding-window fold definitions and a pipeline lineage manifest. The diverse cohort spans all ten stores, all three categories and seven departments. Both cohorts use identical forecast origins and 28-day horizons. Their model results must be labeled separately.
+
+Re-run the same command to reproduce all output checksums; changed input fingerprints, parameters, missing files or conflicting artifacts fail validation. `--data-dir`, `--output-dir`, `--series-count`, `--seed`, chunk-size options and `--batch-series` allow explicitly configured runs. Use a new output directory for a different configuration. The optional `--eda` flag generates the existing report and charts within a separate bundle; for example:
+
+```bash
+ml/.venv/bin/python -m ml.m5.pipeline --cohort lightweight --reference-inspection data/reports/m5-inspection.json --eda --output-dir data/processed/m5-pipeline-lightweight-eda
+```
+
+The integrated pipeline leaves the evaluation sales files sealed. See [Phase 6.6 pipeline audit and handoff](docs/DATA_SCIENCE.md#phase-66--end-to-end-development-pipeline-and-final-audit) for lineage, measured cohort results, forecast-origin availability, validation protocol and the research-use restrictions. The original full acquisition inspection and full preprocessing commands documented historically in Phase 6.1–6.2 include the evaluation source and are archival workflows.
+
 ## Tests and checks
 
 From the frontend directory, build before testing. The public suite starts the production server on 3100. The account suite starts a separate Next development server on 3101 and a test-only loopback Auth provider on 54321. It uses the installed Supabase clients and exercises cookies and code exchange without sending email.
