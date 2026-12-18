@@ -305,9 +305,20 @@ Phase 5 implementation and isolated verification are closed. Real-account accept
 
 **Phase 6 is closed.** Both research cohorts, their causal feature artifacts, fixed-origin fold definitions and model input contracts are reproducible and verified. The evaluation holdout remains sealed. Model training, hyperparameter selection, genuine model predictions and final holdout evaluation remain deferred to later phases.
 
+## 7. Machine learning, rolling evaluation and model comparison
+
+### 7.1 Baseline demand forecasting models
+
+- [x] Implemented [four transparent fixed-origin baseline forecasts and reusable evaluation](docs/DATA_SCIENCE.md#phase-71--fixed-origin-baseline-forecasting-and-evaluation): naïve, seven-day seasonal naïve, seven-day mean and 28-day mean. Verified frozen Phase 6 cohort manifests. Materialized only bounded historical dated sales for forecasting, then loaded separate scoring labels after all predictions for the origin were complete. Preserved zero observations, explicit missing-data behavior, Float64 predictions and exact Int64 targets.
+- [x] Executed all four baselines on both frozen development cohorts and all three 28-day folds. Independently verified 6,720 lightweight and 33,600 diverse predictions, identical scoring keys, and all aggregate/fold/horizon/series metrics. Observed pooled MAEs (naïve, seasonal naïve, 7-day mean, 28-day mean) were 2.2518, 1.9601, 1.7281 and 1.5848 for lightweight; 1.3288, 1.2464, 1.0824 and 1.0446 for diverse. Documented actual RMSE, WAPE and signed bias, horizon behavior and plots with first-fold-history-only example selection. Eight diverse series/model WAPE entries are correctly undefined.
+- [x] Published private [lightweight](ml/artifacts/m5-baselines/lightweight/manifest.json) and [diverse](ml/artifacts/m5-baselines/diverse/manifest.json) prediction, metric and chart artifacts with deterministic provenance and separate run telemetry. All nine deterministic files per cohort reproduced byte-identically. Initial/repeat execution took 0.945/0.793 s and 185.77/184.16 MiB peak RSS for lightweight; 1.844/1.794 s and 232.28/233.06 MiB for diverse. Output totals are 667,394 and 641,345 deterministic bytes respectively.
+- [x] Passed all 123 ML tests (23 new baseline/evaluation regressions), including adversarial altered-future and truncated-history checks, scoring key alignment, forecast/label access ordering, missingness and zero-denominator handling. Verified unchanged metadata for 53 sources and earlier artifacts, 51 matching content fingerprints, artifact Git exclusions, dependency consistency and Git diff checks. Raw evaluation and prepared holdout sales remain unread. No new dependencies.
+- [x] Documented the [measured benchmarks and LightGBM handoff requirements](docs/DATA_SCIENCE.md#phase-71--fixed-origin-baseline-forecasting-and-evaluation) and updated the reproduction and architecture documentation.
+
+**Phase 7.1 is closed.** The four experimental observed-sales baselines and the shared evaluation artifacts are verified for both frozen diagnostic cohorts. Model selection, LightGBM development, final holdout scoring and production integration remain deferred.
+
 ## Later phases
 
-7. Machine learning, rolling evaluation and model comparison
 8. Forecasting integration
 9. Smart recommendations and what-if simulator
 10. Advanced features including alerts, datasets and model lab

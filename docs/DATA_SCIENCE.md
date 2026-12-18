@@ -798,3 +798,159 @@ Future Datasets workspace functionality must preserve the research/operational b
 All **100 ML regression tests** passed, including the previous 92 and eight focused pipeline integration tests, with `FutureWarning` treated as an error. The tests include deterministic stratification and category/store/department coverage, matching lightweight/diverse schemas, development-only file-access guards with invalid evaluation sentinels, alias rejection, raw source integrity, reference checksum and selection mismatches, incompatible preprocessing versions, corrupted or missing output artifacts, idempotent reruns, atomic failure cleanup, optional EDA generation and fixed-origin adversarial input checks. The actual two-cohort runs, independent raw quantity and calendar/price checks, all-series causal feature checks and three-fold adversarial checks completed successfully. Dependency consistency, actual artifact Git exclusions and Git diff checks passed. No operational application functionality changed.
 
 Phase 6 now provides two reproducible, frozen private research cohorts, typed preserved observations, causal features, explicit information availability and reusable chronological fold and scoring contracts. The next modeling phase has a defined evaluation protocol. Model-specific feature construction, future known-ahead schedule provenance, model training, hyperparameter tuning, genuine forecast results, broader population evaluation and final holdout scoring remain future work.
+
+## Phase 7.1 — Fixed-origin baseline forecasting and evaluation
+
+### Implemented methods
+
+All baselines forecast daily observed fulfilled unit sales for 28 calendar days from the fixed development forecast origin. They consume only recorded daily quantities in the historical prefix. Let `y_t` denote recorded units sold on date `t`, and let `o` denote the end of the forecast-origin day. The horizon step `h` ranges from 1 to 28. Four independently callable methods in `ml/m5/baselines.py` use the following formulas and explicit history requirements.
+
+| Baseline | Forecast for step `h` | Missing/short-history policy |
+| --- | --- | --- |
+| Naïve (`naive`, v1) | Latest recorded quantity on or before `o`, repeated | Requires at least one recorded observation; trailing unknown dates are skipped when finding the most recent known quantity |
+| Seasonal naïve (`seasonal_naive_7`, v1) | `y[o−6 + ((h−1) mod 7)]` | Requires a complete seven-calendar-day window ending at `o` |
+| Seven-day moving average (`moving_average_7`, v1) | `(1/7) Σ y[t]` over `o−6` through `o` | Requires seven consecutive recorded days ending at `o` |
+| 28-day moving average (`moving_average_28`, v1) | `(1/28) Σ y[t]` over `o−27` through `o` | Requires 28 consecutive recorded days ending at `o` |
+
+Seasonal naïve repeats the seven quantities in their original date order four times, so the first forecast date has the same weekday as the first quantity in the preceding seven-day window. Each moving-average forecast is constant across its full horizon. Genuine zeros contribute to the means and may be the last observed quantity. Missing trailing calendar days invalidate any required complete window; a missing day is never implicitly converted to zero or skipped to shift the weekly alignment. Histories with invalid nonnumeric, negative, fractional, nonfinite or out-of-range quantities are rejected. Model outputs are checked for the exact 28-step length, finite values and nonnegative expected units. Predictions use Float64, preserving fractional expected quantities throughout scoring; actuals retain exact Int64 unit counts.
+
+### Frozen evaluation inputs and information boundary
+
+`ml/m5/baseline_evaluation.py` verifies the exact two pipeline manifest SHA-256 fingerprints frozen in Phase 6.6, the complete set of their artifacts, development-only lineage, schema versions, source/feature fingerprints, feature availability declarations, selected series and exact stored fold definitions. The command reads only identifier and date columns when constructing the fold contract. It projects `series_id`, `date` and `units_sold` from the verified feature Parquet with a date predicate ending at each origin to materialize the historical sales prefix. The baselines do not request past or future price columns, precomputed lags, rolling features or event/SNAP schedules. Their complete forecast is generated for every series and all four methods before the separate scoring-target read for that fold. File checksum verification reads opaque artifact bytes, while the model receives only the bounded sales history.
+
+History contains dated, complete, contiguous observed series keys. The fixed-origin API rejects misaligned history, including rows dated after the origin. Then `format_validation_targets` reuses the Phase 6.5 scoring contract to identify separately read future labels. `ml/m5/evaluation.py` verifies both schemas, exact coverage for every model, the cohort and fold identifiers, model version and the full ordered `(series_id, forecast_origin, date, horizon_step)` scoring keys before attaching those labels. Neither validation actuals nor forecasts from later origins can update a fold's predictions. The evaluator rejects missing actual targets for either frozen actual cohort. Its generic metrics function can report missing-label coverage for future datasets; unknown labels are excluded from every error calculation without converting them to zeros.
+
+| Fold | Forecast origin | Validation dates | Lightweight targets per model | Diverse targets per model |
+| --- | --- | --- | ---: | ---: |
+| 1 | 2016-01-31 (`d_1829`) | 2016-02-01 to 2016-02-28 | 560 | 2,800 |
+| 2 | 2016-02-28 (`d_1857`) | 2016-02-29 to 2016-03-27 | 560 | 2,800 |
+| 3 | 2016-03-27 (`d_1885`) | 2016-03-28 to 2016-04-24 | 560 | 2,800 |
+| Total | | | 1,680 | 8,400 |
+
+All series use the identical fixed three validation windows and 28-day horizon. The actual lightweight run completed before the diverse diagnostic run. Both frozen cohorts retained their original product/store selection. The experiment never opens the raw evaluation CSV or processed holdout sales partition. No raw CSV is parsed during baseline evaluation; only the verified development bundle is used. The production application, inventory and database are independent of these research experiments.
+
+### Scoring and aggregation
+
+The reusable evaluator computes these four metrics on matched forecast/actual observations. Let `e_i = prediction_i − actual_i` and let `N` be the number of scored labels in the requested group.
+
+| Metric | Formula | Units and conventions |
+| --- | --- | --- |
+| MAE | `Σ abs(e_i) / N` | Units sold per daily observation |
+| RMSE | `sqrt(Σ e_i² / N)` | Units sold per daily observation |
+| WAPE | `Σ abs(e_i) / Σ actual_i` | Fraction, displayed below as a percentage; null if summed actual units are zero |
+| Signed forecast bias | `Σ e_i / N` | Units sold per daily observation; positive indicates overforecast |
+
+Metrics are pooled directly from observation-level errors independently for each cohort/model, fold, horizon step and individual series. Observations have equal weight within each group, including zeros. Pooled RMSE is calculated from pooled squared errors, and WAPE from the ratio of pooled error and target sums. Undefined per-series WAPE remains null even when absolute forecast errors are zero. Errors from zero-total series still enter cohort-level error sums, and individual WAPE ratios are never averaged to obtain pooled WAPE. When no recorded labels are available all four metrics are undefined; counts and error sums remain available. The CSV tables retain `observations`, `scored_rows`, `missing_actuals`, `actual_units_total`, `absolute_error_sum`, `squared_error_sum` and `signed_error_sum` alongside the four metrics. WAPE values may exceed 100%; WAPE does not provide an accuracy percentage. Scores are descriptive of actual observed unit-sales forecasts over these cohorts and periods.
+
+### Actual pooled development results
+
+The 1,680 lightweight labels contain 3,069 units sold and 812 recorded zeros across all three folds. The 8,400 diverse labels contain 11,490 units sold and 4,873 zeros. All labels are recorded, and each of the four methods is evaluated on exactly the same label keys. There are 6,720 lightweight and 33,600 diverse scored prediction rows.
+
+**Lightweight cohort (20 series)**
+
+| Baseline | MAE | RMSE | WAPE | Signed bias |
+| --- | ---: | ---: | ---: | ---: |
+| Naïve | 2.2518 | 4.1126 | 123.26% | +0.7732 |
+| Seasonal naïve (7) | 1.9601 | 3.9774 | 107.30% | +0.2351 |
+| Moving average (7) | 1.7281 | 3.3001 | 94.60% | +0.2351 |
+| Moving average (28) | 1.5848 | 2.7782 | 86.75% | +0.0964 |
+
+**Diverse diagnostic cohort (100 series)**
+
+| Baseline | MAE | RMSE | WAPE | Signed bias |
+| --- | ---: | ---: | ---: | ---: |
+| Naïve | 1.3288 | 3.0088 | 97.15% | +0.2421 |
+| Seasonal naïve (7) | 1.2464 | 2.6231 | 91.12% | −0.0188 |
+| Moving average (7) | 1.0824 | 2.2158 | 79.13% | −0.0188 |
+| Moving average (28) | 1.0446 | 2.0186 | 76.37% | −0.0182 |
+
+These are actual experimental baseline results, not full-population M5 estimates or final model selection. Seasonal naïve reduces pooled MAE relative to simple naïve on both cohorts. The moving-average methods have lower pooled MAEs in these particular validation windows, with the 28-day mean registering the lowest pooled MAE and RMSE on both cohorts. Daily fluctuations and intermittent observed sales can make repeating a single day or a single week noisy; averaging can smooth those fluctuations. The observed comparison alone cannot establish the existence or strength of weekly seasonality after accounting for product mix, calendar effects and changing activity. Seasonal and moving-average variants using the same seven-day history have identical pooled bias because their forecast sums over a whole 28-day horizon are equal, although their daily error distributions differ. The diagnostic cohort has lower absolute mean daily sales per scored observation (1.368 versus 1.827 units) and a higher zero share (58.01% versus 48.33%). These differences affect comparisons of pooled errors across cohorts. Use each cohort's own baseline scores when evaluating later models.
+
+### Results by fold and horizon
+
+Each fold's MAE below pools errors over all series and 28 forecast steps. The [lightweight fold metrics](../ml/artifacts/m5-baselines/lightweight/fold_metrics.csv) and [diverse fold metrics](../ml/artifacts/m5-baselines/diverse/fold_metrics.csv) contain all four metrics and exact counts for each of the 24 cohort/model/fold combinations.
+
+| Cohort | Baseline | Fold 1 MAE | Fold 2 MAE | Fold 3 MAE |
+| --- | --- | ---: | ---: | ---: |
+| Lightweight | Naïve | 3.0196 | 1.8982 | 1.8375 |
+| Lightweight | Seasonal naïve (7) | 2.3732 | 1.7446 | 1.7625 |
+| Lightweight | Moving average (7) | 2.1166 | 1.4819 | 1.5860 |
+| Lightweight | Moving average (28) | 1.8307 | 1.5474 | 1.3761 |
+| Diverse | Naïve | 1.3579 | 1.2279 | 1.4007 |
+| Diverse | Seasonal naïve (7) | 1.2036 | 1.2529 | 1.2829 |
+| Diverse | Moving average (7) | 1.0344 | 1.0608 | 1.1521 |
+| Diverse | Moving average (28) | 1.0134 | 1.0565 | 1.0639 |
+
+Forecast errors vary by origin. The seven-day mean has a lower lightweight fold-2 MAE (1.4819 units) than the 28-day mean (1.5474). The diverse fold-3 naïve RMSE is 3.5635 units versus 2.5346 in fold 2, showing that the error distribution and volatility of larger misses also change over time. The pooled ranking does not establish consistent per-series or per-fold superiority under future conditions.
+
+The full [lightweight horizon metrics](../ml/artifacts/m5-baselines/lightweight/horizon_metrics.csv) and [diverse horizon metrics](../ml/artifacts/m5-baselines/diverse/horizon_metrics.csv) each contain 112 rows (four models × 28 steps). At each horizon step there are 60 lightweight and 300 diverse labels pooled across the three origins. Selected per-horizon pooled MAEs are shown below; the chart and tables retain every intermediate step.
+
+| Cohort | Baseline | Step 1 | Step 7 | Step 14 | Step 21 | Step 28 |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| Lightweight | Naïve | 2.167 | 2.000 | 2.467 | 2.333 | 2.250 |
+| Lightweight | Seasonal naïve (7) | 2.133 | 2.000 | 2.467 | 2.333 | 2.250 |
+| Lightweight | Moving average (7) | 1.838 | 1.571 | 1.814 | 1.862 | 1.712 |
+| Lightweight | Moving average (28) | 1.767 | 1.636 | 1.676 | 1.515 | 1.546 |
+| Diverse | Naïve | 1.250 | 1.270 | 1.397 | 1.250 | 1.320 |
+| Diverse | Seasonal naïve (7) | 1.170 | 1.270 | 1.397 | 1.250 | 1.320 |
+| Diverse | Moving average (7) | 0.999 | 1.153 | 1.125 | 1.181 | 1.137 |
+| Diverse | Moving average (28) | 0.956 | 1.097 | 1.127 | 1.141 | 1.136 |
+
+Naïve and seasonal naïve have exactly matching errors at steps 7, 14, 21 and 28 because the periodic forecast returns to the last observed day's quantity on those steps. Horizon MAE fluctuates instead of increasing monotonically; the diverse 28-day average ranges from 0.9039 to 1.3246 units across the 28 steps. The lightweight 28-day average ranges from 1.1804 to 2.3899. Each point reflects the actual labels on a specific relative horizon across all three origins, not updated forecasts or evidence that any method receives intervening sales.
+
+### Per-series variation and plotted examples
+
+The [lightweight series metrics](../ml/artifacts/m5-baselines/lightweight/series_metrics.csv) contain 80 rows (20 series × four methods), and the [diverse series metrics](../ml/artifacts/m5-baselines/diverse/series_metrics.csv) contain 400 rows. For the lightweight 28-day moving average, per-series MAE ranges from 0.3359 to 5.6097 units (median 1.0782), compared with 0 to 6.4039 (median 0.6603) in the diverse cohort. Diverse naïve errors range from 0 to 13.1786 units. The wide within-cohort spread motivates examining product-level patterns and evaluating future models at series and aggregate levels. Two diverse series (`HOBBIES_2_110_TX_2`, `HOBBIES_2_141_TX_1`) have zero actual units across the three validation windows. Their eight series/model WAPE entries are correctly null. They remain in the pooled absolute/squared/signed errors and sample counts.
+
+The example selection was frozen from observed first-fold historical sales alone, before accessing its scoring labels. Rank series by zero-sales fraction through `d_1829`, choose the least and most zero-heavy distinct series with lexical identifier tie-breaking, and show both for all three origins and all four methods. The figures include the trailing 28 historical days, a shaded forecast window and actual validation outcomes for later comparison. Coincident forecast lines overlap when methods predict equal values.
+
+| Cohort | Least zero-heavy historical example | Most zero-heavy historical example |
+| --- | --- | --- |
+| Lightweight | `FOODS_1_018_CA_1` (2.90% history zeros) | `FOODS_1_010_CA_1` (88.08% history zeros) |
+| Diverse | `HOUSEHOLD_1_272_WI_3` (24.11% history zeros) | `HOBBIES_2_031_WI_2` (98.85% history zeros) |
+
+The diverse least-zero-heavy example nevertheless experiences a recent near-zero sales history around the first two origins and positive sales later. Its figure illustrates that a long-run sales frequency descriptor may not capture a recent regime change. The most-zero-heavy example illustrates rare sales and repeated zero or small positive expected quantities. These choices depend solely on origin-known history rather than error performance. None of these observations establishes stockouts, changes in availability or lost/unconstrained demand.
+
+| Cohort | Forecast-versus-actual charts | Horizon MAE chart |
+| --- | --- | --- |
+| Lightweight | [Least zero-heavy](../ml/artifacts/m5-baselines/lightweight/least-zero-heavy.png), [most zero-heavy](../ml/artifacts/m5-baselines/lightweight/most-zero-heavy.png) | [All 28 steps](../ml/artifacts/m5-baselines/lightweight/horizon-mae.png) |
+| Diverse | [Least zero-heavy](../ml/artifacts/m5-baselines/diverse/least-zero-heavy.png), [most zero-heavy](../ml/artifacts/m5-baselines/diverse/most-zero-heavy.png) | [All 28 steps](../ml/artifacts/m5-baselines/diverse/horizon-mae.png) |
+
+### Reproduction, artifact lineage and resource usage
+
+Run with the Phase 6 pinned ML environment and the original frozen pipeline bundles (no additional dependencies):
+
+```bash
+ml/.venv/bin/python -m ml.m5.baseline_evaluation --cohort lightweight
+ml/.venv/bin/python -m ml.m5.baseline_evaluation --cohort diverse
+ml/.venv/bin/python -m pytest ml/tests -q -W error::FutureWarning
+ml/.venv/bin/python -m pip check
+```
+
+Each run creates a private, Git-excluded directory `ml/artifacts/m5-baselines/<cohort>/`. It contains scored `predictions.parquet` (cohort, model and version, fold, series, forecast origin, target date, step, Float64 prediction and scoring-only Int64 actual), `aggregate_metrics.csv`, `fold_metrics.csv`, `horizon_metrics.csv`, `series_metrics.csv`, the three figures, deterministic `manifest.json`, and separate variable `execution.json`. The manifest includes the exact original cohort pipeline SHA-256, upstream artifact fingerprints, frozen identifiers and folds, baseline/version information, formulas and missing-data rules, prediction schema, metric/aggregation definitions, sample coverage, example selection, environment versions and every prediction/metric/chart artifact's checksum and byte size. The latest run's elapsed time, UTC timestamps, peak process RSS and size are recorded separately in `execution.json`, which is excluded from deterministic manifest checksums. Use `--bundle-dir` to point to a verified byte-identical frozen bundle and `--output-dir` to choose a different results directory. The committed experiment definition pins the two original manifest hashes so an unrelated, changed or corrupted cohort cannot silently replace the evaluation inputs. Each output is staged and verified before publication, and repeated identical inputs reuse artifacts only after checksum comparison.
+
+| Artifact | Lightweight | Diverse |
+| --- | --- | --- |
+| Experiment manifest | [manifest.json](../ml/artifacts/m5-baselines/lightweight/manifest.json) | [manifest.json](../ml/artifacts/m5-baselines/diverse/manifest.json) |
+| Prediction and label table | [predictions.parquet](../ml/artifacts/m5-baselines/lightweight/predictions.parquet) | [predictions.parquet](../ml/artifacts/m5-baselines/diverse/predictions.parquet) |
+| Pooled scores | [aggregate_metrics.csv](../ml/artifacts/m5-baselines/lightweight/aggregate_metrics.csv) | [aggregate_metrics.csv](../ml/artifacts/m5-baselines/diverse/aggregate_metrics.csv) |
+| Latest execution | [execution.json](../ml/artifacts/m5-baselines/lightweight/execution.json) | [execution.json](../ml/artifacts/m5-baselines/diverse/execution.json) |
+
+| Measured local macOS arm64 evaluation | Lightweight first | Lightweight repeat | Diverse first | Diverse repeat |
+| --- | ---: | ---: | ---: | ---: |
+| Execution time | 0.945 s | 0.793 s | 1.844 s | 1.794 s |
+| Peak process RSS | 185.77 MiB | 184.16 MiB | 232.28 MiB | 233.06 MiB |
+| Prediction Parquet bytes | 6,002 | 6,002 | 13,217 | 13,217 |
+| Total deterministic output bytes | 667,394 | 667,394 | 641,345 | 641,345 |
+
+These measured function runtimes include frozen artifact verification, all forecasts, scoring, CSVs, charts, publication and output checks after Python module import. Peak RSS includes the process's Python libraries. All nine deterministic artifacts per cohort (manifest included) were reproduced byte-for-byte in two fresh CLI processes. Variable execution metadata is deliberately excluded from these byte comparisons. The smaller diverse bundle despite more prediction rows reflects differing plot compression and figure content. The local measurements vary with caching and rendering and exclude the earlier source pipeline generation and independent acceptance audit. Full-population baseline costs remain unmeasured.
+
+### Verification, limitations and Phase 7.2 handoff
+
+All 123 ML regression tests passed, including the existing 100 and 23 new baseline/evaluation tests, with `FutureWarning` treated as an error. The new tests cover exact formulas and weekly alignment, fixed-origin means and fractional quantities, all-zero histories, insufficient and missing observations, invalid values, forecast length and finite nonnegative checks, pooled error metrics including zero denominators, observation/fold/horizon/series coverage, key alignment, ordering, frozen artifact tampering, deterministic reruns, separate scoring access, and adversarial validation/future target mutation. Synthetic full-development and truncated-history forecasts matched for all three origins; altered future observations changed scoring labels while leaving forecasts unchanged. Integration tests verify that the origin-history read occurs before forecast generation and the scoring-label read follows it, that only the three dated sales columns are requested, and that the holdout path is never opened. All new and previous tests use synthetic fixtures; the two actual runs and their independent checks were executed separately.
+
+An independent acceptance check verified every one of the 40,320 scored predictions against formulas calculated directly from the original normalized development sales through each origin. All original series/date keys, forecast steps and integer validation targets matched exactly. It recomputed every aggregate, fold, horizon and per-series metric row independently from the exported prediction table, including null WAPE for the two zero-total diverse series. All six plots were visually reviewed. Metadata of all 53 original source and earlier artifact files matched before and after the diverse run and repeat executions, and 51 corresponding content fingerprints matched. The raw evaluation CSV and processed holdout Parquet were checked through metadata only. Dependency consistency and Git exclusions passed. PyArrow's known local sandbox hardware-information warnings did not affect generation or evaluation.
+
+These results identify transparent reference methods for later comparisons. The cohorts differ in scale, product mix and intermittency, and the diagnostic selection is not population-representative. M5 measures observed fulfilled sales; there are no reliable stock-availability or unconstrained-demand targets in this experiment. The methods assume recent history is relevant to the next 28 dates, make no price or event adjustments, and are susceptible to changes in sales regimes and intermittent observations. No final model has been selected from these results.
+
+For Phase 7.2, any LightGBM development should consume the same frozen cohort manifests and exact fixed-origin folds, using the Phase 6.5 historical availability contract and the shared `(series_id, forecast_origin, date, horizon_step)` evaluation keys in `ml/m5/evaluation.py`. Construct direct-horizon training/validation features or a recursive state update using only data and predictions available at the relevant origin; never use the retrospectively realized later validation lags, actuals, or prices. Fit any needed learned transformations using the fold's training information alone. Keep predictions finite/nonnegative and preserve fractional units. Use the same scoring definitions, coverage, cohort identifiers and reproducible prediction/metric artifact structure for comparison. New known-ahead covariates require separately documented issue-time provenance. Freeze the final model-selection protocol before touching final holdout sales; the final holdout remains sealed in this phase. LightGBM installation, training, hyperparameter work, selection and production integration remain deferred.

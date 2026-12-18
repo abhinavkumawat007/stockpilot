@@ -272,6 +272,11 @@ def prepare_forecast_inputs(table: pa.Table, fold: FoldDefinition,
 def prepare_validation_targets(table: pa.Table, fold: FoldDefinition) -> pa.Table:
     """Read only scoring labels and their keys; never return them as prediction inputs."""
     targets = select_rows(table.select(TARGET_COLUMNS), fold, validation=True)
+    return format_validation_targets(targets, fold)
+
+
+def format_validation_targets(targets: pa.Table, fold: FoldDefinition) -> pa.Table:
+    """Bind already isolated validation labels to the fixed-origin scoring keys."""
     require_schema(targets, TARGET_SCHEMA, "Validation target")
     check_keys(targets, fold, validation=True)
     return pa.Table.from_pydict({

@@ -226,6 +226,18 @@ ml/.venv/bin/python -m ml.m5.pipeline --cohort lightweight --reference-inspectio
 
 The integrated pipeline leaves the evaluation sales files sealed. See [Phase 6.6 pipeline audit and handoff](docs/DATA_SCIENCE.md#phase-66--end-to-end-development-pipeline-and-final-audit) for lineage, measured cohort results, forecast-origin availability, validation protocol and the research-use restrictions. The original full acquisition inspection and full preprocessing commands documented historically in Phase 6.1–6.2 include the evaluation source and are archival workflows.
 
+### Evaluate transparent 28-day baselines
+
+Phase 7.1 evaluates four fixed-origin observed-sales baselines against the two frozen Phase 6 bundles: naïve, seasonal naïve with period seven, seven-day moving average and 28-day moving average. Each method forecasts all 28 dates from its origin's sales history before the separate validation labels are loaded. Feature files and cohort identities remain unchanged.
+
+```bash
+ml/.venv/bin/python -m ml.m5.baseline_evaluation --cohort lightweight
+ml/.venv/bin/python -m ml.m5.baseline_evaluation --cohort diverse
+ml/.venv/bin/python -m pytest ml/tests -q -W error::FutureWarning
+```
+
+Private Git-excluded experiment artifacts are saved to `ml/artifacts/m5-baselines/lightweight/` and `ml/artifacts/m5-baselines/diverse/`. Each contains versioned scored predictions, aggregate/fold/horizon/series metric CSVs, forecast comparison plots, the deterministic manifest and independent variable execution telemetry. The same 1,680 lightweight or 8,400 diverse validation labels are scored per method. Repeated execution compares deterministic checksums. See [Phase 7.1 baseline results](docs/DATA_SCIENCE.md#phase-71--fixed-origin-baseline-forecasting-and-evaluation) for actual performance, precise metric definitions and the information availability requirements for later forecasting models. The final holdout is sealed and the results are private research artifacts.
+
 ## Tests and checks
 
 From the frontend directory, build before testing. The public suite starts the production server on 3100. The account suite starts a separate Next development server on 3101 and a test-only loopback Auth provider on 54321. It uses the installed Supabase clients and exercises cookies and code exchange without sending email.
