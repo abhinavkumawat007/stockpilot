@@ -8,7 +8,7 @@ Send `Authorization: Bearer <Supabase access token>`. The existing verifier chec
 
 Concurrent provisioning uses the unique owner constraint and PostgreSQL's `INSERT … ON CONFLICT DO NOTHING`. If another transaction inserts first, a second statement at the default Read Committed isolation level reads the committed workspace. Category and product lookups always use the resolved workspace. A foreign ID and a nonexistent ID yield the same response, including when assigning a category to a product. [PostgreSQL Read Committed isolation](https://www.postgresql.org/docs/17/transaction-iso.html#XACT-READ-COMMITTED)
 
-Catalog responses are private and successful responses carry `Cache-Control: no-store`. The public health and readiness routes retain their existing contracts. Configure the API with the intended Supabase project and keep bearer tokens out of URLs and logs. The CORS origin allowlist applies to catalog requests.
+Private inventory, purchasing and dashboard responses carry `Cache-Control: private, no-store`, including validation, authorization, conflict and server-error responses. The public health and readiness routes retain their existing contracts. Configure the API with the intended Supabase project and keep bearer tokens out of URLs and logs. The CORS origin allowlist applies to browser requests. FastAPI authorizes direct requests with the verified bearer token. The cookie-authenticated Next.js proxy additionally checks the exact trusted origin on writes, restricts methods and paths, and limits JSON bodies to 32 KiB.
 
 ## Endpoints
 
@@ -54,7 +54,7 @@ Lists return `{ "items": [], "page": 1, "page_size": 25, "total": 0 }`. The `tot
 
 ## Errors
 
-Responses use `{"detail": "…"}`. They omit submitted values, database errors and credentials.
+Responses use `{"detail": "…"}`. They omit submitted values, database errors and credentials. Unexpected endpoint failures are contained before the ASGI server can log their raw exception text. The application logs the exception class only, and the database engine hides bound parameters in its diagnostics.
 
 | Code | Meaning |
 | --- | --- |
@@ -134,6 +134,8 @@ Supplier creation requires `name` and accepts optional `contact_name`, `email`, 
 Send an order draft with `supplier_id`, `reference`, `currency`, `order_date`, optional `expected_delivery_date` and `notes`, and 1–50 distinct product lines. Each line has `product_id`, `ordered_quantity` and `unit_cost`. Dates use YYYY-MM-DD. Prices are decimal strings of up to 14 integer and four fractional digits. Use whole positive JSON integer quantities within the stock limit. Order responses include ordered, received, cancelled and outstanding quantities per line, exact line and original order totals, and the recorded lifecycle timestamps.
 
 Send receipt `items` with distinct `order_item_id` and `quantity` pairs, a UUID `idempotency_key`, and optional `reference` and `notes`. A receipt response includes the order ID, actor, time, resulting order status and the committed stock movement ID for each received line. Identical retries return the original 201 receipt. A different payload using the same key returns 409. Unknown balances, inactive receiving products, invalid transitions and deliveries beyond outstanding quantities also return 409. Foreign resource IDs return 404. Workspace and actor fields come from the server. [State transitions and locking](INVENTORY_DATABASE.md#supplier-and-purchasing-records)
+
+Order detail reads return the header, exact total cost and all order lines from one statement snapshot. A concurrent receipt or draft edit cannot mix earlier header fields with later line quantities. A list still uses separate count and page statements, and pages can shift as authorized records change.
 
 ## Dashboard overview
 

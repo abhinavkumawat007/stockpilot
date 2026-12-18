@@ -77,18 +77,27 @@ def list_orders(db: Session, workspace: UUID, params: OrderList) -> Page[OrderSu
 
 
 def get_order(db: Session, workspace: UUID, identifier: UUID) -> OrderRead:
-    summary = db.execute(summary_query(workspace).where(PurchaseOrder.id == identifier)).mappings().one_or_none()
-    if summary is None:
-        raise HTTPException(404, "Purchase order not found.")
+    # Materialize the single header so the exact total is calculated once,
+    # before joining up to 50 order lines.
+    summary = summary_query(workspace).where(PurchaseOrder.id == identifier).cte("order_summary").prefix_with("MATERIALIZED")
     line = PurchaseOrderItem
-    rows = db.execute(select(
+    items = select(
         *line.__table__.c, Product.name.label("product_name"), Product.sku,
         (line.ordered_quantity - line.received_quantity - line.cancelled_quantity).label("outstanding_quantity"),
         (line.ordered_quantity * line.unit_cost).label("line_total"),
     ).join(Product, and_(Product.workspace_id == line.workspace_id, Product.id == line.product_id)
-           ).where(line.workspace_id == workspace, line.order_id == identifier)
-        .order_by(Product.sku, line.id)).mappings()
-    return OrderRead.model_validate({**summary, "items": [OrderItemRead.model_validate(row) for row in rows]})
+           ).where(line.workspace_id == workspace, line.order_id == identifier).subquery()
+    # Header, exact cost total and line quantities must come from one statement snapshot.
+    rows = db.execute(select(*summary.c, *(column.label(f"item_{column.key}") for column in items.c)).outerjoin(items, and_(
+        items.c.workspace_id == summary.c.workspace_id, items.c.order_id == summary.c.id,
+    )).order_by(items.c.sku, items.c.id)).mappings().all()
+    if not rows:
+        raise HTTPException(404, "Purchase order not found.")
+    return OrderRead.model_validate({
+        **{column.key: rows[0][column.key] for column in summary.c},
+        "items": [OrderItemRead.model_validate({column.key: row[f"item_{column.key}"] for column in items.c})
+                  for row in rows if row["item_id"] is not None],
+    })
 
 
 def save_draft(

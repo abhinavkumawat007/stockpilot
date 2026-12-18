@@ -110,7 +110,7 @@ def test_workspace_is_owned_by_verified_subject(catalog_clients):
     headers = auth(first)
     result = client.get(WORKSPACE, headers={**headers, "X-Owner-Subject": str(second)})
     assert result.status_code == 200
-    assert result.headers["cache-control"] == "no-store"
+    assert "no-store" in result.headers["cache-control"]
     assert set(result.json()) == {"id", "created_at"}
     assert result.json()["created_at"].endswith("Z")
     assert client.get(WORKSPACE, headers=auth(first)).json() == result.json()

@@ -730,3 +730,25 @@ The table uses summed per-file gzip sizes from the production route manifests an
 | All emitted chunks | 711.81 KiB | 715.82 KiB | 25.22 KiB | 25.93 KiB |
 
 The dashboard entry grows by 12.05 KiB JS and 0.72 KiB CSS as it adds the authenticated snapshot read, shared inventory response validation, state handling and live controls. No dependencies were added.
+
+## Phase 5.7 inventory system audit
+
+The existing catalog, procurement and overview layouts retain their shared navigation, semantic tokens and compact phone composition. Purchasing detail views now keep the action buttons disabled while their previous record is awaiting refresh, and announce the refresh via a status message. Previous data is retained only for the same selected record. An earlier error clears when another record or a new retry starts. A delivery whose response was interrupted triggers an order and receipt-history refresh when the operator closes its dialog. Closing an unconfirmed stock movement similarly refreshes the catalog balance. When retrying the same operation, the original posting fingerprint and idempotency key are preserved.
+
+The regression audit covers real isolated FastAPI and PostgreSQL workflows, including catalog creation and editing, counted opening stock, receipts, shipments, adjustments, supplier terms, draft orders, partial delivery, completion, cancellation, history, overview refresh and session expiration. Tests exercise keyboard-triggered actions and menus, both palette choices, system theme, reduced motion, 320px table containment and mobile dialogs, delayed responses, recoverable errors and hydration. The development showcase remains a production 404 and its illustrative fixtures remain excluded from production assets. The audit reuses the existing rendered layouts and screenshot review from Phase 5.6.
+
+Verification passed all 82 backend tests with isolated PostgreSQL and all 91 existing Chromium frontend regressions. All 12 integrated inventory, purchasing and dashboard tests passed in each of Chromium and WebKit. The final order-query optimization was followed by five focused purchasing and dashboard checks in each browser, all passed. ESLint completed with one known diagnostic, strict TypeScript passed after the test server stopped, and the production build passed. The earlier concurrent typecheck encountered a transient missing generated Next.js test-route types file while the development server rewrote it. No typing check was disabled. Playwright subprocesses also reported a harmless `NO_COLOR`/`FORCE_COLOR` environment warning. Hosted-account acceptance and manual screen-reader and Firefox coverage remain open.
+
+### Phase 5.7 production assets
+
+The same route-manifest and per-file gzip measurement used in Phase 5.6 gives the following totals.
+
+| Scope | Phase 5.6 JS | Phase 5.7 JS | Phase 5.6 CSS | Phase 5.7 CSS |
+| --- | ---: | ---: | ---: | ---: |
+| Dashboard overview entry | 228.19 KiB | 228.22 KiB | 15.45 KiB | 15.45 KiB |
+| Inventory entry | 272.62 KiB | 272.67 KiB | 14.11 KiB | 14.11 KiB |
+| Suppliers entry | 246.41 KiB | 246.49 KiB | 14.77 KiB | 14.77 KiB |
+| Purchase Orders entry | 247.79 KiB | 247.86 KiB | 14.77 KiB | 14.77 KiB |
+| All emitted chunks | 715.82 KiB | 715.95 KiB | 25.93 KiB | 25.93 KiB |
+
+The overview entry increased by 0.03 KiB JS gzipped and overall emitted JS by 0.13 KiB. CSS size is unchanged. No dependencies were added. The existing TanStack React Compiler warning is retained. Inspection of `useReactTable` in the installed v8.21.3 package confirms that it mutates the stable table instance through `setOptions` on each render. The compiler deliberately skips unsafe memoization. Sorting, filters, pagination and selection were verified in the component and inventory scenarios. No compiler settings or lint directives were changed.

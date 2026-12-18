@@ -67,6 +67,50 @@ The client reads a fresh snapshot on mount, explicit refresh, visibility restora
 
 See the [dashboard API contract](INVENTORY_API.md#dashboard-overview) for coverage and exact units. The ledger can reconcile recorded stock changes, but complete historical catalog membership, thresholds, purchase states and reporting snapshots cannot be reconstructed reliably for all comparison dates. Live KPIs omit comparisons and sparklines. Demand Intelligence, Stockout Risk and Replenishment Insights retain unavailable states until their separate pipelines and validated models supply data.
 
-## Future data science
+## Phase 5.7 security and integration audit
 
-Keep source data and derived datasets out of Git. Later work will validate inputs, define chronological cutoffs, produce features available at prediction time, compare seasonal baselines, StatsForecast and LightGBM, and assess error and interval coverage on rolling backtests. Track runs and versioned artifacts separately from API serving. Planned tools include pandas, NumPy, scikit-learn, SHAP and MLflow. Production inference will consume validated artifacts. Replenishment additionally requires stock and supplier information. Phase 1 only preserves the directory structure.
+The audit exercised the 35 private OpenAPI operations, missing and expired bearer tokens, ownership resolution, foreign resource lookups and mutations, cross-workspace references, strict numeric and field validation, literal-search SQL binding, and the browser proxy's origin, path, content type and size restrictions. ES256 and RS256 signatures were exercised with disposable signing keys. Invalid algorithms, unknown key IDs, issuer, audience, subject, signature, expiry and future validity claims were rejected. The normal project's public JWKS returned HTTP 200 with ES256 keys. Production credentials were kept out of committed environment files and checked against emitted browser JavaScript.
+
+Private success, error and protected redirect responses now explicitly carry `Cache-Control: private, no-store`. The API preserves the `WWW-Authenticate` challenge. The unexpected-error middleware keeps handled request failures from propagating raw diagnostics to the HTTP server's exception log. SQLAlchemy's database engine hides bound parameter values. Existing service transactions handle rollback before the sanitized response is returned.
+
+Security boundaries remaining for deployment include the lifetime of a previously issued valid bearer token after logout, cached signing-key rotation, and the application-level workspace authorization model. Supabase session termination revokes refresh access while issued access tokens can remain valid until expiry. The verifier's public key-set cache is configured for 300 seconds. Immediate revocation requirements would need a separate authenticated session check. [Supabase session documentation](https://supabase.com/docs/guides/auth/sessions) and [signing key rotation](https://supabase.com/docs/guides/auth/signing-keys)
+
+The database uses scoped API queries and composite relationship constraints. PostgreSQL row-level security and a separately restricted production runtime role are future deployment work. Keep direct database access private and restrict runtime permissions, especially ledger updates and deletes. Apply deployment-level request-rate and body-size limits to the direct API. The existing 32 KiB body cap applies to the cookie-authenticated proxy. Browser CORS restricts cross-origin response access, and direct API calls still require a verified bearer. Configured-secret and key-shaped-literal checks cover current tracked files and the emitted browser assets. They are scoped checks and do not establish a complete historical secret or dependency audit.
+
+### Query performance
+
+The isolated query review used two synthetic workspaces, each with 2,000 products, 20,000 movements, 200 orders and 10,000 order lines. Queries used actual service functions, existing indexes and bound parameters. The results below report the sum of local `EXPLAIN (ANALYZE, BUFFERS)` execution times for the statements in each service operation, excluding identity verification, workspace lookup, HTTP and serialization. Page size was 50. Receipt history used a smaller browser-test order with two receipts.
+
+| Operation | SQL statements | Execution time |
+| --- | ---: | ---: |
+| Product list | 2 | 1.484 ms |
+| Literal product search | 2 | 2.039 ms |
+| Movement history | 2 | 3.961 ms |
+| Supplier list | 2 | 0.023 ms |
+| Supplier product terms | 3 | 0.470 ms |
+| Purchase order list | 2 | 0.592 ms |
+| 50-line purchase order detail | 1 | 0.157 ms |
+| Receipt history | 4 | 0.027 ms |
+| Dashboard snapshot | 1 | 1.666 ms |
+
+Order detail initially performed two independent reads, permitting a concurrent receipt to mix a prior order status with later quantities. The final query materializes its header once and joins the order lines in the same statement. An intermediate joined plan repeated the cost subquery 50 times over a 50-line order and took 0.749 ms. The final plan executed that aggregate once. The exact decimal total and all line fields share a statement snapshot.
+
+List query counts are independent of the number of displayed rows, and receipt items are batched. The order list uses a correlated SQL aggregate for the bounded page. The movement index supports ordered workspace history and the overview limits the movement join to five rows. The synthetic plans used the existing unique workspace/product/order constraints and workspace indexes. Counts and grouping may scan matching tenant records, and case-insensitive substring search and deep offset pagination will need reassessment at larger scale. The measurements justified retaining the existing indexes. They are local plan timings and do not establish production latency.
+
+## Data science handoff
+
+Phase 6 will introduce dataset preparation separately from operational inventory. Preserve dataset versions and provenance in the existing ignored data directories. Each prospective import needs an explicit workspace scope, source dataset identity, external item and location identifiers, observation date, base unit, quantity, ingestion provenance and completeness information. Use stable internal product UUIDs through a validated mapping from source identifiers. SKU and product names are editable display metadata. Unknown or ambiguous mappings should remain unresolved until reviewed. A mapping version and unit contract are necessary for reproducible evaluation. M5 can support isolated sales research, with any association to real workspace products requiring explicit mapping and authorization.
+
+Keep three concepts distinct throughout the future pipeline.
+
+- Recorded sales describe fulfilled customer transactions or reliable dated sales aggregates, with documented treatment of returns and cancellations. Record zero sales only where the source establishes a complete observation.
+- Stock shipments describe physical inventory leaving the workspace. They may represent sales, transfers, waste or other adjustments. Current movement data alone cannot identify customer demand.
+- Unconstrained demand is an estimate of customer intent, potentially censored by stockouts. It requires availability evidence and explicitly described assumptions. Missing sales or availability must remain unknown until suitable evidence exists.
+
+Dates in source datasets should retain their business-date and timezone definitions. Operational movement occurrence and posting timestamps, recorded opening baselines, supplier terms and procurement receipts can become separate, timestamped inputs for future features. Availability inferred from current stock requires historical evidence. Prevent leakage by storing the dataset version, observation cutoff, feature construction cutoff and each chronological evaluation window.
+
+Future model artifacts should identify the training data and mapping version, model and evaluation method, target definition and base unit, chronological cutoff, generation timestamp, forecast horizon and per-product predictions. Prediction intervals must carry their supplied bounds and coverage assumptions. Evaluation and forecast records should be separable from customer transaction history and scoped to the authorized workspace. Models produce analytics records with traceable provenance. Operational writes remain under the established inventory API and ledger transactions.
+
+Demand Intelligence can consume validated historical sales and separately labeled forecasts using the existing typed chart contracts. Stockout Risk additionally needs availability, forecast horizon and expected incoming inventory. Replenishment requires those inputs plus documented service or safety-stock policy, current stock, outstanding order quantities and supplier lead times. Current reorder thresholds describe a stock classification rule. Supplier lead-time observations can be derived from recorded order and delivery dates when complete. Future recommendations should identify their assumptions and model version and remain distinct from posted purchases and physical receipts.
+
+Keep source data, derived datasets and artifacts outside Git. Later work will compare seasonal baselines, statistical methods and LightGBM on chronological rolling backtests using appropriate metrics and uncertainty evaluation. The existing Phase 4 frontend contracts reserve the model and data availability boundaries. Phase 5.7 ends with documentation of these interfaces and requirements.

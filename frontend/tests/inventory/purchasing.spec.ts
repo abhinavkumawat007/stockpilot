@@ -182,3 +182,54 @@ test("mobile receiving replays a lost response and protects purchase records", a
   expect((await page.request.get(catalogPath + "suppliers/" + supplier.id)).status()).toBe(404);
   expect((await page.request.post(scope + "/cancel", { headers })).status()).toBe(404);
 });
+
+test("purchase order actions wait for refresh and recover an unconfirmed delivery", async ({ page, accountFor }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await login(page, await accountFor());
+  const group = await create(page, "categories", { name: "Refresh check" });
+  const item = await catalogProduct(page, group.id, "REFRESH-57", "Fixture part");
+  const supplier = await apiPost(page, "suppliers", { name: "Fixture supplier" });
+  const order = await apiPost(page, "purchase-orders", { supplier_id: supplier.id, reference: "PO-REFRESH-57",
+    currency: "USD", order_date: "2025-12-01", items: [{ product_id: item.id, ordered_quantity: 3, unit_cost: "1.1250" }] });
+  const scope = catalogPath + "purchase-orders/" + order.id;
+  expect((await page.request.post(scope + "/submit", { headers })).status()).toBe(200);
+  await openOrder(page, "PO-REFRESH-57");
+
+  let resume!: () => void;
+  let started!: () => void;
+  const waiting = new Promise<void>((resolve) => { resume = resolve; });
+  const refreshing = new Promise<void>((resolve) => { started = resolve; });
+  await page.route((url) => url.pathname === scope, async (route) => {
+    const response = await route.fetch();
+    started();
+    await waiting;
+    await route.fulfill({ response });
+  }, { times: 1 });
+  await postDelivery(page, { "REFRESH-57": "1" }, "PARTIAL-57");
+  await refreshing;
+  try {
+    await expect(button(page, "Receive delivery")).toBeDisabled({ timeout: 2000 });
+    await expect(button(page, "Cancel outstanding")).toBeDisabled();
+  } finally {
+    resume();
+  }
+  await expect(page.getByText("Partially received", { exact: true }).first()).toBeVisible();
+  await expect(button(page, "Receive delivery")).toBeEnabled();
+
+  await button(page, "Receive delivery").click();
+  const form = dialog(page, "Receive delivery");
+  await form.getByLabel("Quantity received for REFRESH-57").fill("2");
+  await page.route((url) => url.pathname === scope + "/receipts", async (route) => {
+    if (route.request().method() !== "POST") return route.continue();
+    expect((await route.fetch()).status()).toBe(201);
+    await route.abort("connectionfailed");
+  }, { times: 1 });
+  await button(page, "Confirm delivery").click();
+  await expect(form.getByRole("alert")).toContainText("Retry the same delivery");
+  await form.getByRole("button", { name: "Close", exact: true }).last().click();
+  await expect(form).toHaveCount(0);
+  await expect(button(page, "Receive delivery")).toHaveCount(0);
+  expect((await (await page.request.get(scope)).json()).status).toBe("received");
+  expect((await (await page.request.get(scope + "/receipts")).json()).total).toBe(2);
+  expect((await (await page.request.get(catalogPath + "products/" + item.id)).json()).on_hand).toBe(3);
+});

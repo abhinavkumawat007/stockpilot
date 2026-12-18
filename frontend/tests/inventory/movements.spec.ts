@@ -143,6 +143,10 @@ test("an unconfirmed receipt retries with the original key and posts once", asyn
   await expect(receipt.getByLabel("Quantity", { exact: true })).not.toBeEditable();
   await expect.poll(async () => (await (await page.request.get(path)).json()).total).toBe(2);
 
+  await receipt.getByRole("button", { name: "Close", exact: true }).last().click();
+  await expect(receipt).toHaveCount(0);
+  await expect(productRow(page).getByRole("cell", { name: "7", exact: true })).toBeVisible();
+
   // A reload removes the component ref. Reentering the same request uses the stored fingerprint.
   await page.reload();
   await expect(productRow(page).getByRole("cell", { name: "7", exact: true })).toBeVisible();

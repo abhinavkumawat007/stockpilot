@@ -4,15 +4,17 @@ import { authCookieOptions, getSupabaseConfig } from "@/lib/supabase/config";
 
 export async function proxy(request: NextRequest) {
   const protectedRoute = request.nextUrl.pathname.startsWith("/dashboard");
+  const privateRoute = protectedRoute || request.nextUrl.pathname.startsWith("/api/inventory/");
+  const headers = new Headers();
+  if (privateRoute) headers.set("Cache-Control", "private, no-store");
   const settings = getSupabaseConfig();
   if (!settings) {
     return protectedRoute
-      ? NextResponse.redirect(new URL("/login?error=config", request.url), 303)
-      : NextResponse.next();
+      ? NextResponse.redirect(new URL("/login?error=config", request.url), { status: 303, headers })
+      : NextResponse.next({ headers });
   }
 
   const cookies: Parameters<SetAllCookies>[0] = [];
-  const headers = new Headers();
   const supabase = createServerClient(settings.url, settings.publishableKey, {
     cookieOptions: authCookieOptions(request.headers.get("host") ?? ""),
     cookies: {
@@ -25,6 +27,7 @@ export async function proxy(request: NextRequest) {
     },
   });
   const result = await supabase.auth.getClaims().catch(() => null);
+  if (privateRoute) headers.set("Cache-Control", "private, no-store");
 
   // Forward rotated cookies both to this render and to the browser.
   const response = protectedRoute && !result?.data?.claims.sub

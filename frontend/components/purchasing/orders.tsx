@@ -123,12 +123,13 @@ function OrdersContent() {
     {selected ? <>
       <div className="purchasing-actions">
         <Button variant="outline" ref={focus} onClick={() => setSelected(undefined)}>All purchase orders</Button>
-        {order?.status === "draft" && <><Button variant="secondary" onClick={() => setEdit(order)}>Edit draft</Button>
-          <Button onClick={() => { setFailure(""); setTransition("submit"); }}>Submit order</Button></>}
-        {openOrder && <Button onClick={() => setReceiving(order)}>Receive delivery</Button>}
-        {(openOrder || order?.status === "draft") && <Button variant="outline" onClick={() => {
+        {order?.status === "draft" && <><Button variant="secondary" disabled={details?.pending} onClick={() => setEdit(order)}>Edit draft</Button>
+          <Button disabled={details?.pending} onClick={() => { setFailure(""); setTransition("submit"); }}>Submit order</Button></>}
+        {openOrder && <Button disabled={details?.pending} onClick={() => setReceiving(order)}>Receive delivery</Button>}
+        {(openOrder || order?.status === "draft") && <Button variant="outline" disabled={details?.pending} onClick={() => {
           setFailure(""); setTransition("cancel");
         }}>Cancel outstanding</Button>}
+        {details?.pending && <span className="inventory-description" role="status">Refreshing purchase order…</span>}
       </div>
       {details?.error ? <ErrorState title="Could not load purchase order" description={details.error}
         action={<Button variant="secondary" onClick={refresh}>Retry</Button>} /> :
@@ -147,8 +148,8 @@ function OrdersContent() {
     </>}
     {edit && <OrderForm order={edit === "add" ? undefined : edit} close={() => setEdit(undefined)} restore={restore}
       saved={(row) => { setSelected(row.id); refresh(); notify({ title: "Purchase order draft saved", tone: "success" }); }} />}
-    {receiving && <ReceiptForm order={receiving} close={() => setReceiving(undefined)} restore={restore}
-      saved={() => { refresh(); notify({ title: "Delivery posted to inventory", tone: "success" }); }} />}
+    {receiving && <ReceiptForm order={receiving} close={() => { setReceiving(undefined); refresh(); }} restore={restore}
+      saved={() => { notify({ title: "Delivery posted to inventory", tone: "success" }); }} />}
     {transition && order && <ConfirmDialog open onOpenChange={(open) => { if (!open) setTransition(undefined); }} onCloseAutoFocus={restore}
       title={transition === "submit" ? "Submit purchase order" : "Cancel outstanding quantities"}
       description={transition === "submit"

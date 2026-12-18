@@ -125,6 +125,12 @@ To check cancellation, submit a separate test order, receive some units and sele
 
 These checks can be completed with existing workspace records. Historical comparisons, Demand Intelligence, Stockout Risk and Replenishment Insights remain deferred pending the necessary supporting data and models. See the [dashboard definitions](docs/INVENTORY_API.md#dashboard-overview).
 
+### Phase 5.7 local acceptance
+
+The security and integration audit uses isolated PostgreSQL with locally signed test identities. To complete the remaining hosted-account acceptance, sign in with your configured Supabase account and visit the Overview, Inventory, Suppliers and Purchase Orders pages. Refresh the overview and compare its counts, recorded quantities by unit, classification coverage, outstanding orders and activity with your existing records. Check that the History tab and available supplier and order details load, that sign-out returns to sign-in, and that protected pages require a new sign-in. These checks require no new business records. Any further hosted-account write verification requires explicitly authorized test records or ordinary business operations.
+
+The normal development stack was rebuilt with its original volume and credentials. Alembic remains at `0004_purchasing`. See the [security audit and deployment boundaries](docs/ARCHITECTURE.md#phase-57-security-and-integration-audit) and [data science handoff](docs/ARCHITECTURE.md#data-science-handoff).
+
 ## Tests and checks
 
 From the frontend directory, build before testing. The public suite starts the production server on 3100. The account suite starts a separate Next development server on 3101 and a test-only loopback Auth provider on 54321. It uses the installed Supabase clients and exercises cookies and code exchange without sending email.

@@ -103,7 +103,7 @@ function TermsForm({ supplier, terms, close, saved }: {
   </PurchasingDialog>;
 }
 
-function SupplierDetails({ supplier, version, refresh }: { supplier: Supplier; version: number; refresh: () => void }) {
+function SupplierDetails({ supplier, version, refresh, pending }: { supplier: Supplier; version: number; refresh: () => void; pending: boolean }) {
   const notify = useToast();
   const [edit, setEdit] = useState<Association | "add">();
   const [remove, setRemove] = useState<Association>();
@@ -120,10 +120,10 @@ function SupplierDetails({ supplier, version, refresh }: { supplier: Supplier; v
     { id: "cost", header: "Unit cost", cell: ({ row }) =>
       row.original.unit_cost === null ? "Unknown" : `${row.original.currency} ${row.original.unit_cost}` },
     { id: "actions", header: "Actions", enableHiding: false, cell: ({ row }) => <div className="purchasing-actions">
-      {supplier.is_active && <Button variant="ghost" onClick={() => setEdit(row.original)}>Edit terms</Button>}
-      <Button variant="ghost" onClick={() => { setRemove(row.original); setFailure(""); }}>Remove terms</Button>
+      {supplier.is_active && <Button variant="ghost" disabled={pending} onClick={() => setEdit(row.original)}>Edit terms</Button>}
+      <Button variant="ghost" disabled={pending} onClick={() => { setRemove(row.original); setFailure(""); }}>Remove terms</Button>
     </div> },
-  ], [supplier.is_active]);
+  ], [supplier.is_active, pending]);
   return <>
     <dl className="inventory-details purchasing-panel">
       {([["Contact", supplier.contact_name], ["Email", supplier.email], ["Phone", supplier.phone],
@@ -131,7 +131,7 @@ function SupplierDetails({ supplier, version, refresh }: { supplier: Supplier; v
         <div key={label}><dt>{label}</dt><dd>{value || "—"}</dd></div>)}
     </dl>
     <div className="inventory-section-head"><h2>Product terms</h2>
-      {supplier.is_active && <Button onClick={() => setEdit("add")}><Plus size={16} aria-hidden /> Associate product</Button>}
+      {supplier.is_active && <Button disabled={pending} onClick={() => setEdit("add")}><Plus size={16} aria-hidden /> Associate product</Button>}
     </div>
     <DataTable label="Supplier product terms" columns={columns} getRowId={(line) => line.product_id}
       {...table} selectable={false} onRetry={refresh} emptyState={!table.server.query.globalFilter ? <EmptyState
@@ -172,15 +172,16 @@ function SuppliersContent() {
     {selected ? <>
       <div className="purchasing-actions">
         <Button variant="outline" ref={focus} onClick={() => setSelected(undefined)}>All suppliers</Button>
-        {supplier && <><Button variant="secondary" onClick={() => setForm(supplier)}>Edit supplier</Button>
-          <Button variant="outline" onClick={() => { setFailure(""); setChange(supplier); }}>
+        {supplier && <><Button variant="secondary" disabled={details?.pending} onClick={() => setForm(supplier)}>Edit supplier</Button>
+          <Button variant="outline" disabled={details?.pending} onClick={() => { setFailure(""); setChange(supplier); }}>
             {supplier.is_active ? "Archive supplier" : "Restore supplier"}</Button></>}
+        {details?.pending && <span className="inventory-description" role="status">Refreshing supplier…</span>}
       </div>
       {details?.error ? <ErrorState title="Could not load supplier" description={details.error}
         action={<Button variant="secondary" onClick={refresh}>Retry</Button>} /> :
         supplier ? <><div className="purchasing-actions"><h2 className="text-section">{supplier.name}</h2>
           <StatusBadge tone={supplier.is_active ? "success" : "neutral"}>{supplier.is_active ? "Active" : "Archived"}</StatusBadge></div>
-          <SupplierDetails key={supplier.id} supplier={supplier} version={version} refresh={refresh} /></>
+          <SupplierDetails key={supplier.id} supplier={supplier} version={version} refresh={refresh} pending={!!details?.pending} /></>
           : <p role="status">Loading supplier…</p>}
     </> : <>
       <div className="inventory-section-head"><p>Review active and archived suppliers in this workspace.</p>

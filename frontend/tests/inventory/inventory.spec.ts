@@ -177,6 +177,9 @@ test("server queries and row selection stay reactive across updates", async ({ p
 });
 
 test("protects catalog requests and isolates users and expired sessions", async ({ page, accountFor }) => {
+  const redirect = await page.request.get(inventoryPath, { maxRedirects: 0 });
+  expect(redirect.status()).toBe(303);
+  expect(redirect.headers()["cache-control"]).toContain("private, no-store");
   await page.goto(inventoryPath);
   await expect(page).toHaveURL(/\/login/);
   expect((await page.request.get(catalogPath + "products")).status()).toBe(401);
@@ -186,8 +189,13 @@ test("protects catalog requests and isolates users and expired sessions", async 
   const own = await page.request.get(catalogPath + "products/" + product.id);
   expect(own.status()).toBe(200);
   expect(own.headers()["cache-control"]).toContain("private, no-store");
+  expect((await page.request.post(catalogPath + "categories", { data: { name: "Missing origin" } })).status()).toBe(403);
   expect((await page.request.post(catalogPath + "categories", { headers: { Origin: "https://other.example" }, data: { name: "Foreign write" } })).status()).toBe(403);
   expect((await page.request.post(catalogPath + "categories", { headers: { Origin: siteOrigin }, data: { name: "x".repeat(33_000) } })).status()).toBe(413);
+  expect((await page.request.post(catalogPath + "categories", { headers: { Origin: siteOrigin, "Content-Type": "text/plain" }, data: "{}" })).status()).toBe(415);
+  expect((await page.request.post(catalogPath + "categories", { headers: { Origin: siteOrigin, "Content-Type": "application/json" }, data: "{" })).status()).toBe(422);
+  expect((await page.request.post(catalogPath + "dashboard/overview", { headers: { Origin: siteOrigin } })).status()).toBe(404);
+  expect((await page.request.get(catalogPath + "health")).status()).toBe(404);
   await page.context().clearCookies();
   const other = await accountFor();
   await login(page, other);

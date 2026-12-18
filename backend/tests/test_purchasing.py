@@ -1,7 +1,7 @@
 from decimal import Decimal, localcontext
 from uuid import UUID, uuid4
 
-from sqlalchemy import func, select
+from sqlalchemy import event, func, select
 
 from app.models import PurchaseReceipt, PurchaseReceiptItem, StockMovement
 from app.schemas.movements import MAX_QUANTITY
@@ -36,6 +36,38 @@ def receive(client, headers, order, amounts, key=None, **changes):
         "items": [{"order_item_id": item_id, "quantity": quantity} for item_id, quantity in amounts.items()],
         **changes,
     })
+
+
+def test_order_detail_during_concurrent_receipt_is_consistent(catalog_clients, catalog_database):
+    client, auth, _ = catalog_clients
+    headers = auth()
+    key = product(client, headers, category(client, headers)["id"])["id"]
+    assert opening(client, headers, key, 0).status_code == 201
+    vendor = supplier(client, headers)
+    order = created(client.post(ORDERS, headers=headers, json=draft(vendor["id"], key, quantity=2)))
+    path = f"{ORDERS}/{order['id']}"
+    assert client.post(path + "/submit", headers=headers).status_code == 200
+    line_id = order["items"][0]["id"]
+    committed = False
+
+    def after_order_read(_conn, _cursor, statement, _params, _context, _many):
+        nonlocal committed
+        if not committed and "FROM purchase_orders JOIN suppliers" in statement:
+            committed = True
+            # Commit a delivery immediately after the detail query's database snapshot.
+            # The reader has already executed its first SELECT at this point.
+            assert receive(client, headers, order, {line_id: 2}).status_code == 201
+
+    event.listen(catalog_database, "after_cursor_execute", after_order_read)
+    try:
+        response = client.get(path, headers=headers)
+        assert response.status_code == 200
+    finally:
+        event.remove(catalog_database, "after_cursor_execute", after_order_read)
+    assert committed
+    snapshot = response.json()
+    assert (snapshot["status"], snapshot["items"][0]["received_quantity"]) == ("ordered", 0)
+    assert client.get(path, headers=headers).json()["status"] == "received"
 
 
 def test_suppliers_and_terms_lifecycle_and_isolation(catalog_clients):

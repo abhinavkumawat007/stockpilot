@@ -1,4 +1,4 @@
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy.exc import SQLAlchemyError
@@ -17,6 +17,18 @@ app = FastAPI(
     version="0.1.0",
     description="Authenticated inventory catalog and stock movements, with public service checks.",
 )
+
+
+@app.middleware("http")
+async def contain_unexpected_errors(request: Request, call_next):
+    # Starlette's outer server-error handler also re-raises exceptions to the
+    # ASGI server. Contain failures here so its error log cannot include inputs.
+    try:
+        return await call_next(request)
+    except Exception as exc:
+        return await unexpected_error_handler(request, exc)
+
+
 app.add_middleware(
     CORSMiddleware,
     allow_origins=settings.cors_origins,

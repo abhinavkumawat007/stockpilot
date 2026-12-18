@@ -6,6 +6,7 @@ from sqlalchemy.orm import Session
 
 from app.core.auth import get_current_user
 from app.core.database import get_db
+from app.core.errors import PRIVATE_CACHE_CONTROL
 from app.schemas.catalog import WorkspaceRead
 from app.services.workspace import resolve_workspace
 
@@ -21,4 +22,4 @@ AuthenticatedWorkspace = Annotated[WorkspaceRead, Depends(get_authenticated_work
 
 
 def private_cache_policy(response: Response) -> None:
-    response.headers["Cache-Control"] = "no-store"
+    response.headers["Cache-Control"] = PRIVATE_CACHE_CONTROL

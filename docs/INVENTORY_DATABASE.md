@@ -122,13 +122,14 @@ The PostgreSQL tests require `INVENTORY_TEST_DATABASE_URL` pointing to a loopbac
 
 ## Dashboard mapping
 
-| Panel or KPI | Future inventory inputs |
+| Panel or KPI | Inventory and analytics inputs |
 | --- | --- |
 | Products | Count active workspace products. |
-| Stock on hand | Sum established scoped balances, with unknown balances reported separately. |
+| Stock on hand | Sum established scoped balances by exact base unit, with unknown balances reported separately. |
 | Low stock and inventory health | Compare positive stock with a known threshold. Zero stock is out of stock. Positive stock without a threshold and missing balances are unknown. |
 | Recent Inventory Activity | Read workspace movements newest first, with the product ID and display metadata. |
-| Open orders, Demand Intelligence, Stockout Risk and Replenishment Insights | Require additional order, dated sales, supplier or validated model inputs. A shipment movement alone does not establish a sale. |
+| Open orders | Count issued or partially received orders with outstanding quantities. |
+| Demand Intelligence, Stockout Risk and Replenishment Insights | Require dated sales, availability, supplier or validated model inputs. A shipment movement alone does not establish a sale. |
 
 ## Supplier and purchasing records
 
@@ -155,3 +156,17 @@ Outstanding units equal ordered minus received minus cancelled, computed per lin
 Acquire the workspace/key transaction lock before the order row. Lock the order and its items, validate outstanding quantities, then lock the delivered product rows in ascending UUID order. The stock service takes balance locks under those product locks. Ordinary stock posting acquires its own key lock before locking one product, and archival locks the product. Supplier and order editing lock supplier rows before products when supplier state matters. [PostgreSQL explicit locking](https://www.postgresql.org/docs/17/explicit-locking.html)
 
 Validate and post the entire delivery inside one transaction. The shared stock service appends a `received` movement and updates the balance for each delivered line. That transaction also inserts the receipt and receipt lines, links every stock movement, increments received units and records the resulting order status. A failure on any line rolls back them all. A workspace-scoped idempotency key and normalized fingerprint return the original receipt for identical retries, including after an order closes. Different use of the same key returns a conflict. Receipt lines can be reconciled against movement deltas, order item received quantities and on-hand stock. Future lead-time analysis can compare recorded delivery timestamps with order and expected-delivery dates while retaining supplier terms as separate inputs.
+
+## Phase 5.7 integrity audit
+
+Real PostgreSQL regression tests exercised fresh installation, historical migration preservation, rejected destructive downgrades, cross-workspace foreign keys, exact decimal values, opening counts, concurrent stock posts and duplicate receipt keys. Additional direct constraint tests attempted mismatched supplier-product, order-actor, order-product, receipt-actor, receipt-order-line and receipt-movement references. PostgreSQL rejected each attempted mismatch. A forced unexpected failure immediately before commit rolled back the catalog write and returned a redacted error. Existing transaction tests also verify multi-line delivery rollback when a later line cannot post.
+
+Order detail now uses one statement snapshot for its header, exact decimal total and lines. The total is computed once in a materialized header CTE before joining the bounded line set. Existing transactional locking and immutable receipt/ledger contracts remain in effect. Revision `0004_purchasing` remains head, and `alembic check` reported no model drift. Phase 5.7 only specifies Alembic's platform path separator to remove its legacy configuration diagnostic. No new schema revision or indexes were required.
+
+The normal development database retained its existing volume. A repeatable-read, read-only comparison of row counts and content digests across all 11 business tables matched before and after the API rebuild. No test business records were inserted there.
+
+### Data science handoff
+
+The current ledger provides inventory changes, a verified opening baseline for newly posted products, recorded on-hand balances and purchase commitments. Historical analysis should use occurrence and posting timestamps for their respective purposes. Legacy movements without a recorded opening cannot establish a complete balance history. Current threshold and catalog status do not reconstruct past threshold or status changes.
+
+Future sales observations should use a separate workspace-scoped dataset identity with stable external product and location identifiers, an explicit mapping to the internal product UUID, a reporting date, defined units, and observation provenance. An absent balance, absent sales observation and observed zero each have separate meanings. External datasets cannot supply stock counts, supplier terms or purchase receipts without independently verified records. See the [data science integration boundaries](ARCHITECTURE.md#data-science-handoff) for the planned mapping and forecasting contracts.

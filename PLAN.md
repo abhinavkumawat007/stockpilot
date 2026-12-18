@@ -229,6 +229,19 @@ Phase 4 is closed. Hosted account checks, Firefox coverage and manual screen-rea
 - [x] Rebuilt the normal local API against its existing PostgreSQL volume. Verified health, readiness, Alembic head and model consistency, the direct and proxied unauthenticated 401 responses, and the configured project's public ES256 JWKS. Compared the single existing workspace's overview snapshot with independent read-only queries of inventory, purchasing and movement records.
 - [ ] Confirm the live overview through the normal signed-in browser with the real Supabase account using the [read-only acceptance steps](README.md#verify-the-live-dashboard-in-the-local-workspace).
 
+### 5.7 Security, integration and inventory system audit
+
+- [x] Audited all 35 private API operations. Verified JWT signature and claims, ES256/RS256, missing and expired identity, workspace isolation, validated writes, literal search, same-origin proxy controls and credential exclusion checks. Standardized private cache headers on success, error and protected redirects and contained raw unexpected request exceptions. Documented [security limits and deployment requirements](docs/ARCHITECTURE.md#phase-57-security-and-integration-audit).
+- [x] Reproduced and corrected inconsistent purchase order details during concurrent receipts. The header and lines now share a statement snapshot and the exact total is materialized once. Reproduced stale purchasing actions during refresh and corrected refresh and lost-response recovery. Verified composite foreign keys, immutable ledger and receipt idempotency, concurrent posting, archive rules, precision, unknown balances and rollback.
+- [x] All 82 backend tests passed with disposable PostgreSQL, including migrations and security regressions. ESLint, strict TypeScript, production build and Git diff checks passed. The Alembic path-separator diagnostic was resolved. The TanStack React Compiler diagnostic remains documented.
+- [x] All 91 existing Chromium frontend regressions and all 12 integrated cases per browser passed in Chromium and WebKit. Five affected purchasing and dashboard cases per browser passed again after the final query optimization. Verified production showcase exclusion, themes, 320px layout, keyboard operation, stale reads and expired sessions.
+- [x] Reviewed [query plans](docs/ARCHITECTURE.md#query-performance) on isolated scaled data. The 50-line detail cost aggregate executes once, down from 50 executions in the intermediate joined plan. No new indexes, migrations or dependencies. [Production assets](docs/DESIGN.md#phase-57-production-assets) show an overall 0.13 KiB gzipped JavaScript increase, with unchanged CSS.
+- [x] Rebuilt the normal API at `0004_purchasing`, verified readiness, OpenAPI routes, Alembic consistency and hosted public JWKS. Read-only row counts and content digests matched across all 11 business tables before and after the rebuild. Local configuration digests matched.
+- [x] Documented the [data science handoff](docs/ARCHITECTURE.md#data-science-handoff), including dataset identity and product mapping, sales observations, forecasting provenance and operational integration boundaries.
+- [ ] Complete [real Supabase account acceptance](README.md#phase-57-local-acceptance), including the outstanding Phase 5.4–5.6 browser checks.
+
+Phase 5 implementation and isolated verification are closed. Real-account acceptance and deployment-specific security review remain pending.
+
 ## Later phases
 
 6. Data science pipeline and chronological feature preparation

@@ -27,7 +27,7 @@ function stockQuantity(raw: string, kind: MovementType) {
 
 export function StockForm({ kind, product, workspaceId, onPosted, close, restore }: {
   kind: MovementType; product: Product; workspaceId: string; onPosted: (movement: PostedMovement) => void;
-  close: () => void; restore: (event: Event) => void;
+  close: (unconfirmed?: boolean) => void; restore: (event: Event) => void;
 }) {
   const title = stockActions[kind];
   const [raw, setRaw] = useState("");
@@ -96,7 +96,7 @@ export function StockForm({ kind, product, workspaceId, onPosted, close, restore
     if (posted) onPosted(posted);
   }
 
-  return <Dialog open onOpenChange={(open) => { if (!open && !running.current) close(); }}>
+  return <Dialog open onOpenChange={(open) => { if (!open && !running.current) close(uncertain); }}>
     <DialogContent className="inventory-dialog" title={title}
       description={`${product.name} · ${product.sku} · ${product.base_unit}`} closeDisabled={pending}
       onCloseAutoFocus={restore} onEscapeKeyDown={(event) => { if (running.current) event.preventDefault(); }}
@@ -127,7 +127,7 @@ export function StockForm({ kind, product, workspaceId, onPosted, close, restore
           {uncertain && " The result is unconfirmed. Retry this movement with the same posting key or check History before recording another."}
         </Alert></div>}
         <div className="inventory-form-actions">
-          <Button variant="secondary" disabled={pending} onClick={close}>{uncertain ? "Close" : "Cancel"}</Button>
+          <Button variant="secondary" disabled={pending} onClick={() => close(uncertain)}>{uncertain ? "Close" : "Cancel"}</Button>
           <Button type="submit" disabled={!available} loading={pending}>{uncertain ? "Retry movement" : confirmations[kind]}</Button>
         </div>
       </form>

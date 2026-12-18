@@ -200,7 +200,8 @@ function Products({ categories, manageCategories, version, refresh, workspaceId,
       </RecordDialog>}
     {choice?.kind === "stock" &&
       <RecordDialog id={choice.id} load={loadProduct} title={stockActions[choice.movement]} close={close} restore={restore}>
-        {(item) => <StockForm kind={choice.movement} product={item} workspaceId={workspaceId} close={close} restore={restore}
+        {(item) => <StockForm kind={choice.movement} product={item} workspaceId={workspaceId} restore={restore}
+          close={(unconfirmed) => { close(); if (unconfirmed) refresh(); }}
           onPosted={(movement) => {
             notice({ title: "Stock movement recorded", description: `Stock after posting: ${number.format(movement.on_hand_after)} ${item.base_unit}.`, tone: "success" });
             close();
