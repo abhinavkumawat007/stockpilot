@@ -954,3 +954,168 @@ An independent acceptance check verified every one of the 40,320 scored predicti
 These results identify transparent reference methods for later comparisons. The cohorts differ in scale, product mix and intermittency, and the diagnostic selection is not population-representative. M5 measures observed fulfilled sales; there are no reliable stock-availability or unconstrained-demand targets in this experiment. The methods assume recent history is relevant to the next 28 dates, make no price or event adjustments, and are susceptible to changes in sales regimes and intermittent observations. No final model has been selected from these results.
 
 For Phase 7.2, any LightGBM development should consume the same frozen cohort manifests and exact fixed-origin folds, using the Phase 6.5 historical availability contract and the shared `(series_id, forecast_origin, date, horizon_step)` evaluation keys in `ml/m5/evaluation.py`. Construct direct-horizon training/validation features or a recursive state update using only data and predictions available at the relevant origin; never use the retrospectively realized later validation lags, actuals, or prices. Fit any needed learned transformations using the fold's training information alone. Keep predictions finite/nonnegative and preserve fractional units. Use the same scoring definitions, coverage, cohort identifiers and reproducible prediction/metric artifact structure for comparison. New known-ahead covariates require separately documented issue-time provenance. Freeze the final model-selection protocol before touching final holdout sales; the final holdout remains sealed in this phase. LightGBM installation, training, hyperparameter work, selection and production integration remain deferred.
+
+## Phase 7.2 — LightGBM direct multi-horizon forecasting
+
+### Environment and model strategy
+
+LightGBM is the first fitted machine learning model in this research pipeline. Its histogram-based gradient-boosted trees support nonlinear relationships among tabular historical sales, calendar, product/store and horizon variables, native categorical handling and numeric missing values. The native training API lets us fit the regression model without introducing scikit-learn or a neural-network framework. [LightGBM Python API](https://lightgbm.readthedocs.io/en/stable/Python-Intro.html) · [Categorical and missing-value handling](https://lightgbm.readthedocs.io/en/stable/Advanced-Topics.html)
+
+The existing isolated Python 3.14.2 macOS ARM64 environment successfully installed the official `lightgbm==4.7.0` wheel with `scipy==1.17.1` and required `narwhals==2.31.0`, while retaining NumPy 2.3.5 and the previous pins. The macOS native library required OpenMP; Homebrew installed the single `libomp` 23.1.2 runtime without updating other packages. Native library import, deterministic synthetic training (identical serialized models), finite predictions and native reload equivalence passed before implementation proceeded. `pip check` passed. The runtime and Python packages remain separate from FastAPI. [LightGBM 4.7.0 package and macOS installation](https://pypi.org/project/lightgbm/4.7.0/) · [SciPy 1.17.1 wheel](https://pypi.org/project/scipy/1.17.1/)
+
+The model is a **global direct multi-horizon regressor** per cohort and fold. It learns one mapping across all eligible product/store histories and all 28 horizon steps. A supervised sample consists of a series identifier, a dated origin `o`, a horizon `h` from 1 through 28, causal historical information through `o`, deterministic calendar fields for target date `o + h`, and the observed sales label on that target date. A target is usable in training only when its complete 28-day origin block lies inside the fold's permitted history. During inference, the historical information is held fixed across the 28 future rows, with horizon and date-derived fields varying. All predictions are produced together, without recursive updates or access to the intervening actual sales. The existing `FoldDefinition`, frozen cohort loader and scoring utilities are reused. The scoring labels for each validation window are loaded separately only after model fitting, full-horizon prediction and native model reload verification for that fold.
+
+### Origin-anchored feature construction and availability
+
+The new `ml/m5/direct.py` builds a strict historical projection from the verified causal feature Parquet, using a date filter at the fold origin. It reads only the series/date keys, observed quantity, static identity and three historical price fields. Its history schema rejects later dates, mismatched series/date keys and extra precomputed sales-feature columns. No realized target-date prices, events or SNAP flags are projected into model inputs. No evaluation holdout rows are opened.
+
+The Phase 6.4 historical-sales calculation is factored into a shared causal function with separate one-step and origin-inclusive modes. The previous one-step feature convention is preserved. For direct forecasting, row `o` summarizes observations through the end of day `o` and is used for all target horizons from that origin. For example, the origin's 28-day mean covers `o−27` to `o` regardless of whether the target is `o+1` or `o+28`. Historical price information is taken from the Phase 6.4 origin row's previous-day values, supported by the origin-history availability assumption. That row's `price_lag_1` refers to `o−1`, while its relative change compares `o−1` with `o−2`. Prices observed at later dates and future price schedules remain unavailable. Missing prices retain their null representation and indicator; no forward filling or synthetic price values enter the model.
+
+The direct input matrix has 29 columns. Its manifest records a typed feature list, exact availability classifications, definitions, missing conventions and per-fold category vocabulary.
+
+| Feature group | Included fields and definitions | Count |
+| --- | --- | ---: |
+| Static categorical identities | `series_id`, `item_id`, `store_id`, `category_id`, `department_id`; original observed training identities | 5 |
+| Origin sales lags | `origin_lag_1`, `_7`, `_14`, `_28`; sales on `o`, `o−6`, `o−13`, `o−27` respectively | 4 |
+| Origin rolling means | `origin_rolling_mean_7`, `_14`, `_28`, trailing calendar windows ending at `o` | 3 |
+| Origin rolling variability | `origin_rolling_std_7`, `_28` using sample standard deviation (`ddof=1`) | 2 |
+| Origin intermittent windows | `origin_rolling_zero_ratio_7`, `_28`, fraction of recorded zero quantities in complete trailing windows | 2 |
+| Origin expanding history | `origin_historical_observed_days`, `origin_historical_zero_ratio`, `origin_days_since_last_positive`, `origin_historical_nonzero_mean`, all measured through `o` | 4 |
+| Previously observed price | `origin_price_lag_1`, `origin_price_lag_1_missing`, `origin_price_relative_change_1d` from the origin row | 3 |
+| Direct forecast horizon | `horizon_step` in 1–28 | 1 |
+| Target-date calendar | `target_day_of_week`, `target_day_of_month`, `target_month`, `target_week_of_year`, `target_is_weekend`, calculated from `o+h` | 5 |
+
+The lag names retain the Phase 6 relative convention with respect to the first forecast date (`o+1`). Rolling windows require all daily quantities to be present; incomplete windows yield NaN. The expanding observed-day count and zero ratio exclude missing observations. The days-since-last-positive statistic is measured relative to the origin, with zero when the current day records positive sales and missing when no positive sale has been recorded. The nonzero mean is null before the first positive sale. All-zero observed windows yield genuine zero sales means and variability and a zero ratio of one. The matrix uses Float32 numeric storage and nonnegative integer-coded categorical fields; native default missing handling preserves numeric NaN and treats negative category codes as missing. [LightGBM missing/categorical semantics](https://lightgbm.readthedocs.io/en/stable/Advanced-Topics.html)
+
+Static categorical dictionaries are sorted and fitted independently within each fold from identities with eligible training examples. An unseen identity value is encoded as `-1`, without modifying that dictionary. Stable original names remain the scoring keys. State ID is redundant with store metadata for these cohorts. We exclude provenance-only identifiers, target-date sales-derived features, target-date price features, event/SNAP schedules without issue-date evidence, and unused rolling extrema/counts. The target calendar is derived directly from dates rather than joining features on the target date. No features are globally scaled, encoded by target outcome, or imputed. Feature rows contain no actual sales label column. Training labels remain separately stored exact Int64 values until passed to the native regression API; scoring labels remain Int64 and predictions Float64.
+
+### Deterministic training examples and fixed configuration
+
+The training origin stride was fixed **before** comparing models: every eight calendar days beginning on `d_28`, independently within each series of each fold. The eight-day cadence rotates across weekday origins while lowering memory and training cost compared with training on every day. Its first eligible origin has a 28-day trailing history. A sampled origin must have 28 subsequent dated labels all within that fold's training cutoff. If one of those labels is missing, omit the complete training block, keeping equal horizon coverage across the remaining blocks. Missing history within eligible blocks remains NaN. None of the actual sampled blocks needed omission. The training matrix is allocated once for the exact eligible row count as Float32; each series's anchor row is repeated across its 28 targets and calendar-date fields are generated independently. The supervised labels are stored in a separate Int64 array. Compact origin-day and series-index arrays identify the 28-row blocks, which avoid constructing per-example strings or data-heavy joined tables.
+
+| Fold | Cutoff | Candidate origin days on eight-day grid | Latest training label | Lightweight examples | Diverse examples |
+| --- | --- | --- | --- | ---: | ---: |
+| 1 | `d_1829` | `d_28` … `d_1796` | `d_1824` | 124,320 | 621,600 |
+| 2 | `d_1857` | `d_28` … `d_1828` | `d_1856` | 126,560 | 632,800 |
+| 3 | `d_1885` | `d_28` … `d_1852` | `d_1880` | 128,240 | 641,200 |
+| Total across independently fitted folds | | | | 379,120 | 1,895,600 |
+
+The training matrices contain 222, 226 and 229 complete origin blocks per series across folds 1–3. Each block contributes 28 distinct horizon examples. Counts across folds are repeated expanding training examples, not counts of unique raw observations. The largest actual lightweight feature matrix is 14,875,840 bytes, and the largest diverse matrix is 74,379,200 bytes; the corresponding target label arrays are 1,025,920 and 5,129,600 bytes. Total process memory also includes the original selected history, NumPy/pandas/Arrow arrays, native LightGBM dataset/histogram buffers and reports. The entire M5 population remains unmaterialized.
+
+The fixed native CPU configuration uses L2 regression, as implemented by LightGBM's `regression` objective with GBDT, learning rate 0.05, 120 boosting rounds, maximum 31 leaves, maximum depth 6, minimum 100 training observations per leaf, L2 regularization 1.0, maximum numeric bin setting 63, seed 42, two threads, `deterministic=True` and `force_col_wise=True`. Other parameters retain native defaults, including enabled missing handling and genuine zero values. The deterministic/column-wise pairing follows LightGBM's documented CPU configuration. [LightGBM parameter reference](https://lightgbm.readthedocs.io/en/stable/Parameters.html)
+
+The same parameters and stride were used for both cohorts and all six fits. Every actual model completed 120 boosting iterations. No validation dataset was supplied to `lightgbm.train` and there was no early stopping, hyperparameter search or validation-driven parameter change. Native text `Booster.save_model` files are reloaded with `Booster(model_file=...)`; the reload must reproduce the complete predicted vector. Finite negative regression outputs would be clipped at zero, retaining all fractional positive values. No negative predictions occurred in the six measured actual forecasts. The original baseline manifests, predictions, scores and figures remain unchanged.
+
+### Actual development-only performance
+
+The experiment reused the frozen Phase 6.6 manifest fingerprints and the Phase 7.1 reference predictions, verifying baseline manifest and artifact hashes before training and decoding the baseline scoring rows only after all new predictions were generated. The shared `evaluation.py` contract checks identical scoring keys, original target quantities and model coverage, and independently recomputes the existing aggregate baseline metrics to check consistency. The evaluation windows, scoring labels and dates remain identical. Each model has 1,680 lightweight or 8,400 diverse validation predictions; the metric tables retain the original four baseline rows alongside the new LightGBM rows. The LightGBM `predictions.parquet` contains only the new model's predictions and actual scoring labels. MAE and RMSE are measured in units sold per daily observation, WAPE is a pooled absolute-error ratio shown as a percentage, and signed bias is prediction minus actual. Null WAPE for zero-total series remains undefined and no errors are averaged as ratios across series.
+
+| Cohort | Model | MAE | RMSE | WAPE | Signed bias |
+| --- | --- | ---: | ---: | ---: | ---: |
+| Lightweight | Naïve | 2.2518 | 4.1126 | 123.26% | +0.7732 |
+| Lightweight | Seasonal naïve (7) | 1.9601 | 3.9774 | 107.30% | +0.2351 |
+| Lightweight | MA(7) | 1.7281 | 3.3001 | 94.60% | +0.2351 |
+| Lightweight | MA(28) | 1.5848 | 2.7782 | 86.75% | +0.0964 |
+| Lightweight | LightGBM direct | 1.7738 | 3.0843 | 97.10% | +0.3017 |
+| Diverse | Naïve | 1.3288 | 3.0088 | 97.15% | +0.2421 |
+| Diverse | Seasonal naïve (7) | 1.2464 | 2.6231 | 91.12% | −0.0188 |
+| Diverse | MA(7) | 1.0824 | 2.2158 | 79.13% | −0.0188 |
+| Diverse | MA(28) | 1.0446 | 2.0186 | 76.37% | −0.0182 |
+| Diverse | LightGBM direct | 1.0219 | 1.9050 | 74.71% | −0.0307 |
+
+Relative error reduction is `(MA28 error − LightGBM error) / MA28 error`, using unrounded measured values; a negative value indicates regression. Measured directly against MA(28):
+
+| Cohort | MAE reduction | RMSE reduction | WAPE reduction | WAPE change |
+| --- | ---: | ---: | ---: | ---: |
+| Lightweight | −11.93% | −11.02% | −11.93% | +10.35 percentage points |
+| Diverse | +2.17% | +5.63% | +2.17% | −1.66 percentage points |
+
+The fitted model regressed relative to the 28-day mean on the lightweight cohort and had a larger positive pooled bias. The diverse diagnostic cohort shows a modest pooled error reduction with slightly more negative bias. These are development-validation observations on deliberately selected cohorts; neither result establishes population-wide superiority or final model selection. The lightweight series-level MAE improved for 12 of 20 series and worsened for eight, while its pooled results worsened because the errors for some series increased by larger amounts. Diverse series-level MAE improved for 55 series and worsened for 45. Lower diverse pooled RMSE suggests smaller large errors on those dates, but the evaluation supplies limited evidence across only three origins. No model parameters were changed after observing either result.
+
+### Fold and horizon behavior
+
+| Cohort | Fold | LightGBM MAE | LightGBM RMSE | LightGBM WAPE | LightGBM bias | MA(28) MAE |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| Lightweight | 1 | 1.8816 | 3.2382 | 103.81% | +0.2066 | 1.8307 |
+| Lightweight | 2 | 1.8049 | 3.2075 | 92.82% | +0.2341 | 1.5474 |
+| Lightweight | 3 | 1.6347 | 2.7863 | 94.87% | +0.4644 | 1.3761 |
+| Diverse | 1 | 1.0132 | 1.9443 | 75.61% | −0.0258 | 1.0134 |
+| Diverse | 2 | 1.0179 | 1.8991 | 72.04% | −0.0912 | 1.0565 |
+| Diverse | 3 | 1.0347 | 1.8708 | 76.60% | +0.0250 | 1.0639 |
+
+The lightweight model has higher MAE on each fold than the 28-day mean. Diverse MAE is close to the baseline in fold 1 and improves more in folds 2 and 3. The complete fold tables include all five methods and all metrics. Each per-horizon metric table contains five models × 28 steps; every lightweight step pools 60 observations and every diverse step 300. Selected pooled MAEs are below.
+
+| Cohort | Method | Step 1 | Step 7 | Step 14 | Step 21 | Step 28 |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| Lightweight | LightGBM direct | 1.8820 | 1.7300 | 2.0207 | 1.8008 | 1.8346 |
+| Lightweight | MA(28) | 1.7673 | 1.6363 | 1.6756 | 1.5149 | 1.5458 |
+| Diverse | LightGBM direct | 0.8992 | 1.0494 | 1.1793 | 1.1835 | 1.1306 |
+| Diverse | MA(28) | 0.9563 | 1.0968 | 1.1270 | 1.1408 | 1.1358 |
+
+The diverse model has lower MAE at the displayed steps 1, 7 and 28, but higher at steps 14 and 21. Its actual horizon-specific MAE ranges from 0.8300 to 1.2630 units; the lightweight model ranges from 1.3254 to 2.5239 units. Variation by horizon and origin warrants comparing the complete horizon and per-series results in later modeling phases. The diverse cohort's two all-zero validation series still have undefined per-series WAPE for every model, including LightGBM, while their absolute, squared and signed errors enter pooled metrics.
+
+### Feature importance and forecast examples
+
+The native model files report total split gain and number of uses for every feature and cohort/fold. Pooling each feature's raw gains across the three fitted models within its own cohort gives the following leading gain shares. LightGBM defines split count and gain importance as the feature's usage count and total gain of its splits respectively. [Booster feature importance API](https://lightgbm.readthedocs.io/en/stable/pythonapi/lightgbm.Booster.html)
+
+| Feature | Lightweight share of total gain | Diverse share of total gain |
+| --- | ---: | ---: |
+| `origin_rolling_mean_28` | 69.37% | 50.59% |
+| `origin_rolling_mean_14` | 7.15% | 18.97% |
+| `origin_rolling_mean_7` | 3.12% | 10.98% |
+| `series_id` | 2.72% | 5.57% |
+| `target_day_of_week` | 3.51% | 2.93% |
+| `target_week_of_year` | 3.17% | 1.65% |
+
+Historical rolling means contribute the largest gain shares. The model can also split by horizon-specific calendar, history and identities. Importance reflects optimization inside the training objective and is model- and configuration-dependent. Correlated rolling summaries and identifiers can substitute for each other, and gain importance does not establish causation or the feature's usefulness on unseen validation targets. The metric comparisons above provide the separate evidence of validation performance. No features have been added or removed based on these importance scores.
+
+The charts retain the exact first-fold-training-history least/most zero-heavy series selection from Phase 7.1, and plot both direct LightGBM and MA(28), observed trailing history, the fixed origin and separate realized scoring observations for all three folds. This avoids a favorable model-dependent selection. All six figures were visually reviewed. The two illustrative diverse histories again show long zero-sales stretches and sales reactivation, where the direct model produces small continuous expectations before later observed positive quantities. That pattern cannot establish stockouts, future price changes or unmet demand.
+
+| Cohort | Forecast vs observed | Horizon pooled MAE |
+| --- | --- | --- |
+| Lightweight | [Least zero-heavy](../ml/artifacts/m5-lightgbm/lightweight/least-zero-heavy.png), [most zero-heavy](../ml/artifacts/m5-lightgbm/lightweight/most-zero-heavy.png) | [28 steps](../ml/artifacts/m5-lightgbm/lightweight/horizon-mae.png) |
+| Diverse | [Least zero-heavy](../ml/artifacts/m5-lightgbm/diverse/least-zero-heavy.png), [most zero-heavy](../ml/artifacts/m5-lightgbm/diverse/most-zero-heavy.png) | [28 steps](../ml/artifacts/m5-lightgbm/diverse/horizon-mae.png) |
+
+### Reproduction and resource measurements
+
+From the repository root, install the pinned packages in the existing research environment. The official native macOS wheel requires OpenMP; on macOS with Homebrew the runtime setup command is `brew install libomp`.
+
+```bash
+ml/.venv/bin/python -m pip install -r ml/requirements.txt
+ml/.venv/bin/python -m ml.m5.lightgbm_evaluation --cohort lightweight
+ml/.venv/bin/python -m ml.m5.lightgbm_evaluation --cohort diverse
+ml/.venv/bin/python -m pytest ml/tests -q -W error::FutureWarning
+ml/.venv/bin/python -m pip check
+```
+
+Default input bundles and baseline reference directories are identical to Phase 7.1. The CLI supports `--bundle-dir` and `--baseline-dir` for byte-identical copies of the pinned inputs and `--output-dir` for a separate experiment. `--origin-stride` is configurable for a separately versioned experiment; the Phase 7.2 results use the frozen eight-day stride. The artifact manifest binds the configuration and hashes every deterministic output. Reruns regenerate the models and results and compare bytes, retaining the existing outputs if identical. Variable telemetry is recorded in a separate `execution.json`. Different configurations need a different output directory. No pickle/joblib objects are generated; each fold uses native LightGBM text model format with the recorded ordered feature schema and training-only category vocabulary.
+
+| Artifact | Lightweight | Diverse |
+| --- | --- | --- |
+| Experiment lineage and fold configuration | [manifest.json](../ml/artifacts/m5-lightgbm/lightweight/manifest.json) | [manifest.json](../ml/artifacts/m5-lightgbm/diverse/manifest.json) |
+| Native models | [Fold 1](../ml/artifacts/m5-lightgbm/lightweight/fold_1.txt), [fold 2](../ml/artifacts/m5-lightgbm/lightweight/fold_2.txt), [fold 3](../ml/artifacts/m5-lightgbm/lightweight/fold_3.txt) | [Fold 1](../ml/artifacts/m5-lightgbm/diverse/fold_1.txt), [fold 2](../ml/artifacts/m5-lightgbm/diverse/fold_2.txt), [fold 3](../ml/artifacts/m5-lightgbm/diverse/fold_3.txt) |
+| New scored predictions | [predictions.parquet](../ml/artifacts/m5-lightgbm/lightweight/predictions.parquet) | [predictions.parquet](../ml/artifacts/m5-lightgbm/diverse/predictions.parquet) |
+| Combined model metrics | [aggregate](../ml/artifacts/m5-lightgbm/lightweight/aggregate_metrics.csv), [fold](../ml/artifacts/m5-lightgbm/lightweight/fold_metrics.csv), [horizon](../ml/artifacts/m5-lightgbm/lightweight/horizon_metrics.csv), [series](../ml/artifacts/m5-lightgbm/lightweight/series_metrics.csv) | [aggregate](../ml/artifacts/m5-lightgbm/diverse/aggregate_metrics.csv), [fold](../ml/artifacts/m5-lightgbm/diverse/fold_metrics.csv), [horizon](../ml/artifacts/m5-lightgbm/diverse/horizon_metrics.csv), [series](../ml/artifacts/m5-lightgbm/diverse/series_metrics.csv) |
+| MA(28) comparison | [comparison_to_ma28.csv](../ml/artifacts/m5-lightgbm/lightweight/comparison_to_ma28.csv) | [comparison_to_ma28.csv](../ml/artifacts/m5-lightgbm/diverse/comparison_to_ma28.csv) |
+| Gain and split importance | [feature_importance.csv](../ml/artifacts/m5-lightgbm/lightweight/feature_importance.csv) | [feature_importance.csv](../ml/artifacts/m5-lightgbm/diverse/feature_importance.csv) |
+| Latest run telemetry | [execution.json](../ml/artifacts/m5-lightgbm/lightweight/execution.json) | [execution.json](../ml/artifacts/m5-lightgbm/diverse/execution.json) |
+
+The first and repeat end-to-end evaluations ran in fresh local macOS ARM64 Python processes. Training times sum the measured calls to native `lightgbm.train` across three folds, excluding example construction. Inference time sums the three initial prediction operations (finite and clipping checks included; no input construction, disk load or application service). The complete elapsed time also includes lineage checks, historical context preparation, native model storage/reload verification, scoring, reports and publication. RSS includes runtime dependencies and histograms in addition to NumPy arrays.
+
+| Measure | Lightweight first | Lightweight repeat | Diverse first | Diverse repeat |
+| --- | ---: | ---: | ---: | ---: |
+| End-to-end elapsed time | 4.274 s | 4.524 s | 16.347 s | 16.329 s |
+| Training time, all 3 fits | 3.109 s | 3.298 s | 13.017 s | 13.050 s |
+| Inference, all 3 horizons | 2.392 ms | 3.069 ms | 9.761 ms | 9.860 ms |
+| Peak process RSS | 283.30 MiB | 264.88 MiB | 666.78 MiB | 575.92 MiB |
+| Total deterministic bytes | 1,664,807 | 1,664,807 | 1,792,702 | 1,792,702 |
+
+Initial training times per lightweight fold were 1.042, 1.073 and 0.994 seconds; per diverse fold, 4.116, 4.343 and 4.558 seconds. The native model files occupy 346,710, 344,222 and 346,553 bytes for lightweight (1,037,485 bytes total), and 366,186, 365,714 and 364,984 bytes for diverse (1,096,884 bytes total). All 14 deterministic files including the native models and manifest reproduced byte-for-byte across each cohort's two executions; variable runtime measurements are separate. These are local research measurements and do not establish production-service latency or full-M5 training resource requirements.
+
+### Verification and Phase 7.3 handoff
+
+All **130 ML tests passed**, including 123 pre-existing regressions and seven new focused direct/horizon, leakage, missing-data, native reload and deterministic integrated experiment tests (`FutureWarning` treated as an error). The synthetic fixtures verify origin-inclusive window calculations, label/date alignment, complete-label horizon sampling, zero and missing observed quantities/prices, category dictionaries and unseen identities, rejection of out-of-origin rows and target-date lag fields, native serialization/reload, nonnegative finite prediction checks, inherited metric consistency and baseline artifact preservation. The integrated test confirms reading history, fitting, predicting and native reload validation occur before loading scoring labels; baseline scoring tables are decoded after all direct forecasts. Adversarial synthetic tests replace future validation sales and price records, recompute the Phase 6 artifact, and verify the training features, labels, vocabularies and prediction matrices remain unchanged. They compare full-artifact filtered inputs against a physically truncated origin-only projection and identical predictions, reject extra target-date features, and ensure every training label lies within the cutoff. The holdout sentinel is never opened.
+
+Independent actual-data checks matched all 379,120 lightweight and 1,895,600 diverse supervised training labels to origin/horizon-indexed history. They matched 6,824,160 lightweight and 34,120,800 diverse origin-derived sales/price feature cells to direct dated-window calculations, checked all training-origin/horizon boundaries, and verified 1,671,300 lightweight plus 8,356,500 diverse existing Phase 6 sales-feature cells against the shared one-step helper after refactoring. For every actual fold, constructing the prediction matrix from the original filtered history and a physically truncated origin-only Parquet copy yielded identical matrices. Reloading all six published native models reproduced the 10,080 LightGBM validation predictions exactly. Original prepared development scoring targets and all metric-table rows matched independent calculations. The earlier baseline files and fingerprints were unchanged. Before and after the diverse and repeat experiment runs, metadata for all 73 original source and earlier-artifact files matched, including the Phase 7.1 experiments; 71 content fingerprints matched, with the two sealed evaluation sources checked by metadata only. Git exclusion, dependency consistency and diff checks passed. Existing PyArrow macOS sandbox hardware-information warnings remain, without affecting the completed checks.
+
+The two cohorts show differing measured benefits from the same direct approach. Historical price availability remains observational and future schedules require explicit origin-time provenance. The direct model estimates expected fulfilled daily unit sales, without establishing unconstrained demand or stock availability. The category vocabularies are cohort-specific; prediction for new goods or stores requires explicit evaluation. Feature importance is a training diagnostic. The fixed stride, configuration, feature list and measured validation results are now recorded for future experiments. Phase 7.3 can build on the same frozen cohort and scoring contract, compare genuine subsequent predictions against the immutable baseline and direct-model metrics, and justify any different strategy or preprocessing using training-contained information. Final model selection, recursive forecasts, hyperparameter tuning, holdout evaluation, production inference and inventory integration remain outside Phase 7.2.

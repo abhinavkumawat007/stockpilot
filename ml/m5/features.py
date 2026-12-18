@@ -187,6 +187,38 @@ def aligned_series(frame: pd.DataFrame) -> pd.DataFrame:
         raise DatasetError("Invalid dated feature source observation.") from exc
 
 
+def historical_sales_columns(units: pd.Series, config: FeatureConfig, *, through_current: bool = False) -> pd.DataFrame:
+    """Calculate causal sales statistics on a dense dated, nullable daily series.
+
+    The original one-step features use dates before the row. Direct forecasting
+    instead anchors the same windows at the last observed origin day.
+    """
+    past = units if through_current else units.shift(1)
+    zero = past.eq(0)
+    positive = past.gt(0)
+    output = {}
+    for lag in config.lags:
+        output[f"lag_{lag}"] = units.shift(lag - int(through_current))
+    for window in config.windows:
+        rolling = past.rolling(window, min_periods=window)
+        output[f"rolling_mean_{window}"] = rolling.mean()
+        output[f"rolling_std_{window}"] = rolling.std(ddof=1)
+        output[f"rolling_min_{window}"] = rolling.min().astype("Int64")
+        output[f"rolling_max_{window}"] = rolling.max().astype("Int64")
+        output[f"rolling_zero_ratio_{window}"] = zero.rolling(window, min_periods=window).mean()
+        output[f"rolling_nonzero_days_{window}"] = positive.rolling(window, min_periods=window).sum().astype("Int32")
+    observed_days = past.notna().cumsum()
+    output["historical_observed_days"] = observed_days
+    output["historical_zero_ratio"] = zero.fillna(False).cumsum() / observed_days.where(observed_days.gt(0))
+    calendar_dates = pd.Series(units.index, index=units.index)
+    last_positive = calendar_dates.where(units.gt(0).fillna(False))
+    if not through_current:
+        last_positive = last_positive.shift(1)
+    output["days_since_last_positive"] = (calendar_dates - last_positive.ffill()).dt.days.astype("Int32")
+    output["historical_nonzero_mean"] = past.where(positive.fillna(False)).expanding(min_periods=1).mean()
+    return pd.DataFrame(output, index=units.index)
+
+
 def build_series_features(frame: pd.DataFrame, config: FeatureConfig = FeatureConfig()) -> pa.Table:
     """Compute each row from the observation date and strictly prior series history."""
     source = aligned_series(frame)
@@ -209,26 +241,9 @@ def build_series_features(frame: pd.DataFrame, config: FeatureConfig = FeatureCo
     # is reindexed back to the original observed dates, with no fabricated rows.
     calendar = pd.date_range(dates[0], dates[-1], freq="D")
     units = source["units_sold"].reindex(calendar)
-    past = units.shift(1)
-    zero = past.eq(0)
-    positive = past.gt(0)
-    for lag in config.lags:
-        output[f"lag_{lag}"] = units.shift(lag)
-    for window in config.windows:
-        rolling = past.rolling(window, min_periods=window)
-        output[f"rolling_mean_{window}"] = rolling.mean()
-        output[f"rolling_std_{window}"] = rolling.std(ddof=1)
-        output[f"rolling_min_{window}"] = rolling.min().astype("Int64")
-        output[f"rolling_max_{window}"] = rolling.max().astype("Int64")
-        output[f"rolling_zero_ratio_{window}"] = zero.rolling(window, min_periods=window).mean()
-        output[f"rolling_nonzero_days_{window}"] = positive.rolling(window, min_periods=window).sum().astype("Int32")
-    observed_days = past.notna().cumsum()
-    output["historical_observed_days"] = observed_days
-    output["historical_zero_ratio"] = zero.fillna(False).cumsum() / observed_days.where(observed_days.gt(0))
-    calendar_dates = pd.Series(calendar, index=calendar)
-    last_positive = calendar_dates.where(units.gt(0).fillna(False)).shift(1).ffill()
-    output["days_since_last_positive"] = (calendar_dates - last_positive).dt.days.astype("Int32")
-    output["historical_nonzero_mean"] = past.where(positive.fillna(False)).expanding(min_periods=1).mean()
+    historical = historical_sales_columns(units, config)
+    for name in historical:
+        output[name] = historical[name]
 
     prices = source["sell_price"]
     for value in prices.dropna():

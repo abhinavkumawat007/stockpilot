@@ -4,6 +4,9 @@ pandas==2.3.3
 pyarrow==23.0.1
 matplotlib==3.10.8
 pytest==9.0.2
+lightgbm==4.7.0
+scipy==1.17.1
+narwhals==2.31.0
 
 # Runtime and test dependencies resolved on Python 3.14.2.
 contourpy==1.4.0

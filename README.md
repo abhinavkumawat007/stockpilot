@@ -238,6 +238,21 @@ ml/.venv/bin/python -m pytest ml/tests -q -W error::FutureWarning
 
 Private Git-excluded experiment artifacts are saved to `ml/artifacts/m5-baselines/lightweight/` and `ml/artifacts/m5-baselines/diverse/`. Each contains versioned scored predictions, aggregate/fold/horizon/series metric CSVs, forecast comparison plots, the deterministic manifest and independent variable execution telemetry. The same 1,680 lightweight or 8,400 diverse validation labels are scored per method. Repeated execution compares deterministic checksums. See [Phase 7.1 baseline results](docs/DATA_SCIENCE.md#phase-71--fixed-origin-baseline-forecasting-and-evaluation) for actual performance, precise metric definitions and the information availability requirements for later forecasting models. The final holdout is sealed and the results are private research artifacts.
 
+### Train the fixed-origin direct LightGBM model
+
+Phase 7.2 uses the isolated research environment, the two frozen Phase 6.6 cohort bundles and the unchanged Phase 7.1 baseline experiments. Install the native macOS OpenMP runtime if it is missing, then install the updated pinned ML requirements. The default training configuration uses a deterministic eight-day origin stride and 120 boosting rounds per global cohort/fold model, with no scored-window early stopping.
+
+```bash
+# macOS with Homebrew, if libomp is not already installed
+brew install libomp
+ml/.venv/bin/python -m pip install -r ml/requirements.txt
+ml/.venv/bin/python -m ml.m5.lightgbm_evaluation --cohort lightweight
+ml/.venv/bin/python -m ml.m5.lightgbm_evaluation --cohort diverse
+ml/.venv/bin/python -m pytest ml/tests -q -W error::FutureWarning
+```
+
+Each command stores three native LightGBM text models, 28-step predictions, pooled/fold/horizon/series comparisons with the original baselines, feature importances, charts, a deterministic experiment manifest and separate runtime telemetry under `ml/artifacts/m5-lightgbm/<cohort>/`. The fixed-origin input uses historical sales and prior recorded price information only, together with deterministic target-date calendar and horizon features. Both prediction counts match Phase 7.1 (1,680 and 8,400). The measured validation MAE is 1.774 on lightweight and 1.022 on diverse, with respective MA(28) reference MAEs of 1.585 and 1.045. See [Phase 7.2 performance and leakage checks](docs/DATA_SCIENCE.md#phase-72--lightgbm-direct-multi-horizon-forecasting) for formulas, full results, measured resource usage and the transparent mixed comparison. The final holdout remains sealed.
+
 ## Tests and checks
 
 From the frontend directory, build before testing. The public suite starts the production server on 3100. The account suite starts a separate Next development server on 3101 and a test-only loopback Auth provider on 54321. It uses the installed Supabase clients and exercises cookies and code exchange without sending email.

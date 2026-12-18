@@ -317,6 +317,16 @@ Phase 5 implementation and isolated verification are closed. Real-account accept
 
 **Phase 7.1 is closed.** The four experimental observed-sales baselines and the shared evaluation artifacts are verified for both frozen diagnostic cohorts. Model selection, LightGBM development, final holdout scoring and production integration remain deferred.
 
+### 7.2 LightGBM direct multi-horizon demand forecasting
+
+- [x] Installed pinned LightGBM 4.7.0, SciPy 1.17.1 and Narwhals 2.31.0 in the existing Python 3.14.2 research environment, plus the required macOS OpenMP runtime. Verified deterministic native training and reload. Implemented [origin-anchored supervised examples and one direct global model per cohort/fold](docs/DATA_SCIENCE.md#phase-72--lightgbm-direct-multi-horizon-forecasting), with 29 explicit categorical, historical and target-calendar inputs. Preserved Phase 6 causal feature semantics and training-only category dictionaries, and excluded future realized covariates.
+- [x] Froze an eight-day origin stride and 120-round deterministic CPU regression configuration before comparison. Trained 124,320 / 126,560 / 128,240 examples per lightweight fold and 621,600 / 632,800 / 641,200 per diverse fold. Verified complete target windows inside training cutoffs, all 10,080 fixed-origin predictions and native model reloads. No validation-window early stopping, recursive predictions or parameter tuning.
+- [x] Evaluated identical frozen label keys using the original pooled evaluation contract. Lightweight LightGBM MAE/RMSE/WAPE/bias were 1.7738 / 3.0843 / 97.10% / +0.3017 (MAE 11.93% higher than MA(28)); diverse results were 1.0219 / 1.9050 / 74.71% / −0.0307 (MAE 2.17% lower). Verified original baseline metrics and documented all fold/horizon/series comparisons, feature importance and forecast plots.
+- [x] Published six native text models and [lightweight](ml/artifacts/m5-lightgbm/lightweight/manifest.json) and [diverse](ml/artifacts/m5-lightgbm/diverse/manifest.json) deterministic experiment bundles, with separate timing telemetry. All 14 deterministic artifacts per cohort reproduced byte-identically. Initial training/inference totals were 3.109 s / 2.392 ms for lightweight and 13.017 s / 9.761 ms for diverse. Initial peak RSS was 283.30 MiB / 666.78 MiB. Independently verified 2,274,720 training labels, 40,944,960 origin-feature cells, 10,027,800 original Phase 6 sales-feature cells and all model predictions/metric tables.
+- [x] Passed all 130 ML tests (seven new direct-model regressions), dependency consistency and Git diff checks. Verified metadata for 73 original source/artifact files, 71 checksums and Git exclusions. Frozen baseline results remained byte-identical. Original evaluation files remain sealed. Documented the measured [benchmark results and next-phase requirements](docs/DATA_SCIENCE.md#phase-72--lightgbm-direct-multi-horizon-forecasting).
+
+**Phase 7.2 is closed.** The first fixed-origin supervised LightGBM regression model has been trained, evaluated and reproducibly serialized on both frozen development cohorts. The mixed validation outcomes are recorded without final model selection. Recursive forecasting, hyperparameter optimization, final holdout scoring and production integration remain deferred.
+
 ## Later phases
 
 8. Forecasting integration
