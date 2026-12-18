@@ -265,8 +265,8 @@ function Categories({ version, refresh }: { version: number; refresh: () => void
   </>;
 }
 
-function CatalogWorkspace() {
-  const [tab, setTab] = useState("products");
+function CatalogWorkspace({ initialTab }: { initialTab: "products" | "history" }) {
+  const [tab, setTab] = useState<string>(initialTab);
   const [historyProduct, setHistoryProduct] = useState<HistoryProduct>();
   const historyTab = useRef<HTMLButtonElement>(null);
   const [version, setVersion] = useState(0);
@@ -309,6 +309,6 @@ function CatalogWorkspace() {
   </div>;
 }
 
-export function InventoryWorkspace() {
-  return <ToastProvider><CatalogWorkspace /></ToastProvider>;
+export function InventoryWorkspace({ initialTab = "products" }: { initialTab?: "products" | "history" }) {
+  return <ToastProvider><CatalogWorkspace key={initialTab} initialTab={initialTab} /></ToastProvider>;
 }

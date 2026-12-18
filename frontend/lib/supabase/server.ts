@@ -37,13 +37,17 @@ export async function createServerSupabaseClient(mode: "read" | "write" = "read"
   });
 }
 
-export async function requireDashboardEmail(): Promise<string> {
+export async function requireDashboardUser(): Promise<{ id: string; email: string }> {
   const client = await createServerSupabaseClient();
   if (!client) redirect("/login?error=config");
 
   const result = await client.auth.getUser().catch(() => null);
   if (!result?.data.user?.email) redirect("/login?error=auth");
-  return result.data.user.email;
+  return { id: result.data.user.id, email: result.data.user.email };
+}
+
+export async function requireDashboardEmail(): Promise<string> {
+  return (await requireDashboardUser()).email;
 }
 
 export async function hasRecoverySession(client: SupabaseClient): Promise<boolean> {

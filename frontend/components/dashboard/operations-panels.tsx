@@ -11,7 +11,7 @@ import "./operations-panels.css";
 
 const signed = new Intl.NumberFormat("en-US", { signDisplay: "exceptZero", maximumFractionDigits: 6 });
 const priorities = { high: "High priority", medium: "Medium priority", low: "Low priority" } as const;
-const movementTones = { received: "success", shipped: "info", adjusted: "neutral" } as const;
+const movementTones = { opened: "neutral", received: "success", shipped: "info", adjusted: "neutral" } as const;
 
 function Timestamp({ value }: { value: string }) {
   const instant = Date.parse(value);
@@ -84,9 +84,15 @@ export function ReplenishmentInsights({ state, controls }: { state?: Replenishme
   );
 }
 
-export function InventoryActivity({ movements, controls }: { movements?: readonly StockMovement[]; controls?: ReactNode }) {
+export function InventoryActivity({ movements, controls, loading, error, historyLink }: {
+  movements?: readonly StockMovement[];
+  controls?: ReactNode;
+  loading?: boolean;
+  error?: string;
+  historyLink?: ReactNode;
+}) {
   return (
-    <ChartCard title="Recent inventory activity" filters={controls}
+    <ChartCard title="Recent inventory activity" filters={controls} actions={historyLink} loading={loading} error={error}
       emptyState={<EmptyState icon={<ArrowLeftRight size={22} />} title="No movement history"
         description="Receipts, shipments and stock adjustments will appear here once recorded." />}>
       {movements && (movements.length ? (
@@ -98,17 +104,25 @@ export function InventoryActivity({ movements, controls }: { movements?: readonl
                   <h3>{movement.product.name}</h3>
                   <p className="operations-meta">{movement.product.sku}</p>
                 </div>
-                <strong className="operations-quantity">{signed.format(movement.quantity)} units</strong>
+                <strong className="operations-quantity">{movement.type === "opened" ? chartNumber(movement.quantity) : signed.format(movement.quantity)} {movement.baseUnit ?? "units"}</strong>
               </div>
               <div className="operations-row-meta">
                 <StatusBadge tone={movementTones[movement.type]}>{movementLabels[movement.type]}</StatusBadge>
                 <Timestamp value={movement.occurredAt} />
                 {movement.transactionReference && <span>Ref {movement.transactionReference}</span>}
+                {movement.purchaseOrderReference && <span>Order {movement.purchaseOrderReference}</span>}
+                {movement.purchaseReceiptReference && movement.purchaseReceiptReference !== movement.transactionReference &&
+                  <span>Receipt {movement.purchaseReceiptReference}</span>}
               </div>
+              {movement.reason && <details className="operations-evidence">
+                <summary><ChevronDown size={14} aria-hidden /> Movement details<span className="sr-only"> for {movement.product.name}</span></summary>
+                <p>{movement.reason}</p>
+              </details>}
             </li>
           ))}
         </ul>
-      ) : <EmptyState title="No matching movements" description="Choose another movement type to see more records." />)}
+      ) : <EmptyState title={historyLink ? "No movement history" : "No matching movements"}
+        description={historyLink ? "Opening counts and posted stock movements will appear here." : "Choose another movement type to see more records."} />)}
     </ChartCard>
   );
 }

@@ -219,6 +219,16 @@ Phase 4 is closed. Hosted account checks, Firefox coverage and manual screen-rea
 - [x] Rebuilt the normal local API on its existing PostgreSQL volume. Confirmed readiness, the new routes, Alembic head and the configured Supabase ES256 signing keys.
 - [ ] Verify [the purchasing workflow](README.md#verify-purchasing-in-the-local-workspace) in the normal browser with a real Supabase account.
 
+### 5.6 Live dashboard metrics and analytics integration
+
+- [x] Added the authenticated [dashboard overview contract](docs/INVENTORY_API.md#dashboard-overview) with one SQL statement snapshot, active products, exact unit-specific stock and coverage, classified low stock, outstanding purchase order count, inventory health and five recent movements. Kept the existing schema and authorization boundaries.
+- [x] Connected the protected overview through the existing private same-origin proxy. Reused the metric and operation panels, added snapshot refresh and unit disclosures, and linked directly to Inventory History. Preserved genuine missing-data states and deferred demand, risk, recommendations and historical comparisons.
+- [x] Passed all 74 backend tests with isolated PostgreSQL, including concurrent receipt and stock updates, tenant isolation and metric boundaries. Reviewed a populated fixture query plan, including its bounded history and existing index use.
+- [x] Passed 91 existing Chromium frontend regressions and all 11 integrated inventory, purchasing and dashboard cases in each of Chromium and WebKit. Verified loading, recovery, stale requests, expired sessions, production showcase exclusion and both themes at 320px. ESLint, strict TypeScript, production build and Git diff checks passed. The existing TanStack compiler diagnostic remains.
+- [x] Reviewed [desktop and phone screenshots](docs/DESIGN.md#phase-56-rendered-review) and measured [production assets](docs/DESIGN.md#phase-56-production-assets). Dashboard entry grew by 12.05 KiB JavaScript and 0.72 KiB CSS gzipped. No dependencies added.
+- [x] Rebuilt the normal local API against its existing PostgreSQL volume. Verified health, readiness, Alembic head and model consistency, the direct and proxied unauthenticated 401 responses, and the configured project's public ES256 JWKS. Compared the single existing workspace's overview snapshot with independent read-only queries of inventory, purchasing and movement records.
+- [ ] Confirm the live overview through the normal signed-in browser with the real Supabase account using the [read-only acceptance steps](README.md#verify-the-live-dashboard-in-the-local-workspace).
+
 ## Later phases
 
 6. Data science pipeline and chronological feature preparation

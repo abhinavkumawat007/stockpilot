@@ -134,3 +134,37 @@ Supplier creation requires `name` and accepts optional `contact_name`, `email`, 
 Send an order draft with `supplier_id`, `reference`, `currency`, `order_date`, optional `expected_delivery_date` and `notes`, and 1–50 distinct product lines. Each line has `product_id`, `ordered_quantity` and `unit_cost`. Dates use YYYY-MM-DD. Prices are decimal strings of up to 14 integer and four fractional digits. Use whole positive JSON integer quantities within the stock limit. Order responses include ordered, received, cancelled and outstanding quantities per line, exact line and original order totals, and the recorded lifecycle timestamps.
 
 Send receipt `items` with distinct `order_item_id` and `quantity` pairs, a UUID `idempotency_key`, and optional `reference` and `notes`. A receipt response includes the order ID, actor, time, resulting order status and the committed stock movement ID for each received line. Identical retries return the original 201 receipt. A different payload using the same key returns 409. Unknown balances, inactive receiving products, invalid transitions and deliveries beyond outstanding quantities also return 409. Foreign resource IDs return 404. Workspace and actor fields come from the server. [State transitions and locking](INVENTORY_DATABASE.md#supplier-and-purchasing-records)
+
+## Dashboard overview
+
+`GET /api/v1/dashboard/overview` returns HTTP 200 and a `DashboardOverview` object for the workspace resolved from the verified JWT subject. The browser uses `GET /api/inventory/dashboard/overview` through the existing authenticated Next.js proxy. Both successful responses use `Cache-Control: private, no-store`. No caller-supplied workspace, date range or filter is supported. Missing or expired authentication returns 401.
+
+| Field | Type and meaning |
+| --- | --- |
+| `workspace` | Existing `WorkspaceRead` object (`id`, `created_at`). |
+| `snapshot_at` | UTC timestamp of the PostgreSQL aggregation statement. |
+| `active_products` | Count of active products. |
+| `known_balances`, `missing_balances` | Counts of active products with and without a recorded balance. Their sum equals `active_products`. |
+| `stock_by_unit` | One row per exact recorded base unit, ordered by unit. A row has `base_unit`, `products`, `known_products` and `on_hand`. |
+| `low_stock` | Observed count with a positive known balance at or below a known reorder threshold. |
+| `open_orders` | Count of distinct ordered or partially received orders with at least one line whose ordered quantity exceeds received plus cancelled quantities. Includes historical order lines for archived products. |
+| `health` | Counts for `healthy`, `low`, `out` and `unknown`. Their sum equals `active_products`. |
+| `recent_movements` | Up to five workspace movements, ordered by descending `occurred_at` and descending UUID. |
+| `availability` | Availability of `products`, `stock`, `low_stock`, `open_orders`, `health` and `recent_activity`. Each value is `ready`, `partial` or `unavailable`. |
+| `historical_comparisons_available` | `false` in Phase 5.6. |
+
+Counts and individual signed movement quantities remain safe JSON integers. Unit sums are nonnegative integer strings because multiple individually safe balances can exceed JavaScript's safe integer limit. `on_hand` sums only recorded balances in that unit and is null if none are recorded. An empty active catalog has zero counts and no unit rows. The API preserves exact base unit names without conversion or case folding.
+
+Health follows the first applicable rule in this order.
+
+1. Missing balance → unknown.
+2. Recorded zero → out of stock.
+3. Positive balance and missing threshold → unknown.
+4. Positive balance at or below known threshold → low stock.
+5. Positive balance above known threshold → healthy.
+
+Stock coverage uses the known-balance count. Low-stock coverage uses the sum of healthy, low and out classifications. For both metrics, complete coverage is `ready`, some coverage is `partial` and no coverage of a nonempty catalog is `unavailable`. The observed low count remains numeric in the response, but the UI displays it only when coverage exists. Empty catalogs are ready. Health counts include unknown in the denominator. Products, open orders, health and movement history are ready in successful responses, including legitimate zero counts and empty history.
+
+Each recent movement includes `id`, `product_id`, `product_name`, `sku`, `base_unit`, `movement_type`, `quantity_delta`, `occurred_at`, and nullable `transaction_reference`, `reason`, `purchase_receipt_id`, `purchase_receipt_reference` and `purchase_order_reference`. Movement types are `opened`, `received`, `shipped` and `adjusted`. Opening quantities are nonnegative. Ordinary receipts are positive, shipments negative and adjustments signed. Current product metadata is used for active and archived products. Receipt and order references resolve from the recorded receipt item link. Actor identifiers are omitted.
+
+Operational metrics represent a current database statement snapshot. Date-filtered historical reporting, comparative KPIs, demand estimation, forecasts, risk scores and replenishment recommendations require additional data. Shipments alone cannot establish customer sales or unconstrained demand.

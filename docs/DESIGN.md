@@ -686,3 +686,47 @@ Values are summed per-file gzip sizes from production route manifests and emitte
 | Suppliers entry | — | 245.99 KiB | — | 14.77 KiB |
 | Purchase Orders entry | — | 246.90 KiB | — | 14.77 KiB |
 | All emitted chunks | 684.39 KiB | 711.81 KiB | 24.29 KiB | 25.22 KiB |
+
+## Phase 5.6 live dashboard overview
+
+The existing overview composition, four KPI positions, distribution bar, original demand illustration and dashboard shell now consume a workspace-scoped operational snapshot. The header shows its UTC statement timestamp and a refresh action. The existing date range and global filters remain disabled. Metrics are current operational totals, independent of the currently deferred historical demand reporting controls.
+
+| Panel | Live behavior |
+| --- | --- |
+| Products | Active catalog count, including a genuine zero for an empty workspace. |
+| Stock on hand | Known whole quantities grouped by exact base unit, accompanied by recorded-balance coverage. A single unit shows its recorded total. Mixed units show a keyboard-operable Unit totals disclosure with exact sums and coverage per unit. An entirely unknown balance set displays a dash and coverage. |
+| Low stock | Observed count of active products with positive known stock at or below a known threshold, accompanied by classification coverage. With no classified products in a nonempty catalog, the value is unavailable. Zero stock is out of stock. |
+| Open orders | Distinct issued or partially received purchase orders with outstanding quantities. |
+| Inventory health | Healthy, low, out and unknown counts and shares of the entire active catalog. An empty catalog has its own explanatory message. |
+| Recent inventory activity | Latest five movements including opening counts, signed stock changes, units, UTC timestamps, recorded references and evidence disclosures. View history links to the existing Inventory History tab. |
+
+Products and open orders reuse `MetricCard` with the existing animated numbers, accessible definitions and compact formatting. Stock aggregates preserve arbitrary-size integer precision and display the full amount to assistive technology. The unit disclosure and movement rows stay within the existing 320px grid. The health visualization remains a lightweight labeled CSS distribution bar. Neither the live KPI cards nor the activity panel require a chart runtime. Loading replaces previous snapshot values with skeletons, request errors show explicit retryable feedback, and expired sessions return to sign-in. Public service connectivity remains independent of operational coverage.
+
+The existing Dashboard Lab retains clearly labeled example comparisons and forecast content, excluded from production. The live overview has no period comparisons or sparklines because the available ledger does not establish historical catalog membership, thresholds and purchasing snapshots for comparison dates. Demand Intelligence, Stockout Risk and Replenishment Insights continue to show unavailable states. See the [response and coverage rules](INVENTORY_API.md#dashboard-overview) and [integration architecture](ARCHITECTURE.md#live-dashboard-overview).
+
+### Phase 5.6 rendered review
+
+The following captures show real committed records in an isolated PostgreSQL database, accessed through the test identity provider. Both themes and reduced-motion mode were checked before capture. The normal development database was kept read-only during metrics verification.
+
+| State | Capture |
+| --- | --- |
+| New workspace | [Desktop dark](screenshots/phase-5.6/dashboard-empty-dark.png) |
+| Partial purchase receipt | [Desktop dark](screenshots/phase-5.6/dashboard-partial-order-dark.png) |
+| Populated overview and mixed-unit totals | [Desktop dark](screenshots/phase-5.6/dashboard-populated-dark.png), [Desktop light](screenshots/phase-5.6/dashboard-populated-light.png) |
+| Populated at 320px | [Mobile dark](screenshots/phase-5.6/dashboard-mobile-dark.png), [Mobile light](screenshots/phase-5.6/dashboard-mobile-light.png) |
+
+All 74 backend tests passed against isolated PostgreSQL. All 91 existing frontend Chromium regressions and all 11 integrated inventory, purchasing and dashboard tests in each of Chromium and WebKit passed. These verify snapshot consistency, exact coverage, authenticated workspace isolation, committed receipt updates, stale-response cancellation, retry, session changes, keyboard history navigation and the development showcase's 404 and production asset exclusion. ESLint passed with the known TanStack React Compiler diagnostic. Strict TypeScript and the production build passed. The normal API reports readiness at `0004_purchasing` with no model drift. Read-only database checks matched the operational snapshot. Verification in a signed-in hosted Supabase browser remains pending.
+
+### Phase 5.6 production assets
+
+The table uses summed per-file gzip sizes from the production route manifests and emitted static chunks, continuing the Phase 5.5 measurement.
+
+| Scope | Phase 5.5 JS | Phase 5.6 JS | Phase 5.5 CSS | Phase 5.6 CSS |
+| --- | ---: | ---: | ---: | ---: |
+| Dashboard overview entry | 216.14 KiB | 228.19 KiB | 14.73 KiB | 15.45 KiB |
+| Inventory entry | 271.69 KiB | 272.62 KiB | 14.11 KiB | 14.11 KiB |
+| Suppliers entry | 245.99 KiB | 246.41 KiB | 14.77 KiB | 14.77 KiB |
+| Purchase Orders entry | 246.90 KiB | 247.79 KiB | 14.77 KiB | 14.77 KiB |
+| All emitted chunks | 711.81 KiB | 715.82 KiB | 25.22 KiB | 25.93 KiB |
+
+The dashboard entry grows by 12.05 KiB JS and 0.72 KiB CSS as it adds the authenticated snapshot read, shared inventory response validation, state handling and live controls. No dependencies were added.

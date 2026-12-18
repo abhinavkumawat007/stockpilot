@@ -37,7 +37,7 @@ The handler allowlists HTTP methods and paths, verifies resource ID format, and 
 
 The client treats 401 as an expired or invalid session and reloads the login page. Catalog conflicts and missing records expose a small set of safe messages, validation failures ask the operator to check submitted fields, and service failures expose retry. FastAPI remains the authority for SKU uniqueness, category references, base-unit changes and workspace scoping.
 
-TanStack Table holds the UI query state while FastAPI performs sorting, filtering and pagination. Next forwards the page and page size alongside the selected filters. The browser discards superseded reads and rechecks page bounds after catalog mutations. Editing uses explicit DTOs and sends costs as strings. Catalog responses do not feed the dashboard overview's aggregate metrics in this phase.
+TanStack Table holds the UI query state while FastAPI performs sorting, filtering and pagination. Next forwards the page and page size alongside the selected filters. The browser discards superseded reads and rechecks page bounds after catalog mutations. Editing uses explicit DTOs and sends costs as strings. The overview fetches its dedicated aggregate endpoint independently of catalog pagination.
 
 The local frontend and API use the same public Supabase origin from their respective server configurations. The running API image needs to be rebuilt after changes to routes or migrations. A successful readiness response verifies PostgreSQL communication. Use OpenAPI to check route availability and the configured public JWKS endpoint to check verifier connectivity. See the [local startup and inventory troubleshooting instructions](../README.md#troubleshooting-and-production-safeguards).
 
@@ -54,6 +54,18 @@ History is a server-paginated inventory view with workspace and product scopes. 
 The protected Suppliers and Purchase Orders pages share the dashboard shell and the same-origin inventory proxy. The proxy allowlists supplier, order, association and receipt actions. Draft orders store exact decimal cost and unit snapshots. Order status and cancellation audit fields track commercial commitments, while stock changes only through receipt posting.
 
 Receiving uses one caller-owned transaction. FastAPI resolves the verified workspace, serializes the receipt key, locks the order and its lines, and locks affected products in UUID order. The shared stock movement service appends the physical receipt movements while holding those locks. The receipt lines, stock projections, received quantities and order status commit together. The original receipt is recoverable by retrying with the same key after a lost response. The browser can recover the key from a fingerprint stored in the same tab. See [supplier and purchasing records](INVENTORY_DATABASE.md#supplier-and-purchasing-records).
+
+## Live dashboard overview
+
+The overview keeps its protected server page and shared shell. A verified user ID keys the live client component. The Next.js inventory proxy allowlists only GET for `dashboard/overview`, verifies claims, forwards the bearer server-side and validates the typed response. FastAPI resolves the existing authenticated workspace, including first-use provisioning. The SQL statement takes that resolved workspace ID as its sole scope. The tenant-scoped joins include workspace IDs at every resource boundary. Private responses use `no-store` end to end.
+
+One SQL statement after workspace resolution uses an active-stock CTE, a left join to recorded balances, conditional counts, grouped integer-string sums, an outstanding-line `EXISTS` predicate and a five-row movement CTE. Only those recent movements are joined to current product metadata and optional procurement references. Under PostgreSQL Read Committed the statement uses one snapshot for all returned aggregates. Concurrent transactional receipts and movements therefore cannot return a mixture of pre-commit and post-commit balances and order status. [PostgreSQL transaction isolation](https://www.postgresql.org/docs/17/transaction-iso.html)
+
+Existing workspace and product indexes, the balance primary key, movement time index, order line indexes and unique receipt-to-movement index support the query. No migration or cache was required. A populated isolated fixture's `EXPLAIN (ANALYZE, BUFFERS)` used indexed lookups and the movement workspace/time index; the history limit returned five rows. The statement took 0.305 ms in that small local fixture. This measurement has no production-scale latency guarantee.
+
+The client reads a fresh snapshot on mount, explicit refresh, visibility restoration and back-forward cache restoration. The existing abortable read hook drops superseded responses and clears displayed data on refresh. Its result is local to the keyed component. The existing request helper navigates to login on 401, discarding the client route cache. Health and readiness remain independent public service probes. The protected dashboard never imports Dashboard Lab fixtures.
+
+See the [dashboard API contract](INVENTORY_API.md#dashboard-overview) for coverage and exact units. The ledger can reconcile recorded stock changes, but complete historical catalog membership, thresholds, purchase states and reporting snapshots cannot be reconstructed reliably for all comparison dates. Live KPIs omit comparisons and sparklines. Demand Intelligence, Stockout Risk and Replenishment Insights retain unavailable states until their separate pipelines and validated models supply data.
 
 ## Future data science
 

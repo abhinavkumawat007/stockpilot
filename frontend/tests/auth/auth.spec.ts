@@ -16,6 +16,9 @@ const test = base.extend<{ account: Account }>({
       await page.route("**/*", (route) =>
         new URL(route.request().url()).origin === siteOrigin ? route.continue() : route.abort(),
       );
+      await page.route("**/api/inventory/dashboard/overview", (route) => route.fulfill({
+        status: 503, json: { detail: "Overview service unavailable." },
+      }));
       await provide(state);
     } finally {
       server.close();
@@ -102,18 +105,18 @@ test("sidebar, mobile navigation and service status refresh", async ({ page, acc
   });
   await signIn(page, account);
   await expect(page.getByText("No forecast yet")).toBeVisible();
-  await expect(page.getByText("Inventory counts needed")).toBeVisible();
+  await expect(page.getByText("Overview unavailable", { exact: true })).toBeVisible();
   await expect(page.getByRole("status", { name: "FastAPI" })).toHaveText("Connected");
   await expect(page.getByRole("status", { name: "PostgreSQL" })).toHaveText("Not verified");
   ready = true;
   await button(page, "Refresh service status").click();
   await expect(page.getByText("Connected", { exact: true })).toHaveCount(2);
-  await expect(page.getByText("No data connected", { exact: true })).toBeVisible();
+  await expect(page.getByText("Overview unavailable", { exact: true })).toBeVisible();
   reachable = false;
   await button(page, "Refresh service status").click();
   await expect(page.getByRole("status", { name: "FastAPI" })).toHaveText("Unavailable");
   await expect(page.getByRole("status", { name: "PostgreSQL" })).toHaveText("Not verified");
-  await expect(page.getByText("No data connected", { exact: true })).toBeVisible();
+  await expect(page.getByText("Overview unavailable", { exact: true })).toBeVisible();
   await button(page, "Collapse sidebar").click();
   await button(page, "Expand sidebar").click();
   await page.setViewportSize({ width: 390, height: 844 });
@@ -141,24 +144,24 @@ test("the signed-in overview reserves controls and never substitutes lab data", 
   await signIn(page, account);
   const main = page.getByRole("main");
   await expect(main.getByRole("heading", { level: 1 })).toHaveText("Inventory overview");
-  await expect(main.getByText("No data connected")).toBeVisible();
+  await expect(main.getByText("Overview unavailable", { exact: true })).toBeVisible();
   for (const label of ["Date range", "Filters"]) await expect(button(page, label)).toBeDisabled();
   for (const name of ["Products", "Stock on hand", "Low stock", "Open orders"]) {
     const metric = main.getByRole("article", { name, exact: true });
     await expect(metric).toHaveAttribute("data-missing", "true");
-    await expect(metric.locator(".metric")).toContainText("No data");
-    await expect(metric.locator(".card-footer")).toContainText("needed");
+    await expect(metric.locator(".metric")).toContainText("Unavailable");
+    await expect(metric.locator(".card-footer")).toContainText("Couldn’t load metric");
   }
   for (const [name, reason] of [
     ["Demand intelligence", "No forecast yet"],
-    ["Inventory health", "Requires counts and stock thresholds"],
+    ["Inventory health", "Unable to load chart"],
     ["Stockout risk", "Risk not assessed"],
     ["Replenishment insights", "No suggestions yet"],
-    ["Recent inventory activity", "No movement history"],
+    ["Recent inventory activity", "Unable to load chart"],
   ]) {
     await expect(main.getByRole("article", { name })).toContainText(reason);
   }
-  await expect(main.locator(".health-legend dd")).toHaveText([/No data/, /No data/, /No data/]);
+  await expect(main.locator(".health-legend dd")).toHaveCount(0);
   await expect(main.locator(".echart-plot, .metric-change, .sparkline-trace, .health-track > span")).toHaveCount(0);
   await expect(main).not.toContainText(/Sample workspace|LED workshop strip|Illustrative data|118,460|118\.5K/);
   await page.setViewportSize({ width: 320, height: 780 });
@@ -184,7 +187,7 @@ test("dashboard fits audit widths in light and dark themes", async ({ page, acco
   await page.emulateMedia({ reducedMotion: "reduce" });
   await signIn(page, account);
   await expect(page.getByText("No forecast yet")).toBeVisible();
-  await expect(page.getByText("Inventory counts needed")).toBeVisible();
+  await expect(page.getByText("Overview unavailable", { exact: true })).toBeVisible();
   await expect(page.getByRole("link", { name: "Inventory", exact: true })).toBeVisible();
   await page.evaluate(() => document.fonts.ready);
   for (const theme of ["Dark", "Light"]) {

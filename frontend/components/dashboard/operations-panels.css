@@ -53,3 +53,9 @@
 }
 .operations-evidence dd { @apply font-mono tabular-nums; text-align: end; }
 .operations-sources { @apply text-caption text-secondary-foreground; }
+
+.operations-quantity { min-width: 0; max-width: 100%; overflow-wrap: anywhere; }
+@media (width <= 400px) {
+  .operations-row-main { grid-template-columns: minmax(0, 1fr); }
+  .operations-quantity { text-align: start; }
+}

@@ -8,10 +8,10 @@ import "./inventory.css";
 
 export const metadata = { title: "Inventory", robots: { index: false, follow: false } };
 
-export default async function InventoryPage() {
+export default async function InventoryPage({ searchParams }: { searchParams: Promise<{ tab?: string }> }) {
   const email = await requireDashboardEmail();
   const preference = (await cookies()).get(sidebarPreferenceCookie)?.value;
   return <DashboardShell current="Inventory" email={email} initialCollapsed={preference === "collapsed"}>
-    <InventoryWorkspace />
+    <InventoryWorkspace initialTab={(await searchParams).tab === "history" ? "history" : "products"} />
   </DashboardShell>;
 }

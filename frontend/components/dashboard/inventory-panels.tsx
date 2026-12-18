@@ -23,9 +23,9 @@ function Definition({ label, children }: { label: string; children: string }) {
   );
 }
 
-export function InventoryHealth({ summary, controls }: { summary?: ReturnType<typeof summarizeInventory>; controls?: ReactNode }) {
+export function InventoryHealth({ summary, controls, loading, error }: { summary?: ReturnType<typeof summarizeInventory>; controls?: ReactNode; loading?: boolean; error?: string }) {
   return (
-    <ChartCard className="overview-health" title="Inventory health" filters={controls}
+    <ChartCard className="overview-health" title="Inventory health" filters={controls} loading={loading} error={error}
       description={summary ? `${number.format(summary.total)} total products` : "Requires counts and stock thresholds."}
       actions={<Definition label="About inventory health">
         Healthy stock is above its reorder threshold. Low stock is positive and at or below the threshold. Zero stock is out of stock. Unknown includes unusable counts or missing thresholds for positive stock.

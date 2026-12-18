@@ -25,8 +25,8 @@ export type ReplenishmentState =
   | { status: "ready"; recommendations: readonly ReplenishmentRecommendation[] }
   | { status: "loading" | "unavailable" | "error" };
 
-export const movementLabels = { received: "Received", shipped: "Shipped", adjusted: "Adjusted" } as const;
-export type MovementType = keyof typeof movementLabels;
+export { movementLabels, type MovementType } from "./inventory";
+import type { MovementType } from "./inventory";
 
 export type StockMovement = {
   id: string;
@@ -37,4 +37,8 @@ export type StockMovement = {
   /** ISO 8601 timestamp with an explicit UTC offset. */
   occurredAt: string;
   transactionReference?: string;
+  baseUnit?: string;
+  purchaseOrderReference?: string;
+  purchaseReceiptReference?: string;
+  reason?: string;
 };

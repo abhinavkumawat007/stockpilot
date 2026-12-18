@@ -3,6 +3,7 @@ import { ApiError, apiRequest } from "@/lib/api";
 import { isLoopback, parseOrigin } from "@/lib/origin";
 import { isCategory, isEmpty, isId, isMovementHistoryItem, isPage, isPostedMovement, isProduct, isWorkspace } from "@/lib/inventory";
 import { isAssociation, isOrder, isOrderSummary, isReceipt, isSupplier } from "@/lib/purchasing";
+import { isDashboardOverview } from "@/lib/dashboard-overview";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 
 const cacheHeaders = { "Cache-Control": "private, no-store" };
@@ -12,6 +13,9 @@ type Path = { params: Promise<{ path: string[] }> };
 
 function operation(path: string[], method: Method): ((value: unknown) => boolean) | null {
   const [resource, id, action, productId] = path;
+  if (resource === "dashboard") {
+    return path.length === 2 && id === "overview" && method === "GET" ? isDashboardOverview : null;
+  }
   if (resource === "suppliers") {
     if (path.length === 1) return method === "GET" ? isPage(isSupplier) : method === "POST" ? isSupplier : null;
     if (!isId(id)) return null;

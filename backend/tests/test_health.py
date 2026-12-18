@@ -49,6 +49,7 @@ def test_documented_endpoints_only():
         "suppliers/{supplier_id}/products", "suppliers/{supplier_id}/products/{product_id}",
         "purchase-orders", "purchase-orders/{order_id}", "purchase-orders/{order_id}/submit",
         "purchase-orders/{order_id}/cancel", "purchase-orders/{order_id}/receipts",
+        "dashboard/overview",
     )}
     for path, methods in paths.items():
         for operation in methods.values():

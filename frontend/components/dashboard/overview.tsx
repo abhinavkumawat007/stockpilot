@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { Fragment, type ReactNode } from "react";
 import {
   Building2, CalendarDays,
   ListFilter, LockKeyhole,
@@ -20,7 +20,10 @@ const metricKeys = ["products", "stock", "low", "orders"] as const;
 type OverviewProps = {
   context?: ReactNode;
   dateControl?: ReactNode;
+  refreshControl?: ReactNode;
   values?: OverviewMetrics;
+  stockCard?: ReactNode;
+  metricNotes?: Partial<Record<OverviewMetricKey, string>>;
   healthPanel?: ReactNode;
   demandPanel?: ReactNode;
   riskPanel?: ReactNode;
@@ -28,7 +31,7 @@ type OverviewProps = {
   activityPanel?: ReactNode;
 };
 
-function OverviewMetricCard({ metricKey, values }: { metricKey: OverviewMetricKey; values?: OverviewMetrics }) {
+function OverviewMetricCard({ metricKey, values, note }: { metricKey: OverviewMetricKey; values?: OverviewMetrics; note?: string }) {
   const { title, unit, missing, definition } = overviewMetrics[metricKey];
   const metric = values?.[metricKey];
   const reading = metric?.status === "ready" ? metric : undefined;
@@ -51,20 +54,20 @@ function OverviewMetricCard({ metricKey, values }: { metricKey: OverviewMetricKe
       value={isMetricCount(value) ? value : null} animateValue
       numberFormat={abbreviated ? compactMetricFormat : undefined}
       valueLabel={isMetricCount(value) ? `${formatMetricCount(value)} ${value === 1 ? unit.slice(0, -1) : unit}` : undefined}
-      comparison={footer}
+      comparison={note ?? footer}
       change={change.kind === "percent" ? change.percent : undefined}
       trend={change.kind === "percent" ? change.direction : undefined}
       trendTone={metricKey === "low" && change.kind === "percent" && change.direction === "up" ? "warning" : "neutral"}
       loading={metric?.status === "loading"}
       error={metric?.status === "error" ? "Couldn’t load metric" : undefined}
-      missingLabel={missing}
+      missingLabel={note ?? missing}
       sparkline={history?.some(({ value }) => isMetricCount(value)) && (
         <Sparkline data={history} valueLabel={unit} summary={`${title} history`} showTable={false} />
       )} />
   );
 }
 
-function OverviewHeader({ context, dateControl }: Pick<OverviewProps, "context" | "dateControl">) {
+function OverviewHeader({ context, dateControl, refreshControl }: Pick<OverviewProps, "context" | "dateControl" | "refreshControl">) {
   return (
     <PageHeader
       className="overview-header motion-rise"
@@ -84,22 +87,23 @@ function OverviewHeader({ context, dateControl }: Pick<OverviewProps, "context" 
               <CalendarDays size={16} aria-hidden /> Date range <LockKeyhole size={12} aria-hidden />
             </Button>
           )}
-          <Button variant="secondary" disabled title="Filters need an imported product catalog and dated sales">
+          <Button variant="secondary" disabled title="Global filters need a supported reporting scope">
             <ListFilter size={16} aria-hidden /> Filters <LockKeyhole size={12} aria-hidden />
           </Button>
+          {refreshControl}
         </>
       }
     />
   );
 }
 
-// The protected route supplies no business data. Each slot can be populated independently.
-export function Overview({ context, dateControl, values, healthPanel, demandPanel, riskPanel, replenishmentPanel, activityPanel }: OverviewProps) {
+export function Overview({ context, dateControl, refreshControl, values, stockCard, metricNotes, healthPanel, demandPanel, riskPanel, replenishmentPanel, activityPanel }: OverviewProps) {
   return (
     <div className="inventory-overview">
-      <OverviewHeader context={context} dateControl={dateControl} />
+      <OverviewHeader context={context} dateControl={dateControl} refreshControl={refreshControl} />
       <div className="overview-metrics motion-stagger">
-        {metricKeys.map((key) => <OverviewMetricCard key={key} metricKey={key} values={values} />)}
+        {metricKeys.map((key) => <Fragment key={key}>{key === "stock" && stockCard
+          ? stockCard : <OverviewMetricCard metricKey={key} values={values} note={metricNotes?.[key]} />}</Fragment>)}
       </div>
       <div className="overview-analysis motion-stagger">
         {demandPanel ?? <DemandCard />}

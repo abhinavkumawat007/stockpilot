@@ -21,7 +21,11 @@ export const test = base.extend<{ accountFor: (subject?: string) => Promise<Acco
       server.closeAllConnections();
       await closed;
     }
-    await page.route("**/*", (route) => new URL(route.request().url()).origin === siteOrigin ? route.continue() : route.abort());
+    const publicProbes = new Set(["http://127.0.0.1:8105/api/v1/health", "http://127.0.0.1:8105/api/v1/ready"]);
+    await page.route("**/*", (route) => {
+      const url = route.request().url();
+      return new URL(url).origin === siteOrigin || publicProbes.has(url) ? route.continue() : route.abort();
+    });
     try {
       await provide(async (subject) => {
         await stop();

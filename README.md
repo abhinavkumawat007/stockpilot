@@ -66,7 +66,7 @@ docker compose up -d --build --wait api
 | `/login`, `/register` | Email and password authentication |
 | `/forgot-password`, `/reset-password` | Request recovery and choose a new password with a valid recovery session |
 | `/auth/callback` | Server-side email code exchange |
-| `/dashboard` | Protected overview, account menu, planned navigation and service refresh |
+| `/dashboard` | Protected live inventory and purchasing overview, account menu, planned navigation and service refresh |
 | `/dashboard/inventory` | Protected Products, Categories and History tabs with server-side filtering and pagination |
 | `/dashboard/suppliers`, `/dashboard/purchase-orders` | Protected suppliers, product terms, draft orders, delivery posting and receipt history |
 | `/api/inventory/*` | Same-origin Next.js inventory proxy using the current session |
@@ -75,6 +75,7 @@ docker compose up -d --build --wait api
 | `/api/v1/workspace`, `/api/v1/categories`, `/api/v1/products` | Authenticated workspace provisioning and catalog operations. See the [endpoint list](docs/INVENTORY_API.md#endpoints). |
 | `/api/v1/movements`, `/api/v1/products/{product_id}/movements`, `/api/v1/products/{product_id}/opening-stock` | Authenticated history and stock posting. See the [movement contract](docs/INVENTORY_API.md#stock-movements). |
 | `/api/v1/suppliers`, `/api/v1/purchase-orders` | Authenticated procurement and receipt endpoints. See the [purchasing contract](docs/INVENTORY_API.md#suppliers-and-purchase-orders). |
+| `GET /api/v1/dashboard/overview` | Authenticated current operational snapshot and recent movements. See the [overview contract](docs/INVENTORY_API.md#dashboard-overview). |
 | `/docs`, `/openapi.json` | FastAPI Swagger UI and API schema |
 
 ## Run without Docker
@@ -114,6 +115,15 @@ In Inventory, use a product's row actions to initialize stock from a counted qua
 5. Reload and reopen the order. Check both receipts and their linked movement IDs, then verify matching movements and the final total in Inventory History.
 
 To check cancellation, submit a separate test order, receive some units and select **Cancel outstanding**. Check that those received units stay in stock. See the [state transition and reconciliation rules](docs/INVENTORY_DATABASE.md#supplier-and-purchasing-records).
+
+### Verify the live dashboard in the local workspace
+
+1. Rebuild the API with `docker compose up -d --build --wait api` from the repository root. Verify readiness and `alembic current` as described below.
+2. Sign in with your configured Supabase account and open `/dashboard`. Check the current snapshot timestamp, Products count and recorded stock grouped by base unit. For mixed units, open **Unit totals**. A missing balance is shown as unknown.
+3. Compare Low stock and the health distribution with active products in Inventory. A positive known balance at or below its known threshold is low stock. Zero stock is out of stock. Missing balances and positive balances without thresholds are unknown. Open orders counts issued orders with outstanding quantities.
+4. Check the latest five recorded movements against Inventory History. **View history** opens that tab directly. After ordinary inventory or purchasing work, revisit the overview or use **Refresh overview** to fetch a new snapshot.
+
+These checks can be completed with existing workspace records. Historical comparisons, Demand Intelligence, Stockout Risk and Replenishment Insights remain deferred pending the necessary supporting data and models. See the [dashboard definitions](docs/INVENTORY_API.md#dashboard-overview).
 
 ## Tests and checks
 
@@ -168,6 +178,7 @@ COPYFILE_DISABLE=1 tar -C backend -cf - app migrations alembic.ini tests/invento
   docker run --rm -i --name stockpilot-53-e2e-api --network container:stockpilot-53-e2e-db \
     -e ENVIRONMENT=test -e DATABASE_URL=postgresql+psycopg://stockpilot@127.0.0.1/stockpilot_inventory_e2e \
     -e SUPABASE_URL=https://inventory-fixture.example.test \
+    -e CORS_ORIGINS='["http://127.0.0.1:3101"]' \
     -e INVENTORY_E2E_PUBLIC_JWK="$(cat "$inventory_fixture_dir/public.jwk")" \
     -e INVENTORY_E2E_ZERO_SUBJECT="$(cat "$inventory_fixture_dir/zero-subject")" \
     stockpilot-api-test sh -ec 'mkdir /tmp/e2e; tar -xf - -C /tmp/e2e; cd /tmp/e2e; alembic upgrade head; PYTHONPATH=. python tests/inventory_e2e_server.py'
@@ -185,7 +196,7 @@ npx playwright test --config tests/inventory/playwright.config.ts --browser webk
 docker stop stockpilot-53-e2e-api stockpilot-53-e2e-db
 ```
 
-Set `INVENTORY_E2E_CAPTURE_DIR` to a writable directory to capture screenshots. Hosted Supabase catalog acceptance requires a configured project and an authorized test account.
+Set `INVENTORY_E2E_CAPTURE_DIR` to a writable directory to capture screenshots. The dashboard cases verify operational changes and refresh behavior through the same API, including purchase receipt updates. Hosted Supabase acceptance requires a configured project and an authorized account.
 
 ## Troubleshooting and production safeguards
 
