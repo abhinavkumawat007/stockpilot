@@ -4,7 +4,7 @@ import { isLoopback, parseOrigin } from "@/lib/origin";
 import { isCategory, isEmpty, isId, isMovementHistoryItem, isPage, isPostedMovement, isProduct, isWorkspace } from "@/lib/inventory";
 import { isAssociation, isOrder, isOrderSummary, isReceipt, isSupplier } from "@/lib/purchasing";
 import { isDashboardOverview } from "@/lib/dashboard-overview";
-import { createServerSupabaseClient } from "@/lib/supabase/server";
+import { createServerSupabaseClient, getConfirmedUser } from "@/lib/supabase/server";
 
 const cacheHeaders = { "Cache-Control": "private, no-store" };
 const requestLimit = 32_768;
@@ -96,6 +96,8 @@ async function handle(request: NextRequest, context: Path, method: Method) {
   if (!supabase) return reply("Sign-in is not configured.", 503);
   const claims = await supabase.auth.getClaims().catch(() => null);
   if (!claims?.data?.claims.sub) return reply("Sign in to use inventory.", 401);
+  const identity = await getConfirmedUser(supabase);
+  if (!identity || identity.id !== claims.data.claims.sub) return reply("Sign in to use inventory.", 401);
   // getClaims verifies the cookie session. The bearer value stays inside this handler.
   const session = await supabase.auth.getSession().catch(() => null);
   if (!session?.data.session?.access_token) return reply("Sign in to use inventory.", 401);

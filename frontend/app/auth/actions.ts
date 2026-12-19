@@ -2,20 +2,27 @@
 
 import type { AuthError, SupabaseClient } from "@supabase/supabase-js";
 import { redirect } from "next/navigation";
-import { getSafeRedirect } from "@/lib/auth";
-import { configurationError } from "@/lib/supabase/config";
+import { getSafeRedirect, isValidEmail } from "@/lib/auth";
+import { clearAuthFlow, getAuthSettings, getVerificationState, setAuthFlow, setVerificationPending } from "@/lib/auth-flow";
+import { configurationError, getSupabaseConfig } from "@/lib/supabase/config";
+import { isRecoveryConfigured } from "@/lib/recovery-grant";
 import {
   callbackUrl,
   createServerSupabaseClient,
+  getConfirmedUser,
   hasRecoverySession,
 } from "@/lib/supabase/server";
 
-export type AuthState = { error?: string; message?: string };
+export type AuthState = { error?: string; message?: string; retryAt?: number };
 
 const unavailable = "Authentication is unavailable right now. Please try again.";
 const invalidEmail = "Enter a valid email address.";
-const invalidSite = "Check the frontend SITE_URL before requesting an email link.";
+const invalidSite = "Authentication links are unavailable. Please try again later.";
 const invalidReset = "This reset link is invalid or expired. Request a new link.";
+const deliveryUnavailable = "Email verification is unavailable right now. Please try again later.";
+const googleUnavailable = "Google sign-in is unavailable right now. Use email or try again later.";
+const verificationMessage = "If verification is needed, check your inbox for a confirmation link. Open it in this browser.";
+const genericAccountErrors = ["user_already_exists", "email_exists", "user_not_found", "email_not_confirmed"];
 
 function field(form: FormData, name: string) {
   if (!(form instanceof FormData)) return "";
@@ -25,54 +32,46 @@ function field(form: FormData, name: string) {
 
 function readEmail(form: FormData) {
   const value = field(form, "email").trim();
-  return value.length <= 254 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value)
-    ? value
-    : null;
+  return isValidEmail(value) ? value : null;
 }
 
 function passwordError(form: FormData, password: string) {
   if (password.length < 8 || password.length > 128) {
     return "Use 8 to 128 characters for your password.";
   }
-  if (password !== field(form, "confirmPassword")) {
-    return "Passwords do not match.";
-  }
+  if (password !== field(form, "confirmPassword")) return "Passwords do not match.";
 }
 
 function errorMessage(error: AuthError) {
   if (error.status === 429) return "Too many attempts. Wait a few minutes and try again.";
-
   switch (error.code) {
     case "invalid_credentials":
     case "user_not_found":
-      return "Incorrect email or password.";
     case "email_not_confirmed":
-      return "Confirm your email before signing in.";
+      return "Incorrect email or password. If you recently registered, confirm your email first.";
     case "weak_password":
       return "Choose a stronger password with a mix of letters, numbers and symbols.";
     case "same_password":
       return "Choose a password different from your current one.";
     case "email_address_invalid":
       return invalidEmail;
-    case "email_address_not_authorized":
-      return "This Supabase project cannot send email to that address. Check its email settings.";
-    case "signup_disabled":
-    case "email_provider_disabled":
-      return "Email registration is disabled in Supabase.";
     case "session_expired":
     case "session_not_found":
     case "reauthentication_needed":
       return invalidReset;
     default:
-      return error.status === 401 ? configurationError : unavailable;
+      return unavailable;
   }
 }
 
 async function finishSignIn(client: SupabaseClient, next = "/dashboard"): Promise<AuthState> {
-  // Persist any immediate token rotation in this action's response before
-  // Next renders the redirect target in an internal request.
   const verified = await client.auth.getClaims().catch(() => null);
-  if (!verified?.data?.claims.sub) return { error: unavailable };
+  const user = await getConfirmedUser(client);
+  if (!user || user.id !== verified?.data?.claims.sub) {
+    await client.auth.signOut({ scope: "local" }).catch(() => null);
+    return { error: "We couldn’t verify your session. Please sign in again." };
+  }
+  await clearAuthFlow();
   redirect(getSafeRedirect(next));
 }
 
@@ -101,25 +100,69 @@ export async function register(_previous: AuthState, form: FormData): Promise<Au
   if (!client) return { error: configurationError };
   const emailRedirectTo = await callbackUrl();
   if (!emailRedirectTo) return { error: invalidSite };
+  const settings = await getAuthSettings();
+  if (!settings?.emailEnabled || !settings.confirmationsRequired || settings.signupDisabled) {
+    return { error: deliveryUnavailable };
+  }
 
-  const result = await client.auth.signUp({
-    email,
-    password,
-    options: { emailRedirectTo },
-  }).catch(() => null);
+  const result = await client.auth.signUp({ email, password, options: { emailRedirectTo } }).catch(() => null);
   if (!result) return { error: unavailable };
-  if (result.data.session) return finishSignIn(client);
-  if (result.error && !["user_already_exists", "email_exists"].includes(result.error.code ?? "")) {
+  if (result.data.session) {
+    await client.auth.signOut({ scope: "local" }).catch(() => null);
+    return { error: deliveryUnavailable };
+  }
+  if (result.error && !genericAccountErrors.includes(result.error.code ?? "")) {
     return { error: errorMessage(result.error) };
   }
-  return {
-    message: "Check your email for a confirmation link. Open it in this browser, or sign in if you already have an account.",
-  };
+  await setVerificationPending(email);
+  redirect("/verify-email");
+}
+
+export async function resendVerification(_previous: AuthState, form: FormData): Promise<AuthState> {
+  const email = readEmail(form);
+  if (!email) return { error: invalidEmail };
+  const { retryAt } = await getVerificationState();
+  if (retryAt) return { error: "Wait before requesting another verification link.", retryAt };
+  const client = await createServerSupabaseClient("write");
+  if (!client) return { error: configurationError };
+  const emailRedirectTo = await callbackUrl();
+  if (!emailRedirectTo) return { error: invalidSite };
+  const settings = await getAuthSettings();
+  if (!settings?.emailEnabled || !settings.confirmationsRequired) return { error: deliveryUnavailable };
+  const result = await client.auth.resend({ type: "signup", email, options: { emailRedirectTo } }).catch(() => null);
+  if (!result) return { error: unavailable };
+  const nextRetry = await setVerificationPending(email);
+  if (result.error && !genericAccountErrors.includes(result.error.code ?? "")) {
+    return { error: errorMessage(result.error), retryAt: nextRetry };
+  }
+  return { message: verificationMessage, retryAt: nextRetry };
+}
+
+export async function googleSignIn(): Promise<AuthState> {
+  const client = await createServerSupabaseClient("write");
+  const config = getSupabaseConfig();
+  const redirectTo = await callbackUrl();
+  if (!client || !config || !redirectTo) return { error: googleUnavailable };
+  const settings = await getAuthSettings();
+  if (!settings?.googleEnabled) return { error: googleUnavailable };
+  const result = await client.auth.signInWithOAuth({
+    provider: "google",
+    options: { redirectTo, skipBrowserRedirect: true, queryParams: { prompt: "select_account" } },
+  }).catch(() => null);
+  if (!result?.data.url || result.error || !URL.canParse(result.data.url)) return { error: googleUnavailable };
+  const destination = new URL(result.data.url);
+  if (destination.origin !== config.url || destination.pathname !== "/auth/v1/authorize" ||
+    destination.username || destination.password || destination.searchParams.get("provider") !== "google") {
+    return { error: googleUnavailable };
+  }
+  await setAuthFlow("oauth");
+  redirect(destination.href);
 }
 
 export async function forgotPassword(_previous: AuthState, form: FormData): Promise<AuthState> {
   const email = readEmail(form);
   if (!email) return { error: invalidEmail };
+  if (!isRecoveryConfigured()) return { error: "Password recovery is unavailable right now. Please try again later." };
 
   const client = await createServerSupabaseClient("write");
   if (!client) return { error: configurationError };
@@ -128,12 +171,11 @@ export async function forgotPassword(_previous: AuthState, form: FormData): Prom
 
   const result = await client.auth.resetPasswordForEmail(email, { redirectTo }).catch(() => null);
   if (!result) return { error: unavailable };
-  if (result.error && result.error.code !== "user_not_found") {
+  if (result.error && !genericAccountErrors.includes(result.error.code ?? "")) {
     return { error: errorMessage(result.error) };
   }
-  return {
-    message: "If you have an account, check your email for a reset link. Open it in this browser.",
-  };
+  await setAuthFlow("recovery");
+  return { message: "If you have an account, check your email for a reset link. Open the newest link to choose a new password." };
 }
 
 export async function resetPassword(_previous: AuthState, form: FormData): Promise<AuthState> {
@@ -143,12 +185,12 @@ export async function resetPassword(_previous: AuthState, form: FormData): Promi
 
   const client = await createServerSupabaseClient("write");
   if (!client) return { error: configurationError };
-  if (!(await hasRecoverySession(client))) return { error: invalidReset };
+  if (!(await hasRecoverySession(client)) || !(await getConfirmedUser(client))) return { error: invalidReset };
 
   const result = await client.auth.updateUser({ password }).catch(() => null);
   if (!result) return { error: unavailable };
   if (result.error) return { error: errorMessage(result.error) };
-  redirect("/dashboard");
+  return finishSignIn(client);
 }
 
 export async function logout(): Promise<AuthState> {
@@ -156,5 +198,6 @@ export async function logout(): Promise<AuthState> {
   if (!client) return { error: configurationError };
   const result = await client.auth.signOut({ scope: "local" }).catch(() => null);
   if (!result || result.error) return { error: "Couldn’t sign out. Please try again." };
+  await clearAuthFlow();
   redirect("/login");
 }

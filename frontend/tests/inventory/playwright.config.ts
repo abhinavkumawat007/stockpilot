@@ -1,6 +1,6 @@
 import { defineConfig } from "@playwright/test";
 import { resolve } from "node:path";
-import { authOrigin, siteOrigin, testKey } from "../auth/provider";
+import { authOrigin, siteOrigin, testKey, testRecoverySecret } from "../auth/provider";
 
 export default defineConfig({
   testDir: ".",
@@ -19,6 +19,7 @@ export default defineConfig({
       SITE_URL: siteOrigin,
       NEXT_PUBLIC_SUPABASE_URL: authOrigin,
       NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: testKey,
+      STOCKPILOT_RECOVERY_SECRET: testRecoverySecret,
       NEXT_PUBLIC_API_URL: "http://127.0.0.1:8105",
     },
   },

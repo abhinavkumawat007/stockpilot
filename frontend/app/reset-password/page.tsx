@@ -13,7 +13,7 @@ export default async function ResetPasswordPage() {
       title={canReset ? "Choose a new password" : "Reset link required"}
       description={canReset
         ? "Use a unique password with at least eight characters."
-        : "Request a new link and open it in this browser to reset your password."}
+        : "Request a new link to reset your password."}
       footer={<Link href="/login">Back to sign in</Link>}
     >
       {canReset ? <AuthForm mode="reset" /> : (

@@ -39,7 +39,7 @@ Keep real configuration files out of Git. Edit the existing file if present. A c
 | File | Variables and purpose |
 | --- | --- |
 | `frontend/.env.local` | `NEXT_PUBLIC_API_URL` is the API origin without a path. The template uses the local API on port 8000. `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` identify the project. |
-| Frontend server | `SITE_URL` is the canonical HTTPS origin on hosted deployments. Local email actions can derive the loopback origin. |
+| Frontend server | `SITE_URL` is the canonical HTTPS origin on hosted deployments. Local email actions can derive the loopback origin. `STOCKPILOT_RECOVERY_SECRET` is a private random 32-byte hexadecimal signing key for password recovery grants. |
 | Root `.env` for Compose | Set `SUPABASE_URL` to the same public HTTPS project origin used by the frontend. `SUPABASE_JWT_AUDIENCE` defaults to `authenticated`. The database password and CORS options are configured separately. |
 | `backend/.env` for native execution | Set `DATABASE_URL` to a postgresql+psycopg URL with host and database. `CORS_ORIGINS` is a JSON array of explicit browser origins. `ENVIRONMENT` and `LOG_LEVEL` control validation and logging. |
 
@@ -53,19 +53,23 @@ docker compose up -d --build --wait api
 
 ### Configure Supabase Auth
 
+See the [authentication setup and acceptance guide](docs/AUTHENTICATION.md) for Google Cloud OAuth, verification resend, SMTP, provider rate limits and the live browser checklist. The 2026-12-19 read-only check confirms that Google OAuth and mandatory email confirmation are enabled. Live consent, redirect configuration and SMTP delivery remain subject to the acceptance checklist.
+
 1. In the project's API settings, copy the project URL and **publishable** key into the frontend environment. The key must begin with `sb_publishable_`. Renaming a different key does not convert it. Never put a secret, service-role key, database password or JWT signing key into public configuration.
-2. Enable the email provider and email confirmation. Set the development Site URL to `http://localhost:3000` and allow the exact redirect `http://localhost:3000/auth/callback`. For each deployed origin set its own SITE_URL and exact callback. Keep the default confirmation and recovery templates using `{{ .ConfirmationURL }}`.
+2. Enable the email provider and email confirmation. Set the development Site URL to `http://localhost:3000` and allow the exact redirect `http://localhost:3000/auth/callback`. For each deployed origin set its own SITE_URL and exact callback. Keep the signup confirmation template using `{{ .ConfirmationURL }}`. Apply the [token-hash Reset password template](docs/AUTHENTICATION.md#cross-browser-password-recovery) and configure the server-only recovery signing secret.
 3. Restart Next.js after changing environment variables. Public values are included at build time, so rebuild for deployed changes.
-4. Register with an authorized inbox and open the newest link in the same browser and device that requested it. This preserves the verifier used for the [PKCE exchange](https://supabase.com/docs/guides/auth/sessions/pkce-flow). Open the profile menu to sign out. To reset a password, request a link from the login page and use the reset form within 15 minutes of recovery authentication.
+4. Register with an authorized inbox and open the newest link in the same browser and device that requested it. This preserves the verifier used for the [PKCE exchange](https://supabase.com/docs/guides/auth/sessions/pkce-flow). Open the profile menu to sign out. To reset a password, request a link from the login page. After applying the recovery email template, open the newest link in any browser and use the form within 15 minutes of recovery authentication.
 
 ## Routes
 
 | Route | Behavior |
 | --- | --- |
 | `/` | Product introduction, roadmap, registration, login and appearance |
-| `/login`, `/register` | Email and password authentication |
+| `/login`, `/register` | Email/password and Google OAuth (provider configuration required) |
+| `/verify-email` | Anonymous verification-pending screen and confirmation-email resend |
 | `/forgot-password`, `/reset-password` | Request recovery and choose a new password with a valid recovery session |
-| `/auth/callback` | Server-side email code exchange |
+| `/auth/callback` | Server-side PKCE exchange for signup, Google and legacy recovery |
+| `/auth/recovery` | Server-side one-time token-hash password recovery confirmation |
 | `/dashboard` | Protected live inventory and purchasing overview, account menu, planned navigation and service refresh |
 | `/dashboard/inventory` | Protected Products, Categories and History tabs with server-side filtering and pagination |
 | `/dashboard/suppliers`, `/dashboard/purchase-orders` | Protected suppliers, product terms, draft orders, delivery posting and receipt history |

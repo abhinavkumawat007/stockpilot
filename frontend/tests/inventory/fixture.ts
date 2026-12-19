@@ -24,7 +24,7 @@ export const test = base.extend<{ accountFor: (subject?: string) => Promise<Acco
     const publicProbes = new Set(["http://127.0.0.1:8105/api/v1/health", "http://127.0.0.1:8105/api/v1/ready"]);
     await page.route("**/*", (route) => {
       const url = route.request().url();
-      return new URL(url).origin === siteOrigin || publicProbes.has(url) ? route.continue() : route.abort();
+      return [siteOrigin, authOrigin].includes(new URL(url).origin) || publicProbes.has(url) ? route.continue() : route.abort();
     });
     try {
       await provide(async (subject) => {

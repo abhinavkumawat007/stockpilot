@@ -6,6 +6,7 @@ import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { authCookieOptions, getSupabaseConfig } from "./config";
 import { isLoopback, parseOrigin } from "@/lib/origin";
+import { hasRecoveryGrant, recoveryWindowSeconds } from "@/lib/recovery-grant";
 
 export async function callbackUrl() {
   // Never build emailed links from arbitrary Host or forwarded headers.
@@ -37,13 +38,25 @@ export async function createServerSupabaseClient(mode: "read" | "write" = "read"
   });
 }
 
+export async function getConfirmedUser(client: SupabaseClient) {
+  // Use Auth's authoritative user record, never editable user_metadata.
+  const result = await client.auth.getUser().catch(() => null);
+  const user = result?.data.user;
+  return user?.email && user.email_confirmed_at ? { id: user.id, email: user.email } : null;
+}
+
+export async function redirectIfSignedIn() {
+  const client = await createServerSupabaseClient();
+  if (client && await getConfirmedUser(client)) redirect("/dashboard");
+}
+
 export async function requireDashboardUser(): Promise<{ id: string; email: string }> {
   const client = await createServerSupabaseClient();
   if (!client) redirect("/login?error=config");
 
-  const result = await client.auth.getUser().catch(() => null);
-  if (!result?.data.user?.email) redirect("/login?error=auth");
-  return { id: result.data.user.id, email: result.data.user.email };
+  const user = await getConfirmedUser(client);
+  if (!user) redirect("/login?error=auth");
+  return user;
 }
 
 export async function requireDashboardEmail(): Promise<string> {
@@ -51,23 +64,25 @@ export async function requireDashboardEmail(): Promise<string> {
 }
 
 export async function hasRecoverySession(client: SupabaseClient): Promise<boolean> {
-  // Supabase records the authentication method and time in the signed JWT.
-  // Do not infer password recovery from a URL parameter or browser cookie.
+  // Token-hash recovery requires a server-signed grant tied to the JWT
+  // session. Legacy PKCE recovery retains its verified AMR check.
   const result = await client.auth.getClaims().catch(() => null);
   const claims = result?.data?.claims;
-  if (!claims?.sub || !Array.isArray(claims.amr)) return false;
+  if (!claims?.sub) return false;
+  if (await hasRecoveryGrant(claims)) return true;
+  if (!Array.isArray(claims.amr)) return false;
   const now = Math.floor(Date.now() / 1000);
   return claims.amr.some(
     (entry) =>
       typeof entry === "object" &&
       entry?.method === "recovery" &&
       Number.isSafeInteger(entry.timestamp) &&
-      entry.timestamp >= now - 15 * 60 &&
+      entry.timestamp >= now - recoveryWindowSeconds &&
       entry.timestamp <= now + 30,
   );
 }
 
 export async function canResetPassword() {
   const client = await createServerSupabaseClient();
-  return client !== null && hasRecoverySession(client);
+  return client !== null && Boolean(await getConfirmedUser(client)) && hasRecoverySession(client);
 }

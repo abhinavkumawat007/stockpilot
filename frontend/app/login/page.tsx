@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { AuthForm } from "@/components/auth-form";
 import { AuthPage } from "@/components/auth-page";
+import { redirectIfSignedIn } from "@/lib/supabase/server";
 import { getAuthErrorMessage, getSafeRedirect } from "@/lib/auth";
 
 export const metadata = { title: "Sign in", robots: { index: false, follow: true } };
@@ -10,6 +11,7 @@ type LoginPageProps = {
 };
 
 export default async function LoginPage({ searchParams }: LoginPageProps) {
+  await redirectIfSignedIn();
   const { next, error } = await searchParams;
   return (
     <AuthPage

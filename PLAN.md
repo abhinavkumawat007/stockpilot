@@ -333,3 +333,47 @@ Phase 5 implementation and isolated verification are closed. Real-account accept
 9. Smart recommendations and what-if simulator
 10. Advanced features including alerts, datasets and model lab
 11. Testing and deployment
+
+## Premium authentication system upgrade
+
+- [x] Redesigned the login, registration, verification, recovery and reset pages using the existing Geist typography, theme tokens, original inventory illustration and accessible UI primitives. Reviewed production desktop and mobile captures in both themes.
+- [x] Implemented Supabase Google OAuth through the existing PKCE callback, validated provider redirect destination and handled canceled or failed attempts. Email signup checks mandatory confirmation, enters a verification-pending screen and supports guarded resend with safe rate-limit feedback.
+- [x] Verified confirmed identity at login, callback, protected dashboard and same-origin inventory boundaries. Retained local logout, signed recovery authorization, session refresh and the backend's existing subject-scoped workspace authorization.
+- [x] The 2026-12-18 read-only hosted settings confirmed email signup and confirmation were enabled and Google was disabled. Documented exact Google Cloud, Supabase redirect, confirmation template, SMTP, rate-limit and live acceptance setup in [docs/AUTHENTICATION.md](docs/AUTHENTICATION.md).
+- [x] ESLint (existing TanStack compiler warning only), strict TypeScript, production build and Git diff checks passed. All 96 Chromium frontend regression checks and all 13 isolated Chromium inventory integration checks passed. Current backend source passed all 82 tests against disposable PostgreSQL.
+- [x] WebKit passed 16 of 17 local-provider checks, including every authentication-specific test, and both targeted ES256 inventory authorization checks. The mobile navigation test failed its second reverse-Tab focus assertion at the Suppliers link. The 2026-12-19 acceptance audit below resolves this limitation.
+- [ ] Confirm the hosted redirect allowlist and email templates, verify SMTP delivery, and complete the authorized real-account [acceptance checklist](docs/AUTHENTICATION.md#live-acceptance-once-configured). The 2026-12-19 acceptance audit verified Google provider enablement.
+
+The application-side upgrade is implemented. The final audit below records the completed WebKit correction and current live acceptance requirements.
+
+
+### Final authentication acceptance audit — 2026-12-19
+
+- [x] Verified current hosted public Auth settings: Google OAuth enabled, email signup enabled and mandatory email confirmation enabled. Verified public ES256 signing metadata, matching frontend/API project origins, healthy local services, readiness and Alembic head.
+- [x] Reproduced the WebKit keyboard failure and verified native macOS Option+Tab link traversal. Fixed the modified-Tab wrap at the dashboard drawer edges. Verified the full forward/reverse focus cycle, Escape, selection and viewport-width focus restoration in Chromium and WebKit.
+- [x] Strengthened PKCE confirmation regression to check redirect tampering, private/no-referrer callback headers, used-link rejection after logout and denied inventory access.
+- [x] Passed ESLint with the existing TanStack warning, strict TypeScript, production build and Git diff checks. Passed all 96 Chromium frontend checks, 45 WebKit production checks, 17 WebKit authentication/dashboard checks, 13 isolated inventory integration checks per browser and 82 backend regression tests against disposable PostgreSQL.
+- [x] Verified identical read-only fingerprints and counts for all 11 existing local business tables and identical Alembic revision before and after the audit. No hosted Auth mutation occurred.
+- [ ] Confirm hosted Site URL, redirect allowlist, email templates and custom SMTP in the project dashboard. Complete the authorized [live account checklist](docs/AUTHENTICATION.md#live-acceptance-once-configured), including actual delivery, Google consent and existing hosted account/workspace continuity.
+
+Automated acceptance and the WebKit accessibility fix are complete. Live account acceptance remains pending the project-admin settings and authorized browser/inbox checks. No new dependencies, database migrations, credential changes or ML work were required.
+
+### Cross-browser password recovery — 2026-12-19
+
+- [x] Implemented the dedicated token-hash recovery confirmation route using Supabase verifyOtp with fixed recovery type. Validated the issued identity and signed session, added a 15-minute server-signed HttpOnly recovery grant bound to the provider project, subject and session ID, and retained the legacy PKCE callback and existing Google/signup flows.
+- [x] Preserved the reset form and server-side password validation. Verified token replay/expiry denial, rejected ordinary OTP and copied/expired grant access, supported fresh independent browser profiles and kept token hashes out of redirects and application request logs.
+- [x] Generated the approved private local recovery signing key while preserving all previous environment values. Verified Git exclusion and zero matches for the key across 53 production client assets.
+- [x] Passed ESLint with the existing TanStack warning, strict TypeScript, production build, 99 Chromium frontend checks, 20 WebKit authentication/dashboard checks, 14 isolated inventory integration checks per browser and 82 PostgreSQL backend tests. The ES256 recovery case verified existing workspace and product continuity. No dependency, migration, production data or ML changes.
+- [ ] Apply the [exact Supabase Reset password template and Site URL configuration](docs/AUTHENTICATION.md#cross-browser-password-recovery), then verify the actual email and password update in an authorized separate browser/device.
+
+Application-side recovery is implemented and verified with the controlled provider. Actual hosted email and cross-device acceptance remain pending manual template configuration and an authorized inbox.
+
+## Final GitHub security and tracking audit
+
+- [x] Reviewed the existing 29 reachable commits and all 382 intended repository files using checksum-verified Gitleaks 8.30.1, a local exact-credential comparison, binary metadata checks, and 688 unique historical Git blobs. The scanner's single README match in history and the working tree was the documented disposable Docker container command. No real secret exposure was identified. No scanner rules were suppressed.
+- [x] Used local OCR on all 87 unique tracked/historical images, checked their textual metadata, and scanned 103 ignored generated text/client files. No credential findings. The user-approved recovery signing secret remained in the ignored, restricted-permission frontend environment and was absent from the production client assets and repository. Supabase's public publishable configuration and synthetic tests were verified separately from private credentials.
+- [x] Reviewed and strengthened Git and backend Docker-context exclusions for private environment/credential files, database exports, M5 source files and generated datasets/models, and scratch output. All 46 representative ignore probes passed. All 103 local raw/processed/report/model files were ignored, no matching artifact paths appeared in reachable history, and no previously tracked files matched ignore rules. The source notebook has no stored cell outputs.
+- [x] Verified all 66 required file probes, source/test trees, migrations, dependency manifests, npm lockfile root consistency, CI workflow and safe local environment examples. The existing intentionally local-only database development default is rejected by production settings. The official licensed M5 files and generated research artifacts remain local.
+- [x] Passed ESLint with the existing TanStack warning, strict TypeScript, production build, 99 Chromium frontend checks, 20 WebKit authentication/dashboard checks, 14 disposable inventory integration cases per engine, 82 backend PostgreSQL tests, all 130 ML tests and ML dependency consistency. Local services reported readiness at Alembic head `0004_purchasing`. Git diff checks passed.
+
+The security and tracking checks support a local commit containing the authentication upgrades and repository exclusion hardening. Live hosted Google consent, SMTP delivery and password-recovery template acceptance remain pending the authorized browser/inbox checks described in docs/AUTHENTICATION.md.

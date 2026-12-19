@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import Link from "next/link";
 import {
   Bell, Boxes, ChartColumn, ChartNoAxesCombined, ChevronRight, ClipboardList,
@@ -94,6 +94,24 @@ function Navigation({ collapsed = false, current, onNavigate }: {
   );
 }
 
+// macOS WebKit includes links in Option+Tab traversal. Radix loops ordinary
+// Tab at the dialog edges, but leaves modified Tab to the browser.
+function loopDrawerOptionTab(event: KeyboardEvent<HTMLDivElement>) {
+  if (event.key !== "Tab" || !event.altKey || event.ctrlKey || event.metaKey ||
+    event.defaultPrevented || event.nativeEvent.isComposing) return;
+
+  const controls = event.currentTarget.querySelectorAll<HTMLElement>("button:not(:disabled), a[href]");
+  const first = controls[0];
+  const last = controls[controls.length - 1];
+  const focused = event.currentTarget.ownerDocument.activeElement;
+  const target = event.shiftKey && focused === first ? last :
+    !event.shiftKey && focused === last ? first : undefined;
+  if (target) {
+    event.preventDefault();
+    target.focus();
+  }
+}
+
 export function DashboardShell({ email, initialCollapsed, current = "Overview", children }: {
   email: string;
   initialCollapsed: boolean;
@@ -140,6 +158,7 @@ export function DashboardShell({ email, initialCollapsed, current = "Overview", 
               </SheetTrigger>
               <SheetContent
                 side="left" className="navigation-sheet" title="Navigation" hideTitle closeLabel="Close navigation"
+                onKeyDown={loopDrawerOptionTab}
                 onCloseAutoFocus={(event) => {
                   const target = navigatedFromDrawer.current ? overview.current :
                     window.matchMedia(desktopQuery).matches ? collapseButton.current : null;

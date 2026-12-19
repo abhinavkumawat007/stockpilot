@@ -252,3 +252,59 @@ test("recorded zero is out of stock and catalog fits 320px in both themes", asyn
   await page.keyboard.press("Escape");
   await expect(button(page, "Add product")).toBeFocused();
 });
+
+
+test("Google OAuth preserves the same subject workspace and isolates a different subject", async ({ page, accountFor }) => {
+  await login(page, await accountFor());
+  const workspace = await page.request.get(catalogPath + "workspace");
+  expect(workspace.status()).toBe(200);
+  const original = await workspace.json();
+  const category = await create(page, "categories", { name: "OAuth workspace" });
+  const product = await create(page, "products", { name: "OAuth owner", sku: "OAUTH-OWNER", base_unit: "each", category_id: category.id });
+  await button(page, "Account menu").click();
+  await button(page, "Sign out").click();
+  await expect(page).toHaveURL("/login");
+  await button(page, "Continue with Google").click();
+  await expect(page).toHaveURL("/dashboard");
+  expect(await (await page.request.get(catalogPath + "workspace")).json()).toEqual(original);
+  expect((await page.request.get(catalogPath + "products/" + product.id)).status()).toBe(200);
+
+  await button(page, "Account menu").click();
+  await button(page, "Sign out").click();
+  await expect(page).toHaveURL("/login");
+  await accountFor(); // Same fixture email, independently issued subject.
+  await button(page, "Continue with Google").click();
+  await expect(page).toHaveURL("/dashboard");
+  const other = await page.request.get(catalogPath + "workspace");
+  expect(other.status()).toBe(200);
+  expect((await other.json()).id).not.toBe(original.id);
+  expect((await page.request.get(catalogPath + "products/" + product.id)).status()).toBe(404);
+});
+
+test("token-hash password recovery retains an existing ES256 workspace and catalog", async ({ page, accountFor }) => {
+  const account = await accountFor();
+  await login(page, account);
+  const workspace = await page.request.get(catalogPath + "workspace");
+  expect(workspace.status()).toBe(200);
+  const original = await workspace.json();
+  const category = await create(page, "categories", { name: "Recovery workspace" });
+  const product = await create(page, "products", { name: "Recovery owner", sku: "RECOVERY-OWNER", base_unit: "each", category_id: category.id });
+  await button(page, "Account menu").click();
+  await button(page, "Sign out").click();
+  await expect(page).toHaveURL("/login");
+  await page.goto("/forgot-password");
+  await page.getByLabel("Email").fill(account.email);
+  await button(page, "Send reset link").click();
+  await expect(page.getByRole("status").filter({ hasText: /email/i })).toBeVisible();
+  await page.context().clearCookies();
+  await page.goto(account.callback);
+  await expect(page).toHaveURL("/reset-password");
+  const newPassword = "Recovered!" + account.password;
+  await page.locator('input[name="password"]').fill(newPassword);
+  await page.getByLabel("Confirm password").fill(newPassword);
+  await button(page, "Update password").click();
+  await expect(page).toHaveURL("/dashboard");
+  expect(account.password).toBe(newPassword);
+  expect(await (await page.request.get(catalogPath + "workspace")).json()).toEqual(original);
+  expect((await page.request.get(catalogPath + "products/" + product.id)).status()).toBe(200);
+});
