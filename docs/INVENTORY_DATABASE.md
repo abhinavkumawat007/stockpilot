@@ -170,3 +170,21 @@ The normal development database retained its existing volume. A repeatable-read,
 The current ledger provides inventory changes, a verified opening baseline for newly posted products, recorded on-hand balances and purchase commitments. Historical analysis should use occurrence and posting timestamps for their respective purposes. Legacy movements without a recorded opening cannot establish a complete balance history. Current threshold and catalog status do not reconstruct past threshold or status changes.
 
 Future sales observations should use a separate workspace-scoped dataset identity with stable external product and location identifiers, an explicit mapping to the internal product UUID, a reporting date, defined units, and observation provenance. An absent balance, absent sales observation and observed zero each have separate meanings. External datasets cannot supply stock counts, supplier terms or purchase receipts without independently verified records. See the [data science integration boundaries](ARCHITECTURE.md#data-science-handoff) for the planned mapping and forecasting contracts.
+
+## Phase 8.1 daily customer-sales observations
+
+Revision `0005_daily_sales` adds a separate and initially empty daily-sales observation revision history. Stock movements and purchase records retain their original semantics. The table records workspace/product/date/revision identity, a base-unit snapshot, UTC dates, exact quantities, coverage state, verification/source reference and idempotency metadata. A composite predecessor reference and immutable row trigger preserve revision history. The latest revision is canonical even when it records incomplete coverage. Downgrade is permitted only while the new table is empty. The existing product base-unit guard also protects sales history.
+
+The complete schema, read-only readiness query, correction policy and normal-local migration preservation results are documented in [Forecasting foundation](FORECASTING.md). No verified sales ingestion or backfill has been performed.
+
+## Phase 8.2 sales ingestion
+
+Revision `0006_sales_ingestion` adds nullable recording, attestation and CSV linkage fields to daily-sales revisions, and immutable `sales_imports` records with actor/workspace ownership, bounded original CSV, SHA-256, request hash, timestamp and accepted row counts. Composite foreign keys protect recorders and import references; the workspace/import/row unique constraint prevents duplicate batch linkage. Original rows and audit fields are preserved. Downgrade requires both the new batch table and the Phase 8.2 ingestion history to be empty. An import locks product rows in ascending UUID order and rechecks canonical history before writing a batch and all new observations in a single transaction. The existing product/date/revision primary key and immutable sales rows continue to protect correction history. See [Forecasting](FORECASTING.md#additive-migration-and-handoff).
+
+## Phase 8.6 verification
+
+Alembic remained at `0006_sales_ingestion` with no drift. No new index or migration was needed. The owner-scoped forecast SELECT already retrieves the latest revisions. Serializing them for the dashboard requires no additional SQL. In a PostgreSQL test, a correction committed on a separate connection after SELECT and before application consumption. The pending response retained the old quantity and revision. A subsequent query saw the correction. The assertion covers one statement snapshot under PostgreSQL READ COMMITTED. Separate HTTP reads do not share a transaction.
+
+## Phase 9.1 planning reads
+
+No migration. A request-scoped REPEATABLE READ, READ ONLY transaction combines owner-scoped product and optional balance, effective daily sales, open purchase lines with grouped receipts, and supplier-product terms. The first SELECT establishes the snapshot. A concurrent receipt regression verifies that stock and inbound stay on the same side of a committed delivery. See [read limits and consistency](REPLENISHMENT.md#consistency-and-limits).

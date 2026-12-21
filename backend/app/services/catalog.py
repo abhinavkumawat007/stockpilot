@@ -8,7 +8,7 @@ from sqlalchemy import and_, func, or_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from app.models import Category, InventoryBalance, Product, PurchaseOrderItem, StockMovement
+from app.models import Category, DailySalesObservation, InventoryBalance, Product, PurchaseOrderItem, StockMovement
 from app.schemas.catalog import (
     CategoryCreate, CategoryPatch, CategoryRead, ListParams, Page,
     ProductCreate, ProductListParams, ProductPatch, ProductRead,
@@ -190,10 +190,15 @@ def update_product(db: Session, workspace_id: UUID, product_id: UUID, data: Prod
             has_orders = select(PurchaseOrderItem).where(
                 PurchaseOrderItem.workspace_id == workspace_id, PurchaseOrderItem.product_id == product_id
             ).exists()
+            has_sales = select(DailySalesObservation).where(
+                DailySalesObservation.workspace_id == workspace_id, DailySalesObservation.product_id == product_id
+            ).exists()
             if db.scalar(select(has_orders)):
                 raise HTTPException(409, "Base unit cannot change after a purchase order records it.")
             if db.scalar(select(or_(has_balance, has_movements))):
                 raise HTTPException(409, "Base unit cannot change after inventory is recorded.")
+            if db.scalar(select(has_sales)):
+                raise HTTPException(409, "Base unit cannot change after sales are recorded.")
         cost = changes.get("unit_cost", product.unit_cost)
         currency = changes.get("currency", product.currency)
         if (cost is None) != (currency is None):

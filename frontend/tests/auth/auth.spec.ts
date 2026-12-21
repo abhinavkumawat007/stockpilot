@@ -371,7 +371,7 @@ test("desktop sidebar restores its preference and exposes collapsed labels", asy
   const sidebar = page.locator("#sidebar");
   const nav = sidebar.getByRole("navigation", { name: "Workspace navigation" });
   await expect(page.getByRole("navigation", { name: "Breadcrumb" }).locator("[aria-current]")).toHaveText("Overview");
-  await expect(nav.getByRole("link")).toHaveCount(4);
+  await expect(nav.getByRole("link")).toHaveCount(6);
   await button(page, "Collapse sidebar").press("Enter");
   await expect(button(page, "Expand sidebar")).toHaveAttribute("aria-expanded", "false");
   const overview = nav.getByRole("link", { name: "Overview", exact: true });
@@ -404,6 +404,8 @@ test("mobile navigation closes on selection and returns focus when widened", asy
   const home = drawer.getByRole("link", { name: "StockPilot home" });
   const overview = drawer.getByRole("link", { name: "Overview", exact: true });
   const inventory = drawer.getByRole("link", { name: "Inventory", exact: true });
+  const forecasts = drawer.getByRole("link", { name: "Demand Forecasting", exact: true });
+  const salesHistory = drawer.getByRole("link", { name: "Sales History", exact: true });
   const suppliers = drawer.getByRole("link", { name: "Suppliers", exact: true });
   const orders = drawer.getByRole("link", { name: "Purchase Orders", exact: true });
   // macOS WebKit's native link traversal uses Option+Tab (both directions).
@@ -413,11 +415,11 @@ test("mobile navigation closes on selection and returns focus when widened", asy
 
   await trigger.press("Enter");
   await expect(close).toBeFocused();
-  for (const target of [orders, suppliers, inventory, overview, home, close]) {
+  for (const target of [orders, suppliers, forecasts, salesHistory, inventory, overview, home, close]) {
     await page.keyboard.press(previous);
     await expect(target).toBeFocused();
   }
-  for (const target of [home, overview, inventory, suppliers, orders, close]) {
+  for (const target of [home, overview, inventory, salesHistory, forecasts, suppliers, orders, close]) {
     await page.keyboard.press(next);
     await expect(target).toBeFocused();
   }
@@ -426,7 +428,7 @@ test("mobile navigation closes on selection and returns focus when widened", asy
   await expect(trigger).toBeFocused();
 
   await trigger.press("Enter");
-  for (const target of [orders, suppliers, inventory, overview]) {
+  for (const target of [orders, suppliers, forecasts, salesHistory, inventory, overview]) {
     await page.keyboard.press(previous);
     await expect(target).toBeFocused();
   }
@@ -510,8 +512,8 @@ test("dashboard command palette uses implemented destinations at 320px", async (
   await launcher.press("Enter");
   const palette = page.getByRole("dialog", { name: "Command palette" });
   const query = palette.getByRole("combobox");
-  await expect(palette.getByRole("option", { name: "Demand Forecasting Planned" })).toHaveAttribute("aria-disabled", "true");
-  await query.fill("Demand Forecasting");
+  await expect(palette.getByRole("option", { name: "Sales Analytics Planned" })).toHaveAttribute("aria-disabled", "true");
+  await query.fill("Sales Analytics");
   await query.press("Enter");
   await expect(page).toHaveURL("/dashboard");
   await query.press("Escape");

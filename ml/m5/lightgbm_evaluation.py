@@ -59,11 +59,11 @@ def predict_model(booster: lgb.Booster, matrix: np.ndarray, config: DirectConfig
     return validate_predictions(np.maximum(raw, 0.0), len(matrix)), int(np.count_nonzero(raw < 0))
 
 
-def prediction_records(values: np.ndarray, fold, cohort: str) -> pa.Table:
+def prediction_records(values: np.ndarray, fold, cohort: str, *, model: str = MODEL, model_version: str = MODEL_VERSION) -> pa.Table:
     values = validate_predictions(values, fold.validation_count)
     return pa.Table.from_pydict({
-        "cohort": [cohort] * fold.validation_count, "model": [MODEL] * fold.validation_count,
-        "model_version": [MODEL_VERSION] * fold.validation_count, "fold_id": [fold.fold_id] * fold.validation_count,
+        "cohort": [cohort] * fold.validation_count, "model": [model] * fold.validation_count,
+        "model_version": [model_version] * fold.validation_count, "fold_id": [fold.fold_id] * fold.validation_count,
         "series_id": [row.series_id for row in fold.series_rows for _ in range(fold.horizon)],
         "forecast_origin": [fold.origin] * fold.validation_count,
         "date": [fold.origin + timedelta(days=h) for _ in fold.series_rows for h in range(1, fold.horizon + 1)],

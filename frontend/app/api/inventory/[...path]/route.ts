@@ -3,6 +3,7 @@ import { ApiError, apiRequest } from "@/lib/api";
 import { isLoopback, parseOrigin } from "@/lib/origin";
 import { isCategory, isEmpty, isId, isMovementHistoryItem, isPage, isPostedMovement, isProduct, isWorkspace } from "@/lib/inventory";
 import { isAssociation, isOrder, isOrderSummary, isReceipt, isSupplier } from "@/lib/purchasing";
+import { isForecastSnapshot, isBusinessDate, isChallengerUnavailable, isForecast, isImportPreview, isImportResult, isReadiness, isSale } from "@/lib/sales";
 import { isDashboardOverview } from "@/lib/dashboard-overview";
 import { createServerSupabaseClient, getConfirmedUser } from "@/lib/supabase/server";
 
@@ -13,6 +14,22 @@ type Path = { params: Promise<{ path: string[] }> };
 
 function operation(path: string[], method: Method): ((value: unknown) => boolean) | null {
   const [resource, id, action, productId] = path;
+  if (resource === "sales") {
+    if (path.length === 1) return method === "GET" ? isPage(isSale) : method === "POST" ? isSale : null;
+    if (path.length === 3 && id === "imports") {
+      if (method === "POST") return action === "preview" ? isImportPreview : action === "commit" ? isImportResult : null;
+      if (method === "GET" && isId(action)) return isImportResult;
+    }
+    if (path.length === 4 && isId(id) && isBusinessDate(action)) {
+      if (productId === "revisions" && method === "GET") return isPage(isSale);
+      if (productId === "corrections" && method === "POST") return isSale;
+    }
+    return null;
+  }
+  if (resource === "forecasts") {
+    if (path.length === 1 && method === "GET") return isForecast;
+    return path.length === 2 && id === "readiness" && method === "GET" ? isReadiness : null;
+  }
   if (resource === "dashboard") {
     return path.length === 2 && id === "overview" && method === "GET" ? isDashboardOverview : null;
   }
@@ -58,8 +75,8 @@ function operation(path: string[], method: Method): ((value: unknown) => boolean
 
 const reply = (detail: string, status: number) => Response.json({ detail }, { status, headers: cacheHeaders });
 
-async function readPayload(request: NextRequest) {
-  if (Number(request.headers.get("content-length")) > requestLimit) return null;
+async function readPayload(request: NextRequest, limit: number) {
+  if (Number(request.headers.get("content-length")) > limit) return null;
   const reader = request.body?.getReader();
   if (!reader) return "";
   const decoder = new TextDecoder("utf-8", { fatal: true });
@@ -70,7 +87,7 @@ async function readPayload(request: NextRequest) {
       const { done, value } = await reader.read();
       if (done) return payload + decoder.decode();
       size += value.byteLength;
-      if (size > requestLimit) {
+      if (size > limit) {
         await reader.cancel();
         return null;
       }
@@ -83,7 +100,10 @@ async function readPayload(request: NextRequest) {
 
 async function handle(request: NextRequest, context: Path, method: Method) {
   const { path } = await context.params;
-  const validate = operation(path, method);
+  const guard = operation(path, method);
+  const validate = guard === isForecast && request.nextUrl.searchParams.get("strategy") === "lightgbm"
+    ? isChallengerUnavailable
+    : guard === isForecast && request.nextUrl.searchParams.get("include_history") === "true" ? isForecastSnapshot : guard;
   if (!validate) return reply("Catalog operation not found.", 404);
   if (method !== "GET") {
     const configuredOrigin = process.env.SITE_URL;
@@ -102,13 +122,15 @@ async function handle(request: NextRequest, context: Path, method: Method) {
   const session = await supabase.auth.getSession().catch(() => null);
   if (!session?.data.session?.access_token) return reply("Sign in to use inventory.", 401);
 
-  const creates = method === "POST" && (path.length === 1 || path[2] === "movements" || path[2] === "opening-stock" || path[2] === "receipts");
-  const hasBody = method === "PATCH" || creates;
+  const creates = method === "POST" && (path.length === 1 || path[2] === "movements" || path[2] === "opening-stock" || path[2] === "receipts"
+    || (path[0] === "sales" && (path[2] === "commit" || path[3] === "corrections")));
+  const csv = path[0] === "sales" && path[1] === "imports" && method === "POST";
+  const hasBody = method === "PATCH" || creates || csv;
   let jsonBody: string | undefined;
   if (hasBody) {
     try {
       if (!/^application\/json(?:;|$)/i.test(request.headers.get("content-type") ?? "")) return reply("Send JSON.", 415);
-      const payload = await readPayload(request);
+      const payload = await readPayload(request, csv ? 1_048_576 : requestLimit);
       if (payload === null) return reply("Request is too large.", 413);
       const body: unknown = JSON.parse(payload);
       if (!body || typeof body !== "object" || Array.isArray(body)) return reply("Invalid request.", 422);
@@ -134,7 +156,9 @@ async function handle(request: NextRequest, context: Path, method: Method) {
         return reply("The running API does not serve this inventory endpoint.", 503);
       }
       if (error.status === 404 || error.status === 409) return reply(error.message, error.status);
-      if (error.status === 422) return reply(error.message === "Occurrence time cannot be in the future."
+      if (error.status === 413 || error.status === 415) return reply(error.message, error.status);
+      if (error.status === 422) return reply((path[0] === "sales" || path[0] === "forecasts") && error.message !== "API request failed."
+        || error.message === "Occurrence time cannot be in the future."
         ? error.message : "Check the submitted fields and try again.", 422);
       if (error.status === 503 && error.message === "Identity verification is unavailable.") return reply(error.message, 503);
     }

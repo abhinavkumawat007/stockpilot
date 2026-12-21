@@ -5,7 +5,7 @@ import Link from "next/link";
 import {
   Bell, Boxes, ChartColumn, ChartNoAxesCombined, ChevronRight, ClipboardList,
   Database, FlaskConical, LayoutDashboard, Lightbulb, LockKeyhole, Menu,
-  PanelLeftClose, PanelLeftOpen, Search, Settings, SlidersHorizontal, Truck,
+  PanelLeftClose, PanelLeftOpen, ReceiptText, Search, Settings, SlidersHorizontal, Truck,
 } from "lucide-react";
 import { AccountStatus } from "@/components/account-status";
 import { Brand } from "@/components/brand";
@@ -20,7 +20,6 @@ const desktopQuery = "(width > 980px)";
 
 const groups = [
   { name: "Workspace", modules: [
-    ["Demand Forecasting", ChartNoAxesCombined],
     ["Sales Analytics", ChartColumn],
   ] },
   { name: "Intelligence", modules: [
@@ -38,6 +37,8 @@ const groups = [
 const implemented = [
   { label: "Overview", href: "/dashboard", keywords: "dashboard workspace", group: "Workspace", Icon: LayoutDashboard },
   { label: "Inventory", href: "/dashboard/inventory", keywords: "products categories stock", group: "Workspace", Icon: Boxes },
+  { label: "Sales History", href: "/dashboard/sales", keywords: "daily sales CSV import readiness", group: "Workspace", Icon: ReceiptText },
+  { label: "Demand Forecasting", href: "/dashboard/forecasts", keywords: "sales demand MA28", group: "Workspace", Icon: ChartNoAxesCombined },
   { label: "Suppliers", href: "/dashboard/suppliers", keywords: "vendors contacts terms", group: "Management", Icon: Truck },
   { label: "Purchase Orders", href: "/dashboard/purchase-orders", keywords: "procurement delivery receiving", group: "Management", Icon: ClipboardList },
 ] as const;

@@ -197,14 +197,16 @@ def historical_sales_columns(units: pd.Series, config: FeatureConfig, *, through
     zero = past.eq(0)
     positive = past.gt(0)
     output = {}
+    # Recursive forecasts preserve fractional expected units in historical windows.
+    extrema_dtype = "Int64" if pd.api.types.is_integer_dtype(units.dtype) else "Float64"
     for lag in config.lags:
         output[f"lag_{lag}"] = units.shift(lag - int(through_current))
     for window in config.windows:
         rolling = past.rolling(window, min_periods=window)
         output[f"rolling_mean_{window}"] = rolling.mean()
         output[f"rolling_std_{window}"] = rolling.std(ddof=1)
-        output[f"rolling_min_{window}"] = rolling.min().astype("Int64")
-        output[f"rolling_max_{window}"] = rolling.max().astype("Int64")
+        output[f"rolling_min_{window}"] = rolling.min().astype(extrema_dtype)
+        output[f"rolling_max_{window}"] = rolling.max().astype(extrema_dtype)
         output[f"rolling_zero_ratio_{window}"] = zero.rolling(window, min_periods=window).mean()
         output[f"rolling_nonzero_days_{window}"] = positive.rolling(window, min_periods=window).sum().astype("Int32")
     observed_days = past.notna().cumsum()

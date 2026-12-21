@@ -257,6 +257,89 @@ ml/.venv/bin/python -m pytest ml/tests -q -W error::FutureWarning
 
 Each command stores three native LightGBM text models, 28-step predictions, pooled/fold/horizon/series comparisons with the original baselines, feature importances, charts, a deterministic experiment manifest and separate runtime telemetry under `ml/artifacts/m5-lightgbm/<cohort>/`. The fixed-origin input uses historical sales and prior recorded price information only, together with deterministic target-date calendar and horizon features. Both prediction counts match Phase 7.1 (1,680 and 8,400). The measured validation MAE is 1.774 on lightweight and 1.022 on diverse, with respective MA(28) reference MAEs of 1.585 and 1.045. See [Phase 7.2 performance and leakage checks](docs/DATA_SCIENCE.md#phase-72--lightgbm-direct-multi-horizon-forecasting) for formulas, full results, measured resource usage and the transparent mixed comparison. The final holdout remains sealed.
 
+### Compare direct and recursive LightGBM
+
+Phase 7.3 uses the same pinned ML environment and the two frozen development cohorts. Train one global one-day regression model per fold and recursively forecast all 28 dates from the original origin. The earlier baseline and direct experiment manifests must be present and byte-identical to the pinned references.
+
+```bash
+ml/.venv/bin/python -m ml.m5.recursive_evaluation --cohort lightweight
+ml/.venv/bin/python -m ml.m5.recursive_evaluation --cohort diverse
+ml/.venv/bin/python -m pytest ml/tests -q -W error::FutureWarning
+```
+
+Each experiment publishes three native models, predictions, six-model pooled/fold/series/horizon and seven-day horizon-group metrics, strategy comparisons, charts and a deterministic manifest under `ml/artifacts/m5-lightgbm-recursive/<cohort>/`. Repeating the commands validates identical deterministic outputs and refreshes the separate `execution.json` timing record. The CLI accepts `--bundle-dir`, `--baseline-dir`, `--direct-dir` and `--output-dir` for separate copies of the pinned inputs and experiment outputs. See [Phase 7.3](docs/DATA_SCIENCE.md#phase-73--direct-vs-recursive-multi-step-forecasting) for the measured comparison, feature contract and limitations. The final M5 evaluation holdout remains sealed.
+
+### Audit and compare the six forecast models
+
+Phase 7.4 validates the frozen Phase 7.1–7.3 prediction artifacts against the two normalized development cohorts and publishes independent rankings, all 15 paired comparisons, historical intermittency diagnostics and resource measurements. The lightweight run optionally includes a supplemental matched-origin, shared-feature recursive experiment using the original direct model as reference.
+
+```bash
+ml/.venv/bin/python -m ml.m5.model_comparison --cohort lightweight --matched
+ml/.venv/bin/python -m ml.m5.model_comparison --cohort diverse
+ml/.venv/bin/python -m pytest ml/tests -q -W error::FutureWarning
+```
+
+Read the private generated `report.md`, metric CSVs and comparison charts in `ml/artifacts/m5-model-comparison/lightweight-matched/` and `ml/artifacts/m5-model-comparison/diverse/`. The matched model has its own subdirectory and never overwrites an earlier experiment. Both bundles are deterministic apart from separately recorded resource measurements. See [Phase 7.4](docs/DATA_SCIENCE.md#phase-74--comprehensive-forecast-comparison-and-backtesting-audit) for measured rankings, fairness limitations and the Phase 7.5 handoff.
+
+### Run the bounded direct LightGBM hyperparameter search
+
+Phase 7.5 uses the original 100-series diverse development cohort, the frozen Phase 7.2 direct feature schema, three fixed folds and eight-day training-origin stride. The deterministic search starts with the original control and evaluates up to 18 candidates by pooled development MAE. It locks the selected configuration before evaluating the separate 20-series lightweight diagnostic.
+
+```bash
+ml/.venv/bin/python -m ml.m5.hyperparameter_search
+ml/.venv/bin/python -m pytest ml/tests -q -W error::FutureWarning
+```
+
+Rerun the same search command to resume. Completed trials are verified and reused without fitting again. Interrupted unpublished trials are retried, and failed trials retain explicit failure records. The default output is `ml/artifacts/m5-hyperparameter-search/direct-v1/`. For another explicitly separate experiment, use `--trials`, `--seed`, `--threads` and a new `--output-dir`; the existing output rejects changes to the experiment configuration or input fingerprints. Read `summary/report.md`, `summary/rankings.csv`, `summary/comparison_deltas.csv`, `selected.json`, the trial manifests and execution records. See [Phase 7.5](docs/DATA_SCIENCE.md#phase-75--lightgbm-hyperparameter-optimization-and-experiment-tracking) for measured results and selection limitations.
+
+### Audit and load the final development forecasting package
+
+Phase 7.6 retains MA(28) as the provisional simple-model champion and optimized direct LightGBM trial 13 as the leading research challenger. Verify all original experiments, fit the final development-only challenger through d_1913 and reproduce its versioned package.
+
+```bash
+ml/.venv/bin/python -m ml.m5.final_model --audit-only
+ml/.venv/bin/python -m ml.m5.final_model
+ml/.venv/bin/python -m pytest ml/tests -q -W error::FutureWarning
+```
+
+Read `ml/artifacts/m5-final/development-v1/selection_decision.md` and `model_card.md`. The package includes the native model, baseline configuration, complete evidence tables, manifest, input/output contracts and future holdout protocol. Its manifest SHA-256 is `9454342292561f929c13a7e06c239c80e5a9d237a59870c3ce5682156ca21164`. The final model's verification forecasts are unscored; the separate evaluation labels remain sealed.
+
+For an already-authorized local history JSON, run the offline research interface:
+
+```bash
+ml/.venv/bin/python -m ml.m5.final_inference --input /path/to/authorized-history.json
+ml/.venv/bin/python -m ml.m5.final_inference --input /path/to/authorized-history.json --strategy direct \
+  --manifest-sha256 9454342292561f929c13a7e06c239c80e5a9d237a59870c3ce5682156ca21164
+```
+
+The JSON contains series/item/store identifiers, optional category/department, forecast origin, calendar history length, and dated integer or null sales observations with optional decimal-string selling prices. See [Phase 7.6](docs/DATA_SCIENCE.md#phase-76--final-forecasting-model-selection-reproducible-artifacts-and-ml-audit) for the exact contract, missing-data/fallback behavior, measured resource costs, licensing constraints and Phase 8 authorization handoff. The artifact is for private M5 research and is separate from the operational API.
+
+### Record customer sales and check forecast readiness
+
+Sign in and open **Sales History** at `/dashboard/sales`. Choose an existing catalog product and a completed UTC date, record customer sales and explicitly attest complete coverage where appropriate. For CSV import, download the empty template, use the product IDs and base units shown by the selector, preview the rows and confirm the atomic commit. A correction appends a new revision. Explicit zeros are preserved and missing dates remain unknown. The readiness card evaluates the selected product's trailing 28 consecutive dates and distinguishes owner-attested coverage from legacy recorded verification. The authenticated MA(28) endpoint now serves eligible products on demand. See the [Phase 8.3 contract](docs/FORECASTING.md#phase-83--on-demand-customer-ma28).
+
+Phase 8.2 adds migration `0006_sales_ingestion`. To upgrade a local installation, update the API service with `docker compose up -d --no-deps --build api`, preserving the database volume. See [Forecasting foundation](docs/FORECASTING.md#phase-82--recording-and-import) for the exact CSV schema, private API, correction and retry semantics, coverage policy and isolated tests. The M5 research and operational customer domains remain separate.
+
+### View demand forecasts
+
+Open [Demand Forecasting](http://localhost:3000/dashboard/forecasts) after signing in. Choose an active product and a completed UTC date. The page displays real MA(28) expected sales and recent sales history when all 28 dates qualify. Otherwise it explains the coverage gaps and links to Sales History. No research model or sample data is needed. The dashboard requests a single history and forecast snapshot. After updating the API, run `docker compose up -d --no-deps --build api` before opening the new client. See [audit results and verification](docs/FORECASTING.md#phase-86--final-integration-audit).
+
+### Verify the research challenger
+
+Customer requests default to MA(28). An explicit `strategy=lightgbm` on the same forecast endpoint returns the [unavailable contract](docs/FORECASTING.md#phase-84--controlled-challenger) and a separate sales-readiness result. No configuration flag enables customer LightGBM inference.
+
+Only authorized M5 researchers with the existing Phase 7.6 development package, prepared development history and pinned ML environment should run this command from the repository root.
+
+```bash
+ENVIRONMENT=research STOCKPILOT_M5_RESEARCH=1 OMP_NUM_THREADS=2 ml/.venv/bin/python -m ml.m5.challenger
+```
+
+Keep these variables scoped to the command. The verifier performs two native loads and compares predictions with the saved development reference. It accepts no input paths, writes no predictions and needs no application credentials. See [feature compatibility and focused tests](docs/DATA_SCIENCE.md#phase-84--challenger-compatibility).
+
+### Check replenishment readiness
+
+The backend exposes `GET /api/v1/replenishment/readiness?product_id=<uuid>` for an authenticated owner. It reports evidence and blockers only. StockPilot does not yet track reservations or approved replenishment policies. See the [readiness contract and isolated verification commands](docs/REPLENISHMENT.md). No new credentials or migration are required.
+
 ## Tests and checks
 
 From the frontend directory, build before testing. The public suite starts the production server on 3100. The account suite starts a separate Next development server on 3101 and a test-only loopback Auth provider on 54321. It uses the installed Supabase clients and exercises cookies and code exchange without sending email.

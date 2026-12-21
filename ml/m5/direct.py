@@ -69,7 +69,7 @@ def read_origin_context(path, fold: FoldDefinition) -> pa.Table:
     return pq.read_table(path, columns=list(HISTORY_COLUMNS), filters=[("date", "<=", fold.origin)])
 
 
-def origin_anchors(group: pa.Table, dates: pd.DatetimeIndex) -> tuple[np.ndarray, np.ndarray]:
+def origin_anchors(group: pa.Table, dates: pd.DatetimeIndex, *, sales_columns: tuple[str, ...] = SALES_COLUMNS) -> tuple[np.ndarray, np.ndarray]:
     """Build historical windows ending on each origin, using Phase 6 causal formulas."""
     quantities = observed_history(group["units_sold"].to_numpy())
     units = pd.Series(pd.array(quantities, dtype="Int64"), index=dates)
@@ -80,14 +80,14 @@ def origin_anchors(group: pa.Table, dates: pd.DatetimeIndex) -> tuple[np.ndarray
     if (not np.array_equal(np.isnan(price), missing) or np.isinf(price).any()
             or np.any(price[~np.isnan(price)] < 0) or np.isinf(relative).any()):
         raise DatasetError("Invalid historical price or inconsistent missing-price indicator.")
-    anchors = np.column_stack((sales[list(SALES_COLUMNS)].to_numpy(dtype=np.float32, na_value=np.nan),
+    anchors = np.column_stack((sales[list(sales_columns)].to_numpy(dtype=np.float32, na_value=np.nan),
                                price, missing, relative)).astype(np.float32)
     if np.isinf(anchors).any():
         raise DatasetError("Origin features exceed their finite numeric representation.")
     return quantities, anchors
 
 
-def build_origin_context(history: pa.Table, fold: FoldDefinition) -> OriginContext:
+def build_origin_context(history: pa.Table, fold: FoldDefinition, *, sales_columns: tuple[str, ...] = SALES_COLUMNS) -> OriginContext:
     require_schema(history, HISTORY_SCHEMA, "Direct-model origin history")
     check_keys(history, fold)
     if fold.horizon != DEFAULT_HORIZON:
@@ -100,7 +100,7 @@ def build_origin_context(history: pa.Table, fold: FoldDefinition) -> OriginConte
         if any(value is None or group[name].to_pylist() != [value] * fold.origin_day
                for name, value in zip(CATEGORICAL_COLUMNS, identity, strict=True)):
             raise DatasetError("Static category identity differs within the origin history.")
-        quantities, anchors = origin_anchors(group, dates)
+        quantities, anchors = origin_anchors(group, dates, sales_columns=sales_columns)
         contexts.append(SeriesContext(identity, quantities, anchors))
     return OriginContext(fold, tuple(contexts), dates)
 
@@ -130,7 +130,7 @@ class CategoryEncoder:
 class TrainingExamples:
     matrix: np.ndarray
     labels: np.ndarray
-    origin_days: np.ndarray  # One 1-based day per complete 28-row supervised block.
+    origin_days: np.ndarray  # One 1-based day per supervised origin (28-row block for direct).
     series_indices: np.ndarray
     encoder: CategoryEncoder
     skipped_label_windows: int

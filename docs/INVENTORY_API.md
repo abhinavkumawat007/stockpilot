@@ -170,3 +170,25 @@ Stock coverage uses the known-balance count. Low-stock coverage uses the sum of 
 Each recent movement includes `id`, `product_id`, `product_name`, `sku`, `base_unit`, `movement_type`, `quantity_delta`, `occurred_at`, and nullable `transaction_reference`, `reason`, `purchase_receipt_id`, `purchase_receipt_reference` and `purchase_order_reference`. Movement types are `opened`, `received`, `shipped` and `adjusted`. Opening quantities are nonnegative. Ordinary receipts are positive, shipments negative and adjustments signed. Current product metadata is used for active and archived products. Receipt and order references resolve from the recorded receipt item link. Actor identifiers are omitted.
 
 Operational metrics represent a current database statement snapshot. Date-filtered historical reporting, comparative KPIs, demand estimation, forecasts, risk scores and replenishment recommendations require additional data. Shipments alone cannot establish customer sales or unconstrained demand.
+
+## Forecast readiness
+
+Phase 8.1 adds `GET /api/v1/forecasts/readiness?product_id=<uuid>&forecast_origin=2025-01-28`. The optional origin defaults to the last closed UTC business date. The authenticated read-only route resolves workspace ownership and returns private no-store readiness counts, coverage and reason codes. No inventory movements are converted into sales. Missing customer-sales observations return `insufficient_data`; a confirmed complete 28-day window can be ready. Product base-unit changes also return 409 once any daily-sales history exists. See [Forecasting foundation](FORECASTING.md#authenticated-read-only-api) for the exact domain and response contract.
+
+### Sales history and ingestion
+
+The private `/api/v1/sales` routes support paged effective observations, manual recording, bounded CSV preview/atomic commit, batch metadata and append-only corrections. Existing confirmed-session and write-origin protections extend to the same-origin inventory proxy. The existing readiness route reports eligible days and their user-attested or legacy recorded-verification breakdown. All input fields, routes, status codes and CSV validation rules are documented in [Forecasting](FORECASTING.md#phase-82--recording-and-import).
+
+### MA(28) forecast
+
+GET `/api/v1/forecasts` accepts product_id and optional completed UTC forecast_origin. The verified ES256 subject must own the product. It returns private readiness metadata plus a nullable forecast containing 28 expected daily quantities, base units and exact horizon total. The browser proxy supports the corresponding GET at `/api/inventory/forecasts`. See [response fields, precision, status codes and reproduction commands](FORECASTING.md#phase-83--on-demand-customer-ma28).
+
+The optional `strategy` defaults to `ma28`. An explicit `lightgbm` request returns [model unavailability and separate sales readiness](FORECASTING.md#phase-84--controlled-challenger) for an authorized product. No research predictions are served.
+
+### Phase 8.6 forecast snapshot
+
+GET `/api/v1/forecasts?product_id=<uuid>&forecast_origin=YYYY-MM-DD&include_history=true` adds ordered `history` entries with `business_date`, `units_sold` and `revision` only. Expect 28 rows when ready, an empty array for insufficient data and no history on the disabled challenger response. False or omitted preserves the original response. Boolean query spellings are lowercase. Duplicate forecast parameters return 422. The same-origin proxy and client validate the combined contract. See [audit and consistency semantics](FORECASTING.md#phase-86--final-integration-audit).
+
+### Phase 9.1 planning readiness
+
+Authenticated `GET /api/v1/replenishment/readiness?product_id=<uuid>` returns physical on-hand evidence, committed inbound, supplier terms, nested MA(28) eligibility and planning blockers. Requires ES256 owner identity. No workspace parameter, writes, order suggestions or probabilities. See [response fields, error codes and policies](REPLENISHMENT.md).

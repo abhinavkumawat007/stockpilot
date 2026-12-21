@@ -4,7 +4,7 @@ import { authOrigin, siteOrigin, testKey, testRecoverySecret } from "../auth/pro
 
 export default defineConfig({
   testDir: ".",
-  testMatch: ["inventory.spec.ts", "movements.spec.ts", "purchasing.spec.ts", "dashboard.spec.ts"],
+  testMatch: ["inventory.spec.ts", "movements.spec.ts", "purchasing.spec.ts", "dashboard.spec.ts", "sales.spec.ts", "forecasts.spec.ts"],
   workers: 1,
   timeout: 90_000,
   expect: { timeout: 12_000 },

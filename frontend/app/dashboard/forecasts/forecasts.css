@@ -1,0 +1,35 @@
+@reference "../../globals.css";
+
+.forecast-workspace { overflow-wrap: anywhere; }
+.forecast-line { display: flex; align-items: center; justify-content: space-between; gap: --spacing(3); flex-wrap: wrap; }
+.forecast-link { @apply text-description; color: var(--accent-text); font-weight: 600; min-height: 30px; width: fit-content; }
+.forecast-link:hover { text-decoration: underline; }
+.forecast-intro { display: grid; justify-items: center; text-align: center; gap: --spacing(4); padding: --spacing(10) --spacing(3); }
+.forecast-intro svg, .forecast-metrics > :first-child .metric { color: var(--accent-text); }
+.forecast-metrics, .forecast-detail { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: --spacing(3); }
+.forecast-detail { grid-template-columns: minmax(0, 1.65fr) minmax(0, 1fr); align-items: start; }
+.forecast-metrics .metric { min-width: 0; font-size: clamp(1.15rem, 2vw, 1.7rem); }
+.forecast-metrics svg { width: 18px; height: 18px; }
+.forecast-scroll { max-height: 380px; overflow: auto; min-width: 0; }
+.forecast-scroll table { @apply text-description; width: 100%; font-variant-numeric: tabular-nums; border-collapse: collapse; }
+.forecast-scroll :is(th, td) { text-align: left; border-bottom: 1px solid var(--border); padding: --spacing(2); white-space: nowrap; }
+.forecast-scroll thead th { position: sticky; top: 0; background: var(--elevated); color: var(--secondary); }
+.forecast-scroll :nth-child(3) { text-align: right; }
+.forecast-scroll tbody tr:hover { background: var(--accent-soft); }
+@media (width >= 740px) {
+  .forecast-controls { grid-template-columns: minmax(0, 3fr) minmax(176px, 1fr); }
+  .forecast-controls .sales-picker { grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); }
+  .forecast-controls .sales-picker > :nth-child(n+3) { grid-column: 1 / -1; }
+}
+@media (width >= 1100px) { .forecast-metrics { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+@media (width < 840px) { .forecast-detail { grid-template-columns: minmax(0, 1fr); } }
+@media (width < 480px) { .forecast-metrics .metric-icon { display: none; } }
+.forecast-scroll-hint { display: none; }
+@media (width < 580px) {
+  .forecast-scroll :is(th, td) { padding: 9px 4px; font-size: .75rem; }
+  .forecast-scroll-hint { display: block; }
+  .forecast-workspace > .dashboard-heading > div:first-child { flex-basis: 100%; }
+}
+@media (width < 360px) {
+  .dashboard-topbar:has(+ main .forecast-workspace) .breadcrumb { font-size: .75rem; }
+}

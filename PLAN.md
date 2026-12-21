@@ -327,6 +327,59 @@ Phase 5 implementation and isolated verification are closed. Real-account accept
 
 **Phase 7.2 is closed.** The first fixed-origin supervised LightGBM regression model has been trained, evaluated and reproducibly serialized on both frozen development cohorts. The mixed validation outcomes are recorded without final model selection. Recursive forecasting, hyperparameter optimization, final holdout scoring and production integration remain deferred.
 
+## Phase 7.3 — Direct vs recursive multi-step forecasting
+
+- [x] Implemented global one-step LightGBM training and isolated 28-day recursive feedback using the existing origin restrictions, causal Phase 6 sales statistics, training-only categories and frozen historical price snapshot. Preserved fractional values, zero/missing semantics and static identities. Adopted rolling minima/maxima for all three windows and documented the feature-set difference from direct forecasting.
+- [x] Trained 4,520 / 4,580 / 4,660 examples in the lightweight folds and 22,600 / 22,900 / 23,300 in the diverse folds. Generated 1,680 and 8,400 valid predictions respectively, with native reload equality and no negative values requiring clipping.
+- [x] Compared six methods on identical keys and labels using pooled/fold/series/horizon and seven-day horizon-group metrics. Recursive MAE/RMSE/WAPE/bias were 2.0817 / 3.4551 / 113.96% / +1.1399 for lightweight and 1.1903 / 2.0939 / 87.02% / +0.3831 for diverse. Recursive MAE exceeded direct by 17.36% and 16.48% respectively. Documented horizon deterioration and cohort limitations.
+- [x] Published separate ignored [lightweight](ml/artifacts/m5-lightgbm-recursive/lightweight/manifest.json) and [diverse](ml/artifacts/m5-lightgbm-recursive/diverse/manifest.json) native model, comparison, chart and provenance bundles. Both repeated byte-identically. Initial training/inference took 0.221 / 5.010 s and 0.616 / 24.545 s respectively, with 259.45 / 383.83 MiB peak process RSS.
+- [x] Passed all 136 ML tests, including six recursive regressions, dependency consistency and Git diff checks. Independently matched 82,560 labels, 1,073,280 lag/mean/min/max cells and all 10,080 scoring targets. Preserved 106 original files by metadata and 103 content fingerprints, with sealed evaluation sources and sample submission checked only by metadata. Verified exclusion of generated artifacts from Git. See [Phase 7.3](docs/DATA_SCIENCE.md#phase-73--direct-vs-recursive-multi-step-forecasting) for the measured results, limitations and reproduction commands.
+
+**Phase 7.3 is closed.** Both strategies and the four original baselines have reproducible development results. Final model selection, tuning, holdout scoring and application integration remain deferred.
+
+## Phase 7.4 — Comprehensive forecast model comparison and backtesting audit
+
+- [x] Verified frozen input and experiment fingerprints, cohort identities, exact fold/date/horizon keys and all 10,080 distinct cohort scoring targets per model against normalized development labels. Recomputed all earlier published metric tables without altering their outputs.
+- [x] Published six-model aggregate, fold, 28-step, seven-day horizon group, series, series-fold, store, category, department and origin-history intermittency comparisons. MA(28) led lightweight (MAE 1.5848), and direct LightGBM led diverse (MAE 1.0219). Documented ranking ties, undefined WAPE, sign-preserving bias and group sample counts.
+- [x] Evaluated all 15 paired model combinations with item-cluster descriptive intervals. Direct beat MA(28) on 12/20 and 55/100 individual series, while the pooled MAE change was +11.93% and −2.17%. Recorded uncertainty and cohort limitations.
+- [x] Ran a separate lightweight matched-origin and shared-feature recursive diagnostic using 13,540 next-day labels, the identical eligible origin set and fixed settings as the frozen direct model. Matched recursive MAE 2.0104 remained above direct 1.7738. Preserved both original strategies and documented distinct training objectives and runtime costs.
+- [x] Generated and repeated [lightweight](ml/artifacts/m5-model-comparison/lightweight-matched/report.md) and [diverse](ml/artifacts/m5-model-comparison/diverse/report.md) reports, plots, native matched models and checksum manifests. First runs took 12.628 s / 3.045 s and 332.23 / 341.91 MiB peak RSS. All 36 / 27 deterministic artifacts plus manifests reproduced byte-identically.
+- [x] Passed all 142 ML tests, six new comparison regressions, dependency consistency and Git diff checks. Verified 144 original source and earlier artifact metadata records and 141 content checksums; sealed evaluation files and sample submission checked by metadata only. All generated artifacts remain excluded. See [Phase 7.4 results](docs/DATA_SCIENCE.md#phase-74--comprehensive-forecast-comparison-and-backtesting-audit).
+
+**Phase 7.4 is closed.** MA(28), MA(7) and direct LightGBM are the primary benchmark/optimization candidates, with recursive a secondary diagnostic candidate. No final model has been selected and the final evaluation holdout remains sealed.
+
+## Phase 7.5 — LightGBM hyperparameter optimization and experiment tracking
+
+- [x] Implemented bounded deterministic 18-candidate direct LightGBM search with frozen control, validated parameter constraints, unchanged feature and fold protocols, pooled diverse MAE objective, local process isolation, atomic trial publication and compatible-source resumption.
+- [x] Completed 18 diverse trials (no failed/skipped trials initially), each with 8,400 predictions on the frozen labels. Control reproduced prior direct predictions exactly. Trial 13 (`trial-03548e5e8132220b`) achieved MAE/RMSE/WAPE/bias of 1.0128 / 1.8827 / 74.04% / −0.0248, a 0.89% MAE reduction versus frozen direct and 3.05% versus MA(28). Configuration and selected trial are recorded in the immutable search manifest.
+- [x] Locked trial 13 before the separate 1,680-prediction lightweight diagnostic. Its MAE was 1.7297 (2.48% below frozen direct, 9.14% above MA(28)). Documented fold/horizon/series results, dependence limitations, resource costs and the development selection bias.
+- [x] Published [search report](ml/artifacts/m5-hyperparameter-search/direct-v1/summary/report.md), models, forecasts, comparison charts, metrics and checksums. First execution took 287.864 seconds with maximum worker RSS 668.52 MiB (parent peak 260.53 MiB). Resume reused all 18 trials and diagnostic in 2.889 seconds with 213 deterministic fingerprints unchanged.
+- [x] Passed all 160 ML tests (18 new cases), dependency consistency, Git exclusion and diff checks. Verified 214 original research source/artifact metadata entries and 211 content fingerprints, with the sealed evaluation sources and sample submission checked only by metadata. See [Phase 7.5](docs/DATA_SCIENCE.md#phase-75--lightgbm-hyperparameter-optimization-and-experiment-tracking).
+
+**Phase 7.5 is closed.** Trial 13 is the selected development-search candidate. Final model selection, final holdout scoring and production deployment remain deferred.
+
+## Phase 7.6 — Final forecasting model selection, reproducible artifacts and ML audit
+
+- [x] Audited frozen development cohorts, all Phase 7 baseline/direct/recursive/model-comparison manifests, all 18 search trials and their diagnostic. Recomputed aligned metrics and locked selection. Published seven-model evidence across folds, horizons, series, stores, categories and intermittency groups.
+- [x] Retained MA(28) as provisional simple-model champion and optimized direct trial 13 as the ML challenger. Recorded the mixed cohort evidence, operational costs and selection bias without validation-optimized per-series switching.
+- [x] Fit one native final development model through d_1913 using the fixed configuration and all 652,400 eligible supervised samples (latest label d_1912 under original stride). Reload and the offline inference interface reproduced all 2,800 unscored forecasts.
+- [x] Published [final model package](ml/artifacts/m5-final/development-v1/manifest.json), selection decision, model card, baseline contract, feature/identity schema, complete evidence, checksum and future sealed-holdout protocol. Manifest SHA-256 `9454342292561f929c13a7e06c239c80e5a9d237a59870c3ce5682156ca21164`. All 23 deterministic files reproduced byte-identically. First run 11.510 seconds and 577.42 MiB peak process RSS.
+- [x] Implemented offline validated history input, origin-only native inference, explicit MA(28) fallback and insufficient-data states. Passed all 168 ML tests, eight new regressions, dependency consistency and Git exclusions. Verified 451 original source/artifact metadata records and 448 content fingerprints, with sealed evaluation sources and sample submission checked only by metadata.
+- [x] Documented [final decision, artifact contract and Phase 8 integration boundaries](docs/DATA_SCIENCE.md#phase-76--final-forecasting-model-selection-reproducible-artifacts-and-ml-audit).
+
+**Phase 7 is closed.** The final development package remains private research. The evaluation holdout is sealed, final production model selection and deployment are deferred, and Phase 8 has not begun.
+
+## Phase 8.1 — Real sales data foundation and forecast readiness
+
+- [x] Audited the existing workspace inventory/purchasing schema. Verified no customer-sales source existed; documented recorded sales, movements, receipts, purchase orders and unknown-versus-zero coverage boundaries.
+- [x] Added revision `0005_daily_sales` with append-only workspace/product/date revisions, exact quantities, UTC business dates, current product unit checks, completeness/provenance and verification metadata, idempotency constraints and safe empty-only downgrade. No backfilled or fabricated sales.
+- [x] Implemented private authenticated GET `/api/v1/forecasts/readiness` with a completed UTC origin, 28-day coverage contract, workspace/resource authorization, date-gap and invalid/unverified coverage reason codes, and no workspace provisioning or prediction generation. Existing products have honest insufficient-data responses until verified sales are imported.
+- [x] Passed all 90 backend tests on disposable PostgreSQL, including eight new readiness/security/migration cases. Existing Chromium inventory regression 6/6 passed; frontend ESLint (existing TanStack warning), strict TypeScript, production build and all 168 ML tests passed.
+- [x] Rebuilt the normal local API after isolated verification. Alembic head `0005_daily_sales`, no new upgrade operations, live health/readiness 200 and unauthenticated readiness 401. All 11 original business table counts and aggregate row fingerprints matched the pre-migration snapshot; the daily-sales table contains zero rows.
+- [x] Documented [customer forecasting architecture, API, missing-data semantics, migration and Phase 8.2 handoff](docs/FORECASTING.md). No research model deployment, frontend proxy changes, actual customer test records or holdout access.
+
+**Phase 8.1 is closed.** Verified customer-sales ingestion remains pending Phase 8.2. The isolated M5 research pipeline and sealed holdout remain separate from operational customer data.
+
 ## Later phases
 
 8. Forecasting integration
@@ -377,3 +430,63 @@ Application-side recovery is implemented and verified with the controlled provid
 - [x] Passed ESLint with the existing TanStack warning, strict TypeScript, production build, 99 Chromium frontend checks, 20 WebKit authentication/dashboard checks, 14 disposable inventory integration cases per engine, 82 backend PostgreSQL tests, all 130 ML tests and ML dependency consistency. Local services reported readiness at Alembic head `0004_purchasing`. Git diff checks passed.
 
 The security and tracking checks support a local commit containing the authentication upgrades and repository exclusion hardening. Live hosted Google consent, SMTP delivery and password-recovery template acceptance remain pending the authorized browser/inbox checks described in docs/AUTHENTICATION.md.
+
+## Phase 8.2 — Verified sales recording, CSV import and historical coverage
+
+- [x] Added authenticated manual recording, paged effective observations, revision history, explicit corrections and bounded CSV import preview/atomic confirmation. Product mapping uses workspace-owned UUIDs and exact base units; no stock movements become sales. User attestation is recorded separately from legacy verification and unverified provenance.
+- [x] Added additive revision `0006_sales_ingestion`, immutable accepted import batches and composite provenance links. Verified migration upgrade, legacy sales preservation, empty-ingestion rollback, populated-history downgrade guard, transaction rollback, concurrent replay and conflict handling.
+- [x] Added protected Sales History with responsive filtering, manual/correction dialogs, CSV template, row-level validation, explicit commit confirmation, private provenance and live readiness. Sales Analytics and Demand Forecasting remain planned.
+- [x] Verified all six readiness cases and correction invalidation with synthetic PostgreSQL fixtures; explicit zero and missing/unknown dates retain distinct meanings. The maximum 500-row fixture (57,683 bytes) measured 40.574 ms preview, 121.233 ms commit, 5.785 ms readiness and 127.90 MiB peak test-process RSS.
+- [x] Backend regression suite passed 99 tests; production frontend suite passed 45; local-provider authentication and component Chromium suite passed 54; full authenticated inventory/purchasing/dashboard/sales Chromium suite passed 16; focused WebKit sales suite passed two and navigation suite passed three. Production build, strict TypeScript and ESLint passed (existing TanStack warning).
+- [x] Rebuilt the normal local API only; healthy database/API, Alembic `0006_sales_ingestion (head)` with no schema drift, all 12 existing business table row counts and fingerprints matched, new import and sales tables remain empty. Live health/readiness 200 and unauthenticated private routes 401. No user workspace test writes or credential changes.
+- [x] Documented the precise [CSV, API, provenance, coverage, idempotency, limits, verification and Phase 8.3 handoff](docs/FORECASTING.md#phase-82--recording-and-import).
+- [ ] Live hosted-account sales recording/import acceptance requires authorized genuine sales and user verification; no external source has been independently verified.
+
+**Phase 8.2 implementation and isolated acceptance complete.** Live account acceptance remains pending. Phase 8.3 prediction generation is deferred.
+
+## Phase 8.3 — Secure MA(28) forecast API
+
+- [x] Implemented on-demand 28-day expected sales from 28 consecutive eligible completed UTC dates, including zero sales. Readiness and forecast share one workspace-authorized PostgreSQL statement snapshot of effective revisions. The API preserves fractional daily expectations and exact total units.
+- [x] Exposed the read-only ES256-authenticated GET through the existing same-origin session proxy and typed response guard. Insufficient history returns readiness reasons and a null forecast. No dependency, migration, model artifact or forecast persistence was added.
+- [x] Verified the full backend suite (104), the production frontend suite (45), local-provider authentication and component tests (54), Chromium inventory integrations (17), and focused WebKit sales/forecast checks (3). The isolated concurrency test committed a real CSV import and then a correction during separate reads. Each response agreed with its own snapshot.
+- [x] Measured 20 local synthetic requests at 0.617 ms median SQL execution, 3.760 ms median API latency, 3,779 bytes per measured response and 114.39 MiB peak test-process RSS. See [contracts and reproduction](docs/FORECASTING.md#phase-83--on-demand-customer-ma28).
+- [x] Rebuilt only the normal local API, verified health/readiness, secured OpenAPI operation and unauthenticated 401. Database head is 0006_sales_ingestion with no schema drift. Read-only counts showed one product and zero sales before and after.
+- [ ] Hosted-account acceptance remains pending. A read-only service check for the sole local product returned insufficient_data, 28 missing dates and a null forecast. A hosted owner session is still required to verify the full HTTP flow.
+
+Phase 8.3 implementation and isolated acceptance complete.
+
+## Phase 8.4 — Controlled LightGBM challenger
+
+- [x] Preserved default MA(28) response and calculation. Added a versioned engine boundary and explicit customer challenger rejection with separate readiness. Verified ES256 protection, tenant denial, private errors and same-origin response checks.
+- [x] Verified two independent native loads of frozen Trial 13 against 100 development series × 28 dates each. All saved reference values matched. No retraining, evaluation access or customer inference. Recorded [compatibility, deployment gates and research timings](docs/DATA_SCIENCE.md#phase-84--challenger-compatibility).
+- [x] Passed 106 PostgreSQL backend tests, 45 focused ML tests, 45 production and 54 local-provider frontend tests, and three sales/forecast cases in each of Chromium and WebKit. TypeScript and build passed. Lint has the existing TanStack warning. Checked local readiness, bearer denial, Alembic head and [MA(28) request costs](docs/FORECASTING.md#phase-84--controlled-challenger).
+- [ ] Hosted owner check pending. Customer LightGBM remains blocked by rights, feature compatibility and independent validation.
+
+Phase 8.4 implementation and isolated acceptance complete.
+
+## Phase 8.5 — Interactive demand forecasting dashboard
+
+- [x] Connected the protected `/dashboard/forecasts` page, sidebar and palette to the existing authenticated MA(28) endpoint and effective sales history. Added active product search, UTC origin validation, exact daily values, two accessible tables, provenance and explicit missing-history guidance.
+- [x] Verified 106 backend, 45 production frontend, 54 local-provider, 20 Chromium inventory-stack and six WebKit forecast and sales tests. Production build, strict TypeScript and diff checks passed. ESLint reported only the existing TanStack warning.
+- [x] Reviewed both themes and the 320–1440px layouts. Adjusted narrow-table spacing and the mobile header. Documented [measurements, reproduction and Phase 8.6 handoff](docs/FORECASTING.md#dashboard-verification).
+- [ ] Hosted owner and manual screen-reader acceptance remain open. No genuine sales were created or edited.
+
+Phase 8.5 implementation and isolated verification complete.
+
+## Phase 8.6 — Final forecasting audit
+
+- [x] Reproduced the separate-read correction race and replaced the dashboard's two requests with one owner-scoped statement snapshot. Preserved default response, MA(28), provenance, no-store handling and research restrictions.
+- [x] Verified import replay, readiness transition, corrections, zero and missing history, leap day, switching, accessibility and responsive behavior. Passed 280 automated cases across selected suites, build, TypeScript and diff checks. ESLint retains the TanStack warning.
+- [x] Checked unchanged normal database fingerprints, migration head and API readiness. Recorded [measurements, acceptance limits and Phase 9 inputs](docs/FORECASTING.md#phase-86--final-integration-audit).
+- [ ] Hosted owner session and manual screen-reader verification remain pending.
+
+Phase 8 implementation and isolated verification closed.
+
+## Phase 9.1 — Stock availability and replenishment readiness
+
+- [x] Added owner-scoped ES256 planning evidence with known versus unknown stock, reconciled open supply, supplier terms, MA(28) eligibility and independent blockers. No policy defaults or recommendations.
+- [x] Verified read-only repeatable snapshots across a concurrent receipt, replay, cancellation, missing inputs and tenant boundaries. Local median was 3.976 ms over 20 requests. Alembic remains at 0006_sales_ingestion with no drift.
+- [x] Passed 114 backend, 45 production frontend, 54 local-provider and 45 selected ML tests. TypeScript and build passed. ESLint has the existing TanStack warning.
+- [x] Recorded [contracts, limitations, reproduction and Phase 9.2 inputs](docs/REPLENISHMENT.md). Hosted owner and manual screen-reader checks remain pending from Phase 8.
+
+Phase 9.1 implementation and isolated verification complete. Phase 9.2 remains deferred.

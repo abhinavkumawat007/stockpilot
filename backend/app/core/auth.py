@@ -23,6 +23,14 @@ def unauthorized() -> HTTPException:
 def get_current_user(
     credentials: HTTPAuthorizationCredentials | None = Depends(bearer),
 ) -> UUID:
+    return verify_subject(credentials, ("ES256", "RS256"))
+
+
+def get_es256_user(credentials: HTTPAuthorizationCredentials | None = Depends(bearer)) -> UUID:
+    return verify_subject(credentials, ("ES256",))
+
+
+def verify_subject(credentials: HTTPAuthorizationCredentials | None, allowed_algorithms: tuple[str, ...]) -> UUID:
     """Verify Supabase identity. Workspace membership must be checked separately."""
     if credentials is None or credentials.scheme.lower() != "bearer":
         raise unauthorized()
@@ -35,7 +43,7 @@ def get_current_user(
     issuer = f"{settings.supabase_url}/auth/v1"
     try:
         header = jwt.get_unverified_header(token)
-        if header.get("alg") not in ("ES256", "RS256") or not isinstance(header.get("kid"), str):
+        if header.get("alg") not in allowed_algorithms or not isinstance(header.get("kid"), str):
             raise unauthorized()
         key = signing_keys(issuer).get_signing_key_from_jwt(token)
         if key.algorithm_name != header["alg"]:

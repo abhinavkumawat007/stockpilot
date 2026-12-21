@@ -1,0 +1,26 @@
+@reference "../../globals.css";
+
+.sales-note { @apply text-description text-secondary-foreground; overflow-wrap: anywhere; }
+.sales-overview { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: --spacing(4); }
+.sales-surface { display: grid; align-content: start; min-width: 0; gap: --spacing(3); padding: --spacing(4);
+  background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-panel); }
+.sales-picker, .sales-dialog-stack, .sales-preview, .sales-readiness { display: grid; min-width: 0; gap: --spacing(3); }
+.sales-dates { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: --spacing(3); }
+.sales-id { overflow-wrap: anywhere; }
+.sales-counts { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 110px), 1fr)); gap: --spacing(2); }
+.sales-counts div { min-width: 0; padding: --spacing(2); border: 1px solid var(--border); border-radius: var(--radius-control); background: var(--elevated); }
+.sales-counts dt { @apply text-caption text-secondary-foreground; }
+.sales-counts dd { @apply text-card-title; font-variant-numeric: tabular-nums; }
+.sales-attestation { display: grid; gap: --spacing(2); }
+.sales-dialog-stack { margin-top: --spacing(4); }
+.sales-import-dialog.dialog-content { width: min(850px, calc(100vw - 24px)); }
+.sales-preview h3 { @apply text-card-title; }
+.sales-preview-scroll { overflow: auto; max-height: 320px; border: 1px solid var(--border); border-radius: var(--radius-control); }
+.sales-preview-table { width: 100%; min-width: 640px; border-collapse: collapse; @apply text-description; }
+.sales-preview-table th, .sales-preview-table td { padding: --spacing(2); text-align: left; vertical-align: top; border-bottom: 1px solid var(--border); overflow-wrap: anywhere; }
+.sales-preview-table th { color: var(--secondary); background: var(--elevated); }
+.sales-preview-table td { max-width: 230px; }
+.sales-revision { border: 1px solid var(--border); border-radius: var(--radius-control); padding: --spacing(3); }
+.sales-revision summary { cursor: pointer; min-height: 28px; overflow-wrap: anywhere; }
+@media (width < 768px) { .sales-overview { grid-template-columns: minmax(0, 1fr); } }
+@media (width < 480px) { .sales-dates { grid-template-columns: minmax(0, 1fr); } }

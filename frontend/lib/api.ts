@@ -55,6 +55,14 @@ export async function apiRequest<T>(
 }
 
 const catalogErrors = new Set([
+  "Base unit cannot change after sales are recorded.", "Forecast origin must be a completed UTC business date.",
+  "This sales key was already used for a different observation.", "The product base unit changed. Reopen the sales form.",
+  "Sales already exist for this date. Submit a correction.", "Sales history changed. Reopen the correction.",
+  "CSV must contain valid UTF-8 text.", "CSV exceeds the 256 KiB limit.", "CSV exceeds the 500-row limit.",
+  "CSV columns must match the sales template.", "CSV structure is invalid.", "CSV must contain at least one data row.",
+  "Sales import not found.", "This import key was already used for a different CSV.",
+  "Import preview changed. Preview the CSV again.", "Resolve all invalid or conflicting CSV rows before importing.",
+  "Request is too large.", "Send JSON.",
   "A category with this name already exists.", "A product with this SKU already exists.",
   "Category is in use by a product.", "Base unit cannot change after inventory is recorded.",
   "Category not found.", "Product not found.",

@@ -193,7 +193,7 @@ def test_migration_round_trip_and_unrelated_record_preservation(migration):
     expected = {
         "workspaces", "categories", "products", "inventory_balances", "stock_movements",
         "suppliers", "supplier_products", "purchase_orders", "purchase_order_items",
-        "purchase_receipts", "purchase_receipt_items",
+        "purchase_receipts", "purchase_receipt_items", "daily_sales_observations", "sales_imports",
     }
     assert set(inspect(connection).get_table_names()) == expected | {"alembic_version", "baseline_probe"}
     assert connection.scalar(text("SELECT id FROM baseline_probe")) == 7
@@ -204,7 +204,7 @@ def test_migration_round_trip_and_unrelated_record_preservation(migration):
     assert set(inspect(connection).get_table_names()) == {"alembic_version"}
     assert connection.scalar(text("SELECT to_regprocedure('inventory_set_updated_at()')")) is None
     command.upgrade(config, "head")
-    assert connection.scalar(text("SELECT version_num FROM alembic_version")) == "0004_purchasing"
+    assert connection.scalar(text("SELECT version_num FROM alembic_version")) == "0006_sales_ingestion"
     command.check(config)
 
 
@@ -265,6 +265,7 @@ def test_purchasing_migration_preserves_posted_stock_and_guards_downgrade(migrat
         else:
             command.upgrade(config, revision)
         assert connection.scalar(text("SELECT on_hand_after FROM stock_movements WHERE id = :id"), {"id": movement_id}) == 9
+    command.upgrade(config, "head")
     command.check(config)
     connection.execute(text("INSERT INTO suppliers (workspace_id, name) VALUES (:workspace, 'Preserved vendor')"),
                        {"workspace": workspace})

@@ -53,12 +53,13 @@ type Series = "actual" | "predicted" | "interval";
 export function ForecastChart({ data, summary, valueLabel, reporting }: ChartDescription & {
   data: readonly ForecastPoint[];
   /** Use the host's historical range and expose plot visibility controls. */
-  reporting?: { historyLabel: string; forecastLabel: string; forecastStart?: number };
+  reporting?: { historyLabel: string; forecastLabel: string; unitAxis?: boolean; forecastStart?: number };
 }) {
   const [recent, setRecent] = useState(false);
   const [hidden, setHidden] = useState<ReadonlySet<Series>>(() => new Set());
   const historyLabel = reporting?.historyLabel ?? "History";
   const forecastLabel = reporting?.forecastLabel ?? "Forecast";
+  const unitAxis = reporting?.unitAxis;
   const start = reporting?.forecastStart;
   const ordered = useMemo(() => data
     .filter(({ timestamp }) => Number.isFinite(new Date(timestamp).getTime()))
@@ -83,14 +84,14 @@ export function ForecastChart({ data, summary, valueLabel, reporting }: ChartDes
   }
 
   function cell(value: number | null | undefined) {
-    return reporting && value === undefined ? "Outside period" : chartNumber(value);
+    return reporting && value === undefined ? "Outside period" : unitAxis && finite(value) ? String(value) : chartNumber(value);
   }
 
   const options = useCallback((theme: ChartTheme, compact: boolean): ChartOption => {
     const axis = categoryAxis(theme, visible.map(({ timestamp }) => String(timestamp)), compact ? 48 : 72);
     const [history, forecast] = forecastLines(visible, theme);
     return {
-      grid: { left: 48, right: 24, top: 20, bottom: 36 },
+      grid: { left: 48, right: 24, top: unitAxis ? 38 : 20, bottom: 36 },
       xAxis: { ...axis,
         boundaryGap: false,
         splitLine: cutoff >= 0 ? {
@@ -105,7 +106,9 @@ export function ForecastChart({ data, summary, valueLabel, reporting }: ChartDes
           formatter: (value: string) => chartDate(Number(value), true),
         },
       },
-      yAxis: valueAxis(theme),
+      yAxis: unitAxis ? { ...valueAxis(theme), name: "Units sold", nameLocation: "end",
+        nameTextStyle: { color: theme.label, align: "left", padding: [0, 0, 0, -38] },
+        axisLabel: { ...valueAxis(theme).axisLabel, formatter: (v: number) => Intl.NumberFormat("en", { notation: "compact" }).format(v) } } : valueAxis(theme),
       tooltip: {
         trigger: "axis",
         formatter: (params) => {
@@ -117,7 +120,7 @@ export function ForecastChart({ data, summary, valueLabel, reporting }: ChartDes
             ...(historyColumn && !hidden.has("actual") && (cutoff < 0 || point.actual !== undefined)
               ? [[historyLabel, chartNumber(point.actual)] as const] : []),
             ...(forecastColumn && !hidden.has("predicted") && (cutoff < 0 || point.predicted !== undefined)
-              ? [[forecastLabel, chartNumber(point.predicted)] as const] : []),
+              ? [[forecastLabel, unitAxis && finite(point.predicted) ? String(point.predicted) : chartNumber(point.predicted)] as const] : []),
             ...(bounds ? [["Interval", bounds.map(chartNumber).join(" to ")] as const] : []),
           ]);
         },
@@ -128,7 +131,7 @@ export function ForecastChart({ data, summary, valueLabel, reporting }: ChartDes
         ...(forecastColumn && !hidden.has("predicted") ? [forecast] : []),
       ],
     };
-  }, [visible, showInterval, cutoff, hidden, historyColumn, forecastColumn, historyLabel, forecastLabel]);
+  }, [unitAxis, visible, showInterval, cutoff, hidden, historyColumn, forecastColumn, historyLabel, forecastLabel]);
 
   if (!ordered.some((point) => finite(point.actual) || finite(point.predicted))) return <EmptyState />;
 

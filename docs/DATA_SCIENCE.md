@@ -1119,3 +1119,648 @@ All **130 ML tests passed**, including 123 pre-existing regressions and seven ne
 Independent actual-data checks matched all 379,120 lightweight and 1,895,600 diverse supervised training labels to origin/horizon-indexed history. They matched 6,824,160 lightweight and 34,120,800 diverse origin-derived sales/price feature cells to direct dated-window calculations, checked all training-origin/horizon boundaries, and verified 1,671,300 lightweight plus 8,356,500 diverse existing Phase 6 sales-feature cells against the shared one-step helper after refactoring. For every actual fold, constructing the prediction matrix from the original filtered history and a physically truncated origin-only Parquet copy yielded identical matrices. Reloading all six published native models reproduced the 10,080 LightGBM validation predictions exactly. Original prepared development scoring targets and all metric-table rows matched independent calculations. The earlier baseline files and fingerprints were unchanged. Before and after the diverse and repeat experiment runs, metadata for all 73 original source and earlier-artifact files matched, including the Phase 7.1 experiments; 71 content fingerprints matched, with the two sealed evaluation sources checked by metadata only. Git exclusion, dependency consistency and diff checks passed. Existing PyArrow macOS sandbox hardware-information warnings remain, without affecting the completed checks.
 
 The two cohorts show differing measured benefits from the same direct approach. Historical price availability remains observational and future schedules require explicit origin-time provenance. The direct model estimates expected fulfilled daily unit sales, without establishing unconstrained demand or stock availability. The category vocabularies are cohort-specific; prediction for new goods or stores requires explicit evaluation. Feature importance is a training diagnostic. The fixed stride, configuration, feature list and measured validation results are now recorded for future experiments. Phase 7.3 can build on the same frozen cohort and scoring contract, compare genuine subsequent predictions against the immutable baseline and direct-model metrics, and justify any different strategy or preprocessing using training-contained information. Final model selection, recursive forecasts, hyperparameter tuning, holdout evaluation, production inference and inventory integration remain outside Phase 7.2.
+
+
+## Phase 7.3 — Direct vs recursive multi-step forecasting
+
+The recursive experiment fits the same fixed LightGBM 4.7.0 CPU regression configuration as Phase 7.2 (seed 42, two threads, 120 rounds, eight-day training-origin stride, no validation-window early stopping). It trains one global one-step model per cohort and fold. At each origin, all series are forecast one calendar day ahead, their own clipped nonnegative fractional expectations are appended to their private histories, and the process repeats for all 28 days. The direct model uses one fixed history snapshot with different horizon and target-date features. The recursive model repeatedly recalculates its history-dependent inputs, so errors can influence later steps.
+
+### Information availability and feature alignment
+
+- For each series, the first candidate training origin is day 28. A one-step example has origin `o` and an observed target at `o+1` no later than the outer training cutoff. Missing next-day labels are skipped. Training windows therefore use more eligible origin dates than the direct model's complete 28-day blocks.
+- The ordered 34-feature schema includes five static identifiers (series, item, store, category, department), 21 causal sales statistics, three price features and five deterministic target-date fields. Native categorical vocabularies are fitted only from eligible training identities. Unknown categories use code -1. The recursive model retains the direct model's historical features and adds rolling minima and maxima for 7, 14 and 28 days, while dropping the direct horizon feature. This comparison measures the combined strategy and feature-set choice under the same cohorts, fixed parameters and scoring dates. A later controlled ablation would be needed to isolate the effect of the strategy alone.
+- Sales lags 1/7/14/28, rolling means 7/14/28, rolling sample standard deviations 7/28, minima and maxima 7/14/28, zero ratios 7/28, historical recorded-day count, historical zero ratio, days since the most recent positive value and nonzero mean use the shared Phase 6 formulas. The first forecast uses the very same historical origin anchors as training. Later steps apply those formulas to the growing dated series, allowing fractional extrema. Complete rolling windows are required. Missing history stays unknown, expanding ratios exclude missing quantities, and days-since-positive is measured from the last history date. Fractional feedback greater than zero counts as positive, exact zero counts as zero, and each generated value counts as a known buffer day. These later statistics describe model feedback, with weaker information than actual realized sales.
+- Prior selling price, its missing indicator and the historical relative price change are frozen at the original origin row (using observed prices strictly before the origin). This deliberately stale snapshot is reused at each recursive step. No target-date realized price, future event/SNAP schedule, precomputed validation lag or realized validation quantity is used. The next date supplies weekday, day of month, month, ISO week and weekend flag.
+- The reader projects only historical columns through the fold's origin; exact schema, order, series membership and daily coverage are checked. A copy of each series' original history is used for feedback. Each complete forecast and a native model reload must agree before any scoring labels for that fold are decoded. Frozen earlier predictions are decoded only after the three recursive forecasts have completed. The final evaluation sources remain sealed.
+
+### Actual development benchmark
+
+The three frozen origins are 2016-01-31 (d_1829), 2016-02-28 (d_1857) and 2016-03-27 (d_1885). All six methods use identical keys and labels, with 1,680 lightweight and 8,400 diverse predictions per method. All scoring targets are observed. MAE, RMSE and signed bias are in daily units; WAPE is pooled absolute error divided by total observed units. Positive bias denotes overprediction. All four existing metric tables were recomputed and matched against both immutable prior references.
+
+**Lightweight cohort**
+
+| Method | MAE | RMSE | WAPE | Bias |
+|---|---:|---:|---:|---:|
+| Naïve | 2.2518 | 4.1126 | 123.26% | +0.7732 |
+| Seasonal naïve (7) | 1.9601 | 3.9774 | 107.30% | +0.2351 |
+| MA(7) | 1.7281 | 3.3001 | 94.60% | +0.2351 |
+| MA(28) | 1.5848 | 2.7782 | 86.75% | +0.0964 |
+| Direct LightGBM | 1.7738 | 3.0843 | 97.10% | +0.3017 |
+| Recursive LightGBM | 2.0817 | 3.4551 | 113.96% | +1.1399 |
+
+**Diverse cohort**
+
+| Method | MAE | RMSE | WAPE | Bias |
+|---|---:|---:|---:|---:|
+| Naïve | 1.3288 | 3.0088 | 97.15% | +0.2421 |
+| Seasonal naïve (7) | 1.2464 | 2.6231 | 91.12% | -0.0188 |
+| MA(7) | 1.0824 | 2.2158 | 79.13% | -0.0188 |
+| MA(28) | 1.0446 | 2.0186 | 76.37% | -0.0182 |
+| Direct LightGBM | 1.0219 | 1.9050 | 74.71% | -0.0307 |
+| Recursive LightGBM | 1.1903 | 2.0939 | 87.02% | +0.3831 |
+
+MA(28) retains the lowest lightweight MAE and RMSE. Direct LightGBM retains the lowest diverse MAE and RMSE. Recursive MAE increases by 17.36% on lightweight and 16.48% on diverse relative to direct. It achieves lower per-series MAE on 2/20 lightweight and 6/100 diverse series, with no ties. The direction and magnitude of the recursive bias suggest positive feedback during the rollout. The smaller cohort is a limited set of food series from one store, while the larger diagnostic cohort broadens representation across the three categories and ten stores. Neither cohort establishes general performance over the M5 population.
+
+### Error behavior across the horizon
+
+Each cell is computed by pooling the underlying observations within the seven-day block. The complete six-model group, fold, series and individual horizon results are preserved in the experiment CSV files.
+
+| Cohort | Days | Direct MAE | Recursive MAE | Direct RMSE | Recursive RMSE | Direct WAPE | Recursive WAPE | Direct bias | Recursive bias |
+|---|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| lightweight | 1-7 | 1.6910 | 1.6497 | 2.7647 | 2.6007 | 95.59% | 93.25% | +0.3475 | +0.6898 |
+| lightweight | 8-14 | 1.8572 | 2.1036 | 3.3191 | 3.5777 | 98.49% | 111.55% | +0.2378 | +1.0183 |
+| lightweight | 15-21 | 1.6944 | 2.1755 | 2.8152 | 3.4886 | 105.12% | 134.96% | +0.5188 | +1.5341 |
+| lightweight | 22-28 | 1.8524 | 2.3983 | 3.3861 | 4.0021 | 90.78% | 117.54% | +0.1026 | +1.3175 |
+| diverse | 1-7 | 0.9997 | 1.0830 | 1.9509 | 2.0184 | 73.15% | 79.24% | -0.0186 | +0.1460 |
+| diverse | 8-14 | 1.0349 | 1.1807 | 1.7966 | 1.9520 | 74.94% | 85.50% | -0.0197 | +0.3637 |
+| diverse | 15-21 | 1.0357 | 1.2635 | 1.9511 | 2.2508 | 77.16% | 94.12% | -0.0085 | +0.4710 |
+| diverse | 22-28 | 1.0174 | 1.2342 | 1.9169 | 2.1417 | 73.65% | 89.34% | -0.0759 | +0.5516 |
+
+
+Lightweight recursive MAE starts slightly below direct in days 1–7, then increases from 1.6497 to 2.3983. The gap widens from −0.0414 to +0.5459 units/day. Diverse recursive MAE rises from 1.0830 to 1.2635 in days 15–21 and eases to 1.2342 in days 22–28, while bias rises across all four groups. These measurements are consistent with compounding errors, with a nonmonotonic trajectory on diverse. Expected-value feedback replaces intermittent realized zeros and spikes with smooth fractional values, which can change the distribution of later input features. Changing scoring-date sales patterns, the extra extrema features and the different number of supervised examples also affect the observed gaps.
+
+| Cohort | Fold | Direct MAE | Recursive MAE | Direct RMSE | Recursive RMSE | Direct WAPE | Recursive WAPE | Direct bias | Recursive bias |
+|---|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| lightweight | fold_1 | 1.8816 | 2.5254 | 3.2382 | 4.3045 | 103.81% | 139.33% | +0.2066 | +1.4142 |
+| lightweight | fold_2 | 1.8049 | 1.8104 | 3.2075 | 2.8407 | 92.82% | 93.10% | +0.2341 | +0.7971 |
+| lightweight | fold_3 | 1.6347 | 1.9094 | 2.7863 | 3.0355 | 94.87% | 110.81% | +0.4644 | +1.2085 |
+| diverse | fold_1 | 1.0132 | 1.1870 | 1.9443 | 2.0675 | 75.61% | 88.58% | -0.0258 | +0.3929 |
+| diverse | fold_2 | 1.0179 | 1.1351 | 1.8991 | 1.8755 | 72.04% | 80.34% | -0.0912 | +0.2757 |
+| diverse | fold_3 | 1.0347 | 1.2488 | 1.8708 | 2.3153 | 76.60% | 92.46% | +0.0250 | +0.4806 |
+
+
+The recursive RMSE is lower in fold 2 for both cohorts, although its MAE is higher in every fold. Each cohort's per-series table includes all series, including all-zero scoring histories where WAPE is undefined. The chart selection retains the baseline rule based on first-fold history zero proportions, with the least and most zero-heavy series plotted for all three folds. The additional figures compare pooled MAE and RMSE, individual step error trajectories and all series' MAE differences in identifier order.
+
+### Reproduce and inspect the experiments
+
+From the repository root with the existing pinned ML environment and frozen Phase 6.6, 7.1 and 7.2 outputs available, run:
+
+```bash
+ml/.venv/bin/python -m ml.m5.recursive_evaluation --cohort lightweight
+ml/.venv/bin/python -m ml.m5.recursive_evaluation --cohort diverse
+ml/.venv/bin/python -m pytest ml/tests -q -W error::FutureWarning
+ml/.venv/bin/python -m pip check
+```
+
+Each ignored `ml/artifacts/m5-lightgbm-recursive/<cohort>/` contains `fold_1.txt` through `fold_3.txt`, native tree importance, `predictions.parquet`, `aggregate_metrics.csv`, `fold_metrics.csv`, `series_metrics.csv`, `horizon_metrics.csv`, `horizon_group_metrics.csv` and `strategy_comparison.csv`. Charts are `strategy-errors.png`, `horizon-mae.png`, `horizon-rmse.png`, `series-mae-difference.png`, `least-zero-heavy.png` and `most-zero-heavy.png`. The manifest binds both earlier experiment hashes, the frozen input fingerprints, fold identifiers, label cutoffs, fitted category vocabularies, configuration, ordered feature contract and artifact SHA-256 checksums. The separate execution file records measured build, training and rollout timings and process peak RSS. The runner rejects output directories overlapping the frozen references or input data. Repeated commands confirm deterministic bytes and refresh variable telemetry.
+
+### Resource measurements and verification
+
+Both runs used the pinned macOS ARM64 ML environment with no dependency changes. Timings below are sums over the three folds except for total wall time and process peak RSS. Rollout time includes feature recalculation and native prediction for each of the 28 steps. Total wall time also includes lineage verification, building training examples, native serialization and reload rollouts, scoring and rendering. Resource measurements are local and vary between runs.
+
+| Measurement | Lightweight first | Lightweight repeat | Diverse first | Diverse repeat |
+|---|---:|---:|---:|---:|
+| Training examples (fold 1/2/3) | 4,520 / 4,580 / 4,660 | same | 22,600 / 22,900 / 23,300 | same |
+| Total training examples | 13,760 | 13,760 | 68,800 | 68,800 |
+| Training time (s) | 0.221 | 0.211 | 0.616 | 0.608 |
+| Inference time (s) | 5.010 | 4.974 | 24.545 | 25.389 |
+| Total wall time (s) | 11.634 | 11.371 | 53.531 | 54.733 |
+| Peak process RSS (MiB) | 259.45 | 258.59 | 383.83 | 387.39 |
+| Three native model files (bytes) | 454,333 | 454,333 | 634,031 | 634,031 |
+| Predictions Parquet (bytes) | 18,355 | 18,355 | 67,186 | 67,186 |
+| Deterministic output including manifest (bytes) | 1,445,293 | 1,445,293 | 1,875,459 | 1,875,459 |
+
+Including variable execution telemetry, repeat directories contained 1,446,217 and 1,876,378 bytes respectively. All six native models reloaded with identical predictions. Each cohort reproduced all 17 deterministic artifacts and its manifest byte-for-byte. Zero negative predictions required clipping on either actual cohort. The latest training label days were d_1829, d_1853 and d_1885, inside the respective fold cutoffs. Recursive training used substantially fewer examples and lower peak RSS than the Phase 7.2 direct run. Recursive inference took substantially longer because the implementation deliberately reuses the validated full-history pandas feature formulas for each successive day. The code batches all series into one LightGBM prediction call per day, with linear-sized independent histories. Larger cohorts may justify a separately tested incremental statistics implementation.
+
+The full suite passed with 136 tests (six new recursive regressions) in 11.33 seconds using FutureWarning as error. Tests exercised all 28 steps, fractional extrema, intermittent/missing/all-zero history, unseen categories, cutoff and label alignment, future sales/price/calendar perturbation, physically truncated history, prior-prediction feedback, guarded holdout access, native reload, deterministic output and original metric consistency. Additional actual-data checks verified 82,560 training labels against historical quantities, 1,073,280 lag/mean/min/max feature cells against independent dated-window calculations, 10,080 scored quantities against the frozen prepared development data and every published deterministic artifact checksum. Metadata for all 106 original source, report and earlier experiment files remained unchanged. Content fingerprints were checked for 103 of these, with the sealed raw evaluation CSV, prepared holdout Parquet and sample submission checked only by file metadata. Git exclusions and dependency consistency passed. PyArrow reported the existing sandbox-restricted macOS hardware-information warnings during execution; pip reported the existing inaccessible cache directory. Both experiments and dependency verification completed successfully.
+
+### Limitations and Phase 7.4 handoff
+
+The models forecast observed sales. Selling prices are observational and are distinct from inventory costs, while zero sales cannot establish a stockout. Neither cohort proves population-wide model superiority. Both strategies use fixed settings and small development cohorts. The recursive model's predicted history alters the distribution of its later features, and frozen prices may be stale. The measured direct/recursive difference also includes unequal training example counts and the six additional extrema features. The next model-comparison phase can use the six-model score tables, consistent forecast keys, horizon and series breakdowns, and resource costs to specify a selection protocol before opening the final holdout. Compare the simple MA(28) benchmark as well as the fitted models and consider performance across origins and intermittent series. Any new tuning or feature ablation must use chronological training-contained validation. Final model selection, hyperparameter tuning, final holdout evaluation, production integration and inventory recommendations remain deferred.
+
+## Phase 7.4 — Comprehensive forecast comparison and backtesting audit
+
+The comparison reuses all six frozen methods, model version 1, on the original three development origins (2016-01-31, 2016-02-28 and 2016-03-27). No frozen model was retrained or overwritten. Each model has 1,680 lightweight or 8,400 diverse scoring targets, with exact series identifiers, dates, horizon steps, fold origins and observed sales. The runner verifies pinned pipeline and experiment manifests, every deterministic input artifact checksum, cohort selection and fold configuration. It reads separate normalized development labels for each scoring window and validates each model against those labels. It recomputes all previously saved aggregate/fold/series/horizon tables, including the Phase 7.3 horizon groups, before producing diagnostics. Cohorts remain entirely separate, including in paired intervals.
+
+### Rankings
+
+MAE and RMSE are in daily units. WAPE is the pooled absolute error divided by total actual units, shown as a percentage. Bias is prediction minus actual, with positive values denoting overprediction. MAE, RMSE and WAPE receive independent ascending ranks (minimum rank for ties). WAPE has the same ordering as MAE within a common nonzero-total scoring group. Zero-total groups retain absolute errors and have undefined WAPE. Signed bias is retained without a numeric rank.
+
+| Cohort | Method | MAE rank | RMSE rank | MAE | RMSE | WAPE | Bias |
+|---|---|---:|---:|---:|---:|---:|---:|
+| lightweight | MA(28) | 1 | 1 | 1.5848 | 2.7782 | 86.75% | +0.0964 |
+| lightweight | MA(7) | 2 | 3 | 1.7281 | 3.3001 | 94.60% | +0.2351 |
+| lightweight | Direct | 3 | 2 | 1.7738 | 3.0843 | 97.10% | +0.3017 |
+| lightweight | Seasonal naïve | 4 | 5 | 1.9601 | 3.9774 | 107.30% | +0.2351 |
+| lightweight | Recursive | 5 | 4 | 2.0817 | 3.4551 | 113.96% | +1.1399 |
+| lightweight | Naïve | 6 | 6 | 2.2518 | 4.1126 | 123.26% | +0.7732 |
+| diverse | Direct | 1 | 1 | 1.0219 | 1.9050 | 74.71% | -0.0307 |
+| diverse | MA(28) | 2 | 2 | 1.0446 | 2.0186 | 76.37% | -0.0182 |
+| diverse | MA(7) | 3 | 4 | 1.0824 | 2.2158 | 79.13% | -0.0188 |
+| diverse | Recursive | 4 | 3 | 1.1903 | 2.0939 | 87.02% | +0.3831 |
+| diverse | Seasonal naïve | 5 | 5 | 1.2464 | 2.6231 | 91.12% | -0.0188 |
+| diverse | Naïve | 6 | 6 | 1.3288 | 3.0088 | 97.15% | +0.2421 |
+
+
+| Cohort | Origin | MAE ranking (ascending) | Lowest MAE |
+|---|---|---|---:|
+| lightweight | 2016-01-31 | MA(28) → Direct → MA(7) → Seasonal naïve → Recursive → Naïve | 1.8307 |
+| lightweight | 2016-02-28 | MA(7) → MA(28) → Seasonal naïve → Direct → Recursive → Naïve | 1.4819 |
+| lightweight | 2016-03-27 | MA(28) → MA(7) → Direct → Seasonal naïve → Naïve → Recursive | 1.3761 |
+| diverse | 2016-01-31 | Direct → MA(28) → MA(7) → Recursive → Seasonal naïve → Naïve | 1.0132 |
+| diverse | 2016-02-28 | Direct → MA(28) → MA(7) → Recursive → Naïve → Seasonal naïve | 1.0179 |
+| diverse | 2016-03-27 | Direct → MA(28) → MA(7) → Recursive → Seasonal naïve → Naïve | 1.0347 |
+
+
+MA(28) wins lightweight folds 1 and 3, with MA(7) winning fold 2. Direct wins all three diverse folds on MAE, but its fold 1 margin over MA(28) is only 0.00018 units/day. The diverse pooled direct MAE reduction is 2.17% relative to MA(28). The lightweight direct MAE is 11.93% higher. The complete rank tables include all six models' MAE, RMSE, WAPE and bias for all folds.
+
+### Horizon-wise results
+
+The four seven-day groups pool underlying forecast/target pairs. Individual steps 1–28 are also retained with all four measures.
+
+| Cohort | Days | Naïve MAE | Seasonal naïve | MA(7) | MA(28) | Direct | Recursive |
+|---|---|---:|---:|---:|---:|---:|---:|
+| lightweight | 1-7 | 1.9452 | 1.8738 | 1.4963 | 1.5499 | 1.6910 | 1.6497 |
+| lightweight | 8-14 | 2.3048 | 2.1524 | 1.8293 | 1.6380 | 1.8572 | 2.1036 |
+| lightweight | 15-21 | 2.3500 | 1.8119 | 1.7167 | 1.4953 | 1.6944 | 2.1755 |
+| lightweight | 22-28 | 2.4071 | 2.0024 | 1.8704 | 1.6559 | 1.8524 | 2.3983 |
+| diverse | 1-7 | 1.2871 | 1.2214 | 1.0629 | 1.0337 | 0.9997 | 1.0830 |
+| diverse | 8-14 | 1.3433 | 1.2681 | 1.0673 | 1.0277 | 1.0349 | 1.1807 |
+| diverse | 15-21 | 1.3533 | 1.2486 | 1.1152 | 1.0564 | 1.0357 | 1.2635 |
+| diverse | 22-28 | 1.3314 | 1.2476 | 1.0844 | 1.0606 | 1.0174 | 1.2342 |
+
+
+MA(28) is relatively stable across these groups (lightweight 1.4953–1.6559, diverse 1.0277–1.0606). MA(7) wins lightweight days 1–7, MA(28) wins the remaining three groups. Direct leads three diverse groups, with MA(28) ahead in days 8–14. Recursive lightweight MAE increases from 1.6497 to 2.3983 and diverse MAE rises through days 15–21 before easing to 1.2342. The direct model's error varies by horizon without the same sustained increase in bias. Recursive diverse bias rises from +0.1460 to +0.5516, while direct bias remains within −0.0759 to −0.0085. Feedback, forecast-target distributions and differences in training design may all contribute to these patterns.
+
+### Series-level and paired diagnostics
+
+For every series the comparison reports all model metrics and ranks, all three individual fold errors, the count of folds with positive or negative bias, and a high-error flag for MAE at or above the model's own series 90th percentile. All 15 model pairs have aggregate, per-fold and per-series error differences. Candidate minus reference MAE below zero favors the candidate. Relative change divides by the reference MAE where positive. A per-series absolute delta within 1e-12 counts as a tie. The per-target signed difference in absolute errors is also summarized by quantiles.
+
+| Cohort | Candidate vs reference | MAE difference | Relative change | Series W/L/T | Descriptive 95% interval |
+|---|---|---:|---:|---:|---:|
+| lightweight | Direct vs MA(28) | +0.1890 | +11.93% | 12/8/0 | [-0.0965, +0.7003] |
+| lightweight | Recursive vs MA(28) | +0.4970 | +31.36% | 1/19/0 | [+0.1374, +0.9418] |
+| lightweight | Recursive vs Direct | +0.3080 | +17.36% | 2/18/0 | [+0.0289, +0.6302] |
+| diverse | Direct vs MA(28) | -0.0227 | -2.17% | 55/45/0 | [-0.0540, +0.0027] |
+| diverse | Recursive vs MA(28) | +0.1457 | +13.95% | 14/86/0 | [+0.0985, +0.1955] |
+| diverse | Recursive vs Direct | +0.1684 | +16.48% | 6/94/0 | [+0.1166, +0.2238] |
+
+
+The descriptive interval uses 2,000 deterministic item-cluster resamples (seed 42). Each sampled item includes all of its store-series and all three complete fold histories of scoring errors. Resamples pool error sums and observation counts. There are 20 item clusters in lightweight and 99 in diverse. This preserves within-series and repeated-item dependence across the origins. Shared store shocks, seasonality and the small non-random cohorts constrain interpretation. The ranges are conditional on the observed folds and cannot establish statistical significance or population-wide superiority. Direct versus MA(28) includes zero in both ranges.
+
+Direct improves on MA(28) in 12 of 20 lightweight series despite a higher pooled MAE. The complete ordered pair table shows its largest lightweight regression (+4.7665 units/day, FOODS_1_004_CA_1) and improvement (−0.4703, FOODS_1_018_CA_1). On diverse, direct wins 55/100 against MA(28). Its largest improvement is −0.8370 (FOODS_1_099_CA_1) and its largest regression is +0.3063 (FOODS_3_329_TX_2). Recursive consistently overpredicts across all three folds for 16/20 lightweight and 59/100 diverse series. Direct does so for 4/20 and 15/100, and consistently underpredicts 1/20 and 15/100. Two diverse series have zero total evaluation sales and hence undefined per-series WAPE for all six models. Every series contributes its absolute and squared errors.
+
+| Model | Lightweight series with lowest MAE | Diverse series with lowest MAE |
+|---|---:|---:|
+| Naïve | 4 | 42 |
+| Seasonal naïve | 1 | 12 |
+| MA(7) | 2 | 16 |
+| MA(28) | 5 | 18 |
+| Direct | 9 | 21 |
+| Recursive | 1 | 4 |
+
+
+Tied minimum MAE counts for all tied models, so totals can exceed cohort sizes. The naïve method wins or ties many diverse series, despite its highest pooled MAE. This reinforces the importance of retaining all baselines and inspecting error magnitudes.
+
+### Historical intermittency and metadata
+
+Origin-time diagnostics use only history through each fold cutoff. Rows report observed, missing and positive days, zero ratio, observed-day average interval (observed days divided by positive days, undefined when no positive day exists), mean volume, sample standard deviations of observed and positive sales and positive frequency. Groups are insufficient history (<28 observed dates), all-zero (at least 28 observed and zero positive dates), low-zero (<25%), medium-zero (25–<75%) and high-zero (75–<100%). Unknown values are excluded from ratios and never filled with zeros. Groups are recomputed independently at each fold.
+
+| Cohort | Zero-sales group | Distinct series | Series-folds | MA(28) MAE | Direct MAE | Recursive MAE | Lowest MAE model |
+|---|---|---:|---:|---:|---:|---:|---|
+| lightweight | high_zero | 3 | 9 | 0.5360 | 0.5173 | 0.7560 | MA(7) |
+| lightweight | low_zero | 1 | 3 | 5.6097 | 5.1394 | 5.7657 | Direct |
+| lightweight | medium_zero | 16 | 48 | 1.5299 | 1.7990 | 2.1001 | MA(28) |
+| diverse | high_zero | 50 | 150 | 0.5154 | 0.5050 | 0.6563 | MA(7) |
+| diverse | low_zero | 1 | 1 | 0.0000 | 0.3187 | 1.3083 | MA(28), MA(7), Naïve, Seasonal naïve |
+| diverse | medium_zero | 50 | 149 | 1.5844 | 1.5471 | 1.7272 | Direct |
+
+
+No groups are all-zero or insufficient at their origin in these cohorts. One diverse low-zero instance subsequently has no sales over its scoring dates, producing a four-baseline tie at zero error. It remains a one-series-fold observation, with no stockout inference. On the diverse high-zero group, MA(7) leads, followed by direct, while recursive has higher MAE and positive bias (+0.2386). Direct leads the 149 medium-zero series-folds. The lightweight low-zero category contains just one series, and MA(28) leads its medium-zero group. The 20-series cohort is confined to FOODS_1 in CA_1, precluding cross-store or cross-category conclusions.
+
+The diverse cohort covers 34 FOODS, 33 HOBBIES and 33 HOUSEHOLD series (102/99/99 series-folds). Direct has the lowest MAE in FOODS (1.3520) and HOUSEHOLD (0.8883), and MA(7) in HOBBIES (0.7995). Across ten stores of ten series each, direct leads four, MA(28) three, MA(7) two and naïve one. Across seven departments, direct leads all three FOODS departments, MA(7) two, MA(28) two. Complete group tables contain all model measures and distinct series/series-fold/scoring-row counts for each store, category and department. Subgroup comparisons are descriptive and do not generalize across the full M5 dataset.
+
+### Fairness audit and matched supplemental experiment
+
+| Contract | Frozen direct | Frozen recursive |
+|---|---|---|
+| Ordered features | 29 (28 shared plus horizon step) | 34 (28 shared plus 6 rolling extrema) |
+| Eligible origin stride | 8 days, first origin day 28, full 28 observed labels through cutoff | 8 days, first origin day 28, one observed next-day label through cutoff |
+| Lightweight training examples by fold | 124,320 / 126,560 / 128,240 | 4,520 / 4,580 / 4,660 |
+| Diverse training examples by fold | 621,600 / 632,800 / 641,200 | 22,600 / 22,900 / 23,300 |
+| Objective | Regression over all 28 target-step labels | Next-day regression with iterative expected-value feedback |
+| Model configuration | 120 rounds, seed 42, two threads, learning rate 0.05, leaves 31, depth 6, minimum leaf data 100, L2 1, max bin 63 | Same frozen settings |
+| Missing values and identities | Native NaN, training-only sorted categorical codes, unseen -1 | Same |
+| Origin information | Deterministic target calendar and horizon, fixed origin history and prices | Same deterministic dates and frozen price snapshot, updated lag/rolling/intermittency features from own predictions |
+| Forecast coverage | 28 steps from a single batch | 28 sequential batches |
+
+This frozen benchmark compares complete forecasting pipelines. The supplemental lightweight diagnostic matches the existing direct model's 28 shared covariates, full-block eligible origins, stride, category vocabulary, fixed parameters and date alignment. The code reconstructs all direct training examples and confirms each matched recursive feature row and label equals the direct first-horizon row. The frozen direct model remains the reference. The matched model learns from 4,440 / 4,520 / 4,580 origins (13,540 one-day targets) and the direct model uses 28 labels per each of those origins (379,120 labels). Both use deterministic future calendar fields. Removing extrema and limiting recursive training origins narrows the design difference, with the intrinsic target formulation and feedback still differing. Exact target-count matching would change one or both learning objectives.
+
+| Lightweight strategy | MAE | RMSE | WAPE | Bias |
+|---|---:|---:|---:|---:|
+| Frozen direct | 1.7738 | 3.0843 | 97.10% | +0.3017 |
+| Frozen recursive | 2.0817 | 3.4551 | 113.96% | +1.1399 |
+| Matched recursive | 2.0104 | 3.4204 | 110.05% | +0.9363 |
+
+Matched recursive MAE is lower than the original recursive MAE, but remains 13.34% above direct. Its group MAE values are 1.6526, 2.0690, 2.0575 and 2.2625 and its bias is positive in each group. Both matched changes are applied together, so their individual effects are unresolved. The diagnostic enables a stronger strategy comparison without claiming causation. Three separately stored native models reproduce their 1,680 predictions exactly after reload. The diverse frozen benchmark is unchanged and the matched diagnostic is limited to lightweight.
+
+### Computational costs and practical value
+
+The following telemetry originates from the verified prior experiments' last execution records. Baseline elapsed time includes all four methods, verification and reporting, and no isolated per-model inference timing was recorded. Direct inference excludes input matrix construction. Recursive inference includes repeated feedback feature calculations. Times are local to the small cohorts; peak RSS includes each full process.
+
+| Cohort | Method | Total seconds | Training seconds | Inference seconds | Peak RSS MiB | Native model bytes |
+|---|---|---:|---:|---:|---:|---:|
+| lightweight | Four baselines combined | 0.793 | No fit | Unmeasured | 184.16 | 0 |
+| lightweight | Direct | 4.524 | 3.298 | 0.003069 | 264.88 | 1,037,485 |
+| lightweight | Recursive | 11.371 | 0.211 | 4.974368 | 258.59 | 454,333 |
+| diverse | Four baselines combined | 1.794 | No fit | Unmeasured | 233.06 | 0 |
+| diverse | Direct | 16.329 | 13.050 | 0.009860 | 575.92 | 1,096,884 |
+| diverse | Recursive | 54.733 | 0.608 | 25.389114 | 387.39 | 634,031 |
+
+
+Both fitted methods introduce the same three training-related packages relative to the original research environment (LightGBM, SciPy and Narwhals). The four baselines need no fitted native model or additional training dependency. MA(28) needs only a complete trailing window, whereas direct requires a trained model and validated feature/categorical contract per cohort/fold. Recursive has a smaller native model and faster fitting here, but repeated feature calculation makes rollout much slower and adds state-management complexity. All six cover 28 horizons. The diverse direct improvement over MA(28) is modest relative to the extra operational cost, and the lightweight result favors the baseline. The error-versus-inference figure displays only measured fitted-model inference; scope differences are recorded in telemetry. No full-population runtime estimate is supported.
+
+### Reproduction and artifacts
+
+```bash
+ml/.venv/bin/python -m ml.m5.model_comparison --cohort lightweight --matched
+ml/.venv/bin/python -m ml.m5.model_comparison --cohort diverse
+ml/.venv/bin/python -m pytest ml/tests -q -W error::FutureWarning
+ml/.venv/bin/python -m pip check
+```
+
+The standalone analysis workflow loads the exact existing bundles and experiment references. It supports paths for byte-identical copies with `--bundle-dir`, `--baseline-dir`, `--direct-dir`, `--recursive-dir` and a separate `--output-dir`. Default output is `ml/artifacts/m5-model-comparison/lightweight-matched/` with a separate `matched-lightgbm/` subdirectory, and `ml/artifacts/m5-model-comparison/diverse/`. Without `--matched` the lightweight comparison alone writes to `lightweight/`. Each directory contains a generated `report.md`, full diagnostic CSVs, eight deterministic figures (overall, fold, horizon, strategy, wins, intermittency, signed bias and paired distributions) and a pinned manifest. The source resource rows, inference-cost plot and variable local telemetry are separate from the deterministic manifest, with the variable chart checksum recorded in execution.json. The supplemental directory contains native text models, predictions and metric tables. Repeated runs recreate and verify the full deterministic output before publishing only variable timing updates.
+
+| Measurement | Lightweight with matched first | Lightweight repeat | Diverse first | Diverse repeat |
+|---|---:|---:|---:|---:|
+| Wall time (s) | 12.628 | 12.486 | 3.045 | 2.990 |
+| Peak RSS (MiB) | 332.23 | 332.14 | 341.91 | 337.88 |
+| Deterministic output bytes including manifest | 1,376,447 | 1,376,447 | 1,532,159 | 1,532,159 |
+| Deterministic artifacts excluding manifest | 36 | 36 | 27 | 27 |
+
+Repeat directory sizes including variable files were 1,423,082 and 1,578,935 bytes. Matched model training/inference totals were 0.199/5.107 seconds on the first run and 0.188/5.067 seconds on repeat. Its three native model files totaled 468,021 bytes. Both comparison bundles reproduced all deterministic artifact bytes. Representative figures were visually reviewed.
+
+The complete ML suite passed (142 tests, six new comparison regressions) in 14.93 seconds, with FutureWarning promoted to error. Tests cover incompatible or duplicate forecast keys, cohort/target/manifest rejection, missing and zero history, rank and pooled metric semantics, horizon grouping, paired resampling, matched feature/label alignment, guarded holdout access and deterministic experiment repetition. Verified all 144 original research files by metadata, with 141 content fingerprints unchanged; the raw evaluation CSV, prepared holdout and sample submission were checked by metadata only. No new dependencies, Git-tracked datasets, generated research artifacts or credentials were introduced. Dependency consistency and Git diff checks passed. Existing sandbox macOS PyArrow hardware-information and pip cache warnings were observed, without blocking the runs.
+
+### Phase 7.5 handoff
+
+Retain MA(28) as the primary simple benchmark, MA(7) as a strong short-horizon/high-zero comparator, and prioritize direct LightGBM for bounded chronological hyperparameter optimization. The diverse gain is small, the paired range includes zero and lightweight performance is worse than MA(28), so a robust optimization protocol should retain both cohorts, preserve identical keys and evaluate per-series and bias as well as pooled MAE/RMSE. Recursive is a secondary candidate for a limited diagnostic focused on feedback stability and intermittent sales, given its larger bias, weaker MAE and slower inference in both cohorts. Any tuning must use training-contained temporal validation and an explicitly frozen selection criterion; the existing development-fold metrics have already been consulted. A controlled experiment with aligned objectives or additional independent development origins may clarify the source of the differences. Final model selection and holdout access remain deferred. The research models estimate observed sales, and stock availability, unmet demand and inventory optimization require additional operational information.
+
+## Phase 7.5 — LightGBM hyperparameter optimization and experiment tracking
+
+The bounded experiment optimizes the global direct multi-horizon LightGBM model using the existing pinned LightGBM 4.7.0 research environment. The 100-series diverse cohort alone supplies the optimization objective. The 20-series lightweight cohort is evaluated after the selected configuration is locked, with no retuning on its scores. The two cohorts have zero overlapping product/store series and one shared item identifier at different stores. Common calendar periods, the shared data source and earlier development analyses remain sources of dependence, so lightweight is a robustness diagnostic with limited independence.
+
+### Search design and information boundaries
+
+The search fixes the original regression objective, 29-feature schema, historical-only price inputs, training-only categorical vocabulary, deterministic target calendar, eight-day training-origin stride, 28-day horizon and three expanding-window origins (2016-01-31, 2016-02-28 and 2016-03-27). The actual next 28 historical quantities for each training block must end at or before the fold origin. Validation inputs are formed entirely from confirmed origin history and deterministic horizon/date fields. Each native model is saved and reloaded to reproduce all 28 predictions before its validation labels are decoded. There is no scored-window early stopping or validation feedback. The prepared development labels are checked independently by cohort, series, date, origin, fold and horizon step.
+
+A seeded discrete random search uses seed 42 with the frozen control first, rejecting repeated configurations and combinations whose leaves exceed $2^{depth}$. The default budget is 18 configurations including control, with a configurable budget of 1–256 for distinct experiment directories. The model seed remains 42, the default thread count is two, maximum bin is 63, deterministic CPU column-wise training is retained and bagging is disabled. Parameters vary jointly within the following conservative choices.
+
+| Parameter | Discrete choices |
+|---|---|
+| learning_rate | 0.025, 0.04, 0.05, 0.075 |
+| num_leaves | 15, 23, 31, 47 |
+| max_depth | 4, 6, 8 |
+| min_data_in_leaf | 100, 250, 500 |
+| num_boost_round (boosting_rounds) | 80, 120, 160 |
+| feature_fraction | 0.8, 0.9, 1.0 |
+| lambda_l1 | 0, 0.1, 1 |
+| lambda_l2 | 0.5, 1, 3, 10 |
+
+These choices limit model capacity, vary shrinkage and regularization and allow feature subsampling while holding the feature contract fixed. Each configuration has a stable SHA-derived trial ID. The plan, ordered candidates and source fingerprints are fixed before any fitting. Selection minimizes pooled diverse development MAE across all 8,400 scored observations. Exact ties use ascending trial ID. RMSE, WAPE and signed bias are descriptive companion metrics. The search does not change the criterion after viewing results.
+
+The runner uses a single exclusive file lock and one isolated worker process at a time. Each worker fits folds sequentially, records its own peak RSS and stages native models, predictions, metrics and checksums. Completed directories are atomically published only after verification. The search rejects incompatible input manifests, unexpected trial IDs, corrupt deterministic artifacts and changed search configurations. Failed trials have explicit immutable failure records and are excluded from ranking; resuming skips those recorded failures. Interrupted unpublished work can be retried on resume. The selected configuration is locked before lightweight labels are read. Variable timing and session records are excluded from deterministic artifact checksums. The original baseline and direct references are verified against both cohort manifests and prior metric tables.
+
+### Actual trial results
+
+All 18 candidate configurations completed all three diverse folds, with zero failed or skipped trials during the initial execution. The control reproduced the original 8,400 diverse direct predictions exactly. Every candidate retained 621,600 / 632,800 / 641,200 training examples per fold (1,895,600 per candidate). The lightweight diagnostic retained 124,320 / 126,560 / 128,240 examples. All 54 search models and three diagnostic models reproduced their predictions after native reload. There were zero negative predictions requiring clipping and all 152,880 forecast records (151,200 repeated-search predictions and 1,680 diagnostic predictions) were finite and nonnegative. These repeated trial records reuse the same validation targets.
+
+| Trial | Rate | Leaves | Depth | Min leaf | Rounds | Feature fraction | L1 | L2 | MAE | RMSE | WAPE | Bias |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| 1 (control) | 0.05 | 31 | 6 | 100 | 120 | 1 | 0 | 1 | 1.0219 | 1.9050 | 74.71% | -0.0307 |
+| 2 | 0.025 | 15 | 8 | 250 | 80 | 0.8 | 0 | 0.5 | 1.0521 | 1.9697 | 76.92% | -0.1314 |
+| 3 | 0.075 | 31 | 6 | 100 | 80 | 0.9 | 0 | 0.5 | 1.0212 | 1.9127 | 74.66% | -0.0325 |
+| 4 | 0.075 | 15 | 6 | 250 | 160 | 0.9 | 0 | 10 | 1.0220 | 1.8975 | 74.71% | -0.0182 |
+| 5 | 0.04 | 15 | 4 | 500 | 80 | 0.9 | 0 | 1 | 1.0279 | 1.9157 | 75.15% | -0.0791 |
+| 6 | 0.025 | 47 | 6 | 250 | 160 | 0.9 | 0 | 3 | 1.0242 | 1.9041 | 74.88% | -0.0419 |
+| 7 | 0.05 | 23 | 8 | 250 | 160 | 1 | 1 | 0.5 | 1.0233 | 1.9145 | 74.81% | -0.0273 |
+| 8 | 0.05 | 15 | 4 | 100 | 120 | 0.9 | 0.1 | 0.5 | 1.0192 | 1.9035 | 74.51% | -0.0551 |
+| 9 | 0.075 | 47 | 6 | 100 | 80 | 1 | 0.1 | 0.5 | 1.0211 | 1.9134 | 74.65% | -0.0433 |
+| 10 | 0.025 | 15 | 4 | 500 | 80 | 1 | 0.1 | 0.5 | 1.0566 | 1.9751 | 77.24% | -0.1233 |
+| 11 | 0.075 | 47 | 8 | 250 | 160 | 0.9 | 1 | 0.5 | 1.0304 | 1.9373 | 75.33% | -0.0078 |
+| 12 | 0.025 | 31 | 8 | 250 | 80 | 0.9 | 0.1 | 1 | 1.0509 | 1.9613 | 76.83% | -0.1215 |
+| 13 (selected) | 0.075 | 15 | 8 | 500 | 120 | 1 | 0 | 0.5 | 1.0128 | 1.8827 | 74.04% | -0.0248 |
+| 14 | 0.04 | 15 | 4 | 500 | 120 | 0.8 | 1 | 1 | 1.0178 | 1.8968 | 74.41% | -0.0647 |
+| 15 | 0.04 | 47 | 8 | 100 | 120 | 1 | 1 | 10 | 1.0197 | 1.9121 | 74.55% | -0.0559 |
+| 16 | 0.04 | 23 | 8 | 250 | 120 | 1 | 1 | 3 | 1.0228 | 1.9097 | 74.77% | -0.0523 |
+| 17 | 0.025 | 15 | 6 | 100 | 160 | 0.8 | 0.1 | 10 | 1.0207 | 1.9058 | 74.62% | -0.0710 |
+| 18 | 0.04 | 23 | 8 | 500 | 160 | 0.9 | 0 | 10 | 1.0172 | 1.8946 | 74.36% | -0.0405 |
+
+
+Trial 13 (`trial-03548e5e8132220b`) is the locked development-search candidate. It uses learning rate 0.075, 15 leaves, depth 8, minimum leaf size 500, 120 boosting rounds, feature fraction 1, L1 0 and L2 0.5. Its pooled diverse MAE is 1.0127814314. Eight candidates improve upon the control's MAE, and nine have worse MAE. The lowest and highest search MAEs are 1.0128 and 1.0566. Joint parameter variation prevents attributing improvement to an individual hyperparameter. The selected configuration has 5,395 leaves across three models versus 11,134 for control, and 578,517 native model bytes versus 1,096,884, reductions of 51.54% and 47.26% respectively. Candidates with 47 leaves and 160 rounds had greater fitting costs and weaker development MAE than the selected configuration. Very small learning rates with 80 rounds also had worse errors. These results describe capacity and development performance; without independent tuning validation or training-error comparisons, they do not establish overfitting or isolate parameter effects.
+
+### Frozen benchmark comparison and lightweight diagnostic
+
+| Cohort | Method | MAE | RMSE | WAPE | Signed bias |
+|---|---|---:|---:|---:|---:|
+| diverse | Frozen direct | 1.0219 | 1.9050 | 74.71% | -0.0307 |
+| diverse | Trial 13 | 1.0128 | 1.8827 | 74.04% | -0.0248 |
+| diverse | MA(28) | 1.0446 | 2.0186 | 76.37% | -0.0182 |
+| diverse | MA(7) | 1.0824 | 2.2158 | 79.13% | -0.0188 |
+| lightweight | Frozen direct | 1.7738 | 3.0843 | 97.10% | +0.3017 |
+| lightweight | Trial 13 | 1.7297 | 2.9876 | 94.69% | +0.2944 |
+| lightweight | MA(28) | 1.5848 | 2.7782 | 86.75% | +0.0964 |
+| lightweight | MA(7) | 1.7281 | 3.3001 | 94.60% | +0.2351 |
+
+
+| Cohort | Reference | Candidate minus reference MAE | Relative MAE change | RMSE change | WAPE change (percentage points) | Bias change |
+|---|---|---:|---:|---:|---:|---:|
+| diverse | MA(7) | -0.0697 | -6.44% | -0.3332 | -5.09 | -0.0060 |
+| diverse | MA(28) | -0.0318 | -3.05% | -0.1359 | -2.33 | -0.0066 |
+| diverse | Frozen direct | -0.0091 | -0.89% | -0.0223 | -0.67 | +0.0059 |
+| lightweight | MA(7) | +0.0015 | +0.09% | -0.3126 | +0.08 | +0.0592 |
+| lightweight | MA(28) | +0.1449 | +9.14% | +0.2094 | +7.93 | +0.1979 |
+| lightweight | Frozen direct | -0.0441 | -2.48% | -0.0967 | -2.41 | -0.0073 |
+
+
+The diverse candidate reduces searched-fold MAE by 0.89% relative to the original direct model and 3.05% versus MA(28), with better RMSE and WAPE as well. It has a small negative bias of −0.0248 units/day. The locked lightweight diagnostic improves on frozen direct MAE by 2.48%, but its MAE remains 9.14% higher than MA(28) and 0.09% higher than MA(7). Its lighter bias reduction from +0.3017 to +0.2944 leaves persistent aggregate overprediction relative to the moving averages. Choosing a model solely from diverse search ranking would therefore overlook the contrasting diagnostic behavior.
+
+### Fold, horizon and series behavior
+
+| Cohort | Fold | MA(7) MAE | MA(28) MAE | Frozen direct MAE | Trial 13 MAE |
+|---|---|---:|---:|---:|---:|
+| diverse | fold_1 | 1.0344 | 1.0134 | 1.0132 | 1.0113 |
+| diverse | fold_2 | 1.0608 | 1.0565 | 1.0179 | 1.0115 |
+| diverse | fold_3 | 1.1521 | 1.0639 | 1.0347 | 1.0156 |
+| lightweight | fold_1 | 2.1166 | 1.8307 | 1.8816 | 1.9338 |
+| lightweight | fold_2 | 1.4819 | 1.5474 | 1.8049 | 1.7259 |
+| lightweight | fold_3 | 1.5860 | 1.3761 | 1.6347 | 1.5294 |
+
+
+The selected configuration improves each diverse fold versus the frozen direct model. The changes are −0.0019, −0.0064 and −0.0191 units/day, with approximately 69.6% of the pooled absolute improvement attributable to fold 3 because all three folds have equal scoring counts. Lightweight worsens in fold 1 and improves in folds 2 and 3, while MA(28) retains lower MAE than the candidate in every fold.
+
+| Cohort | Horizon days | MA(7) MAE | MA(28) MAE | Frozen direct MAE | Trial 13 MAE | Trial 13 bias |
+|---|---|---:|---:|---:|---:|---:|
+| diverse | 1-7 | 1.0629 | 1.0337 | 0.9997 | 0.9965 | -0.0196 |
+| diverse | 8-14 | 1.0673 | 1.0277 | 1.0349 | 1.0224 | -0.0139 |
+| diverse | 15-21 | 1.1152 | 1.0564 | 1.0357 | 1.0254 | -0.0001 |
+| diverse | 22-28 | 1.0844 | 1.0606 | 1.0174 | 1.0068 | -0.0654 |
+| lightweight | 1-7 | 1.4963 | 1.5499 | 1.6910 | 1.6380 | +0.3650 |
+| lightweight | 8-14 | 1.8293 | 1.6380 | 1.8572 | 1.8220 | +0.2493 |
+| lightweight | 15-21 | 1.7167 | 1.4953 | 1.6944 | 1.6680 | +0.5124 |
+| lightweight | 22-28 | 1.8704 | 1.6559 | 1.8524 | 1.7907 | +0.0508 |
+
+
+Trial 13 improves diverse MAE across all four groups, 24/28 individual horizon steps versus frozen direct and 21/28 versus MA(28). It improves lightweight MAE across all four groups and 26/28 individual steps versus frozen direct, but only one step versus MA(28). On diverse, trial 13 outperforms frozen direct on 55/100 individual series and MA(28) on 58/100. On lightweight it outperforms frozen direct on 7/20 series despite the pooled improvement, and MA(28) on 13/20 despite the worse pooled result. This reflects unequal error magnitudes among series. The full trial and comparison series tables retain all observations and preserve undefined WAPE where actual totals are zero. No population-wide claim or statistical significance is supported by this small searched-fold improvement.
+
+### Measured resources and artifact integrity
+
+Each worker sequentially builds fold matrices and trains the existing direct model with candidate parameters. Timing covers training including native dataset creation and inference from the built forecast matrix; wall time includes lineage checks, projections, model reloads, scoring and publication. Parent and worker peak RSS are measured separately, without representing their individual maxima as a simultaneous whole-system measurement.
+
+| Trial | Training seconds | Inference seconds | Worker peak RSS MiB | Native model bytes | Total deterministic trial bytes |
+|---|---:|---:|---:|---:|---:|
+| 1 | 12.890 | 0.009441 | 627.70 | 1,096,884 | 1,275,854 |
+| 2 | 7.410 | 0.004297 | 554.11 | 389,233 | 529,621 |
+| 3 | 8.206 | 0.005812 | 638.05 | 734,239 | 910,260 |
+| 4 | 13.667 | 0.009648 | 574.62 | 764,698 | 946,039 |
+| 5 | 7.708 | 0.004359 | 548.89 | 394,430 | 543,082 |
+| 6 | 18.580 | 0.020551 | 585.98 | 2,106,151 | 2,287,910 |
+| 7 | 16.938 | 0.012309 | 564.98 | 1,112,257 | 1,289,077 |
+| 8 | 11.083 | 0.007183 | 571.34 | 574,298 | 751,073 |
+| 9 | 9.886 | 0.007743 | 660.08 | 1,040,328 | 1,228,570 |
+| 10 | 8.726 | 0.004349 | 555.88 | 394,744 | 537,799 |
+| 11 | 16.884 | 0.019283 | 657.42 | 2,037,115 | 2,230,298 |
+| 12 | 9.427 | 0.005563 | 621.17 | 736,493 | 880,953 |
+| 13 | 12.011 | 0.007103 | 654.64 | 578,517 | 752,067 |
+| 14 | 10.244 | 0.006978 | 660.28 | 570,027 | 734,539 |
+| 15 | 14.710 | 0.010976 | 664.44 | 1,606,252 | 1,774,191 |
+| 16 | 13.371 | 0.008117 | 661.23 | 837,478 | 994,310 |
+| 17 | 14.117 | 0.009374 | 668.52 | 765,665 | 916,546 |
+| 18 | 16.234 | 0.013445 | 664.80 | 1,114,381 | 1,290,967 |
+
+
+The diverse workers took a combined 273.072 seconds elapsed, 222.093 seconds fitting, and 0.166532 seconds inference. The lightweight diagnostic took 3.468 seconds elapsed, 2.848 fitting and 0.002091 inference, with 252.41 MiB peak RSS and 557,564 bytes across three native models. The full initial search took 287.864 seconds including preparation and reporting, with 260.53 MiB parent peak RSS and 668.52 MiB maximum worker peak RSS. The selected diverse worker took 12.011 training seconds and 0.007103 inference seconds, compared with its same-run control's 12.890 and 0.009441 seconds. Its worker peak RSS was higher (654.64 versus 627.70 MiB). These are local measurements with some concurrent synthetic test activity, and do not establish a full-population runtime estimate. The 54 diverse native models total 16,853,190 bytes. All immutable search files total 21,742,492 bytes; including variable timing and two session records, the directory occupies 21,817,022 bytes of file contents.
+
+A second invocation completed in 2.889 seconds, reused all 18 verified trials and the lightweight diagnostic, and fit zero new models. All 213 deterministic file content fingerprints matched the first run, including native models, predictions, locked selection, search configuration and summary artifacts. Resume does not retrain verified completed work. The earlier source/experiment snapshot retained 214 file metadata records and 211 content hashes unchanged; the raw evaluation CSV, prepared holdout and sample submission were checked only by metadata. All generated outputs remain Git-excluded.
+
+### Reproduction and technical verification
+
+```bash
+ml/.venv/bin/python -m ml.m5.hyperparameter_search
+# Same command resumes and verifies completed work.
+ml/.venv/bin/python -m ml.m5.hyperparameter_search
+ml/.venv/bin/python -m pytest ml/tests -q -W error::FutureWarning
+ml/.venv/bin/python -m pip check
+```
+
+The default directory is `ml/artifacts/m5-hyperparameter-search/direct-v1/`. Use `--trials`, `--seed`, `--threads` and a distinct `--output-dir` for a separately versioned search. The immutable `search.json` records the ordered configuration list, source fingerprints, feature schema, metric definitions, environment versions and selection rule. Every `trials/<id>/` has a checksummed manifest, three native text models, scored Parquet, five metric CSVs and separate execution timing. The `lightweight/` directory contains the diagnostic's own native models and metrics. `selected.json` binds the locked trial ID and objective to the immutable plan. The `summary/` directory contains `report.md`, trial and benchmark ranking/metric tables, comparison deltas, six deterministic plots and a checksum manifest. The seventh timing plot is under `runtime/`, with per-worker resource rows and resume counts in `execution.json` and immutable individual session records under `runs/`. Representative plots were visually reviewed.
+
+The complete existing ML suite passed **160 tests in 20.04 seconds**, including 18 additional search regression cases. Tests cover parameter bounds and interactions, unique seeded candidates, objective ties and exclusion of failed trials, all training-label cutoffs, changed future sales and prices, physically truncated origin history, native reload and feature schema, interrupted workers, safe resume, incompatible source/cohort rejection, tampered artifact rejection, explicit failed-trial status and guarded holdout access. The previous direct, recursive and comparison regressions also pass. Dependency consistency and Git diff checks passed. Existing PyArrow sandbox-restricted CPU-information warnings and pip cache warnings were observed without blocking execution. No dependencies were installed.
+
+### Limitations and Phase 7.6 handoff
+
+The best search-fold MAE has selection bias because all 18 configurations use the same three diverse development folds and their outcomes determine the selected candidate. The 0.89% reduction over the original direct model is modest and the third fold contributes much of it. The 100-series diagnostic cohort is not a representative population sample, and the 20-series diagnostic is not an independent final test even without shared product/store series. Candidate capacity and runtime are useful considerations, with larger models showing no consistent benefit in this bounded joint search. Further tuning on these same folds would intensify selection bias. The Phase 7.6 audit should verify all artifacts and constraints, predeclare how the development ranking, baseline performance, per-series behavior, bias and complexity inform model selection, and decide an independent final evaluation protocol before any authorized holdout use. Keep MA(28), MA(7), the frozen direct control and trial 13 as comparators. The final holdout remains sealed and final model selection, deployment, recursive optimization and operational inventory integration remain deferred.
+
+## Phase 7.6 — Final forecasting model selection, reproducible artifacts and ML audit
+
+### Decision and evidence
+
+The final Phase 7 decision retains **MA(28) as the provisional simple-model champion and optimized direct LightGBM trial 13 as the leading ML challenger**. MA(7) remains a short-horizon and intermittent-sales reference. There is no universal production-model selection.
+
+The retrospective, cohort-wide policy requires lower pooled MAE, at least two of the three fold wins and no larger absolute bias in both cohorts before elevating ML even provisionally. The assessment also considers per-series errors, sparse-history behavior, model capacity, inference cost and selection bias. Trial 13 has the best searched diverse MAE but loses to MA(28) on every lightweight fold, with larger absolute bias in both cohorts. The moving average needs no fitted model or M5-specific category dictionary. The decision therefore retains the simple benchmark as provisional champion, packages the ML challenger for further authorized research and rules out validation-optimized per-series model switching.
+
+The audit verified both frozen Phase 6.6 cohort fingerprints, all baseline/direct/recursive manifests and their deterministic artifacts, both Phase 7.4 comparison manifests (including the matched diagnostic), the Phase 7.5 search plan, locked selection and summary manifests, all 18 individual trial manifests, predictions and metrics, and the lightweight diagnostic. Every prediction set was aligned to the independently normalized development labels. All original metrics and the trial ranking were recomputed and the frozen control matched its prior predictions exactly. The original files were preserved. The consolidated evidence contains 70,560 scored model/target pairs across seven methods and two separate cohorts, reusing the same 1,680 and 8,400 targets per model. Cohorts are kept separate.
+
+| Cohort | Method | MAE rank | RMSE rank | MAE | RMSE | WAPE | Signed bias |
+|---|---|---:|---:|---:|---:|---:|---:|
+| diverse | Optimized direct | 1 | 1 | 1.0128 | 1.8827 | 74.04% | -0.0248 |
+| diverse | Frozen direct | 2 | 2 | 1.0219 | 1.9050 | 74.71% | -0.0307 |
+| diverse | MA(28) | 3 | 3 | 1.0446 | 2.0186 | 76.37% | -0.0182 |
+| diverse | MA(7) | 4 | 5 | 1.0824 | 2.2158 | 79.13% | -0.0188 |
+| diverse | Recursive | 5 | 4 | 1.1903 | 2.0939 | 87.02% | +0.3831 |
+| diverse | Seasonal naïve | 6 | 6 | 1.2464 | 2.6231 | 91.12% | -0.0188 |
+| diverse | Naïve | 7 | 7 | 1.3288 | 3.0088 | 97.15% | +0.2421 |
+| lightweight | MA(28) | 1 | 1 | 1.5848 | 2.7782 | 86.75% | +0.0964 |
+| lightweight | MA(7) | 2 | 4 | 1.7281 | 3.3001 | 94.60% | +0.2351 |
+| lightweight | Optimized direct | 3 | 2 | 1.7297 | 2.9876 | 94.69% | +0.2944 |
+| lightweight | Frozen direct | 4 | 3 | 1.7738 | 3.0843 | 97.10% | +0.3017 |
+| lightweight | Seasonal naïve | 5 | 6 | 1.9601 | 3.9774 | 107.30% | +0.2351 |
+| lightweight | Recursive | 6 | 5 | 2.0817 | 3.4551 | 113.96% | +1.1399 |
+| lightweight | Naïve | 7 | 7 | 2.2518 | 4.1126 | 123.26% | +0.7732 |
+
+
+The optimized development MAE is 0.89% below frozen direct and 3.05% below MA(28) on diverse. Lightweight optimized MAE is 9.14% above MA(28). These small, mixed results carry selection bias from the 18 searched configurations. No statistical significance or population-wide generalization follows. All metrics in this section belong to the earlier fold-specific models.
+
+| Cohort | Fold | Frozen direct MAE | Optimized MAE | MA(28) MAE |
+|---|---|---:|---:|---:|
+| diverse | fold_1 | 1.0132 | 1.0113 | 1.0134 |
+| diverse | fold_2 | 1.0179 | 1.0115 | 1.0565 |
+| diverse | fold_3 | 1.0347 | 1.0156 | 1.0639 |
+| lightweight | fold_1 | 1.8816 | 1.9338 | 1.8307 |
+| lightweight | fold_2 | 1.8049 | 1.7259 | 1.5474 |
+| lightweight | fold_3 | 1.6347 | 1.5294 | 1.3761 |
+
+
+| Cohort | Days | MA(7) MAE | MA(28) MAE | Frozen direct MAE | Recursive MAE | Optimized MAE |
+|---|---|---:|---:|---:|---:|---:|
+| diverse | 1-7 | 1.0629 | 1.0337 | 0.9997 | 1.0830 | 0.9965 |
+| diverse | 8-14 | 1.0673 | 1.0277 | 1.0349 | 1.1807 | 1.0224 |
+| diverse | 15-21 | 1.1152 | 1.0564 | 1.0357 | 1.2635 | 1.0254 |
+| diverse | 22-28 | 1.0844 | 1.0606 | 1.0174 | 1.2342 | 1.0068 |
+| lightweight | 1-7 | 1.4963 | 1.5499 | 1.6910 | 1.6497 | 1.6380 |
+| lightweight | 8-14 | 1.8293 | 1.6380 | 1.8572 | 2.1036 | 1.8220 |
+| lightweight | 15-21 | 1.7167 | 1.4953 | 1.6944 | 2.1755 | 1.6680 |
+| lightweight | 22-28 | 1.8704 | 1.6559 | 1.8524 | 2.3983 | 1.7907 |
+
+
+All seven methods' individual horizon, fold, series and series-fold metric tables are preserved. Optimized direct improves over MA(28) for 58/100 diverse series and 13/20 lightweight series, while aggregate MAE favors MA(28) on lightweight due to larger individual errors. Its minimum-MAE wins among all seven models are 13 diverse and 2 lightweight series (ties count for each model). The naïve method still wins or ties 42 diverse series despite its highest pooled MAE, supporting retention of the full baseline set.
+
+The diverse optimized model leads four of ten stores (10 series and 30 series-folds each), and leads FOODS (34 series; MAE 1.3275) and HOUSEHOLD (33; MAE 0.8865). MA(7) leads HOBBIES (33; MAE 0.7995). The complete metadata tables include all model scores and counts per store, category and department. Lightweight contains one store and one food department.
+
+History groups retain the Phase 7.4 origin-time rules. In the diverse high-zero group (50 series, 150 series-folds), MA(7) leads with MAE 0.4879, followed by optimized direct at 0.5023 and MA(28) at 0.5154. Optimized leads the 149 medium-zero series-folds (MAE 1.5313). On the lightweight medium-zero group (16 series, 48 series-folds), MA(28) leads at 1.5299 versus optimized 1.7540. The low-zero diverse group contains only one series-fold with zero realized validation sales, so the tied zero baseline MAE is insufficient for general conclusions. Group membership comes entirely from observations through each origin, with no stockout or unconstrained-demand inference.
+
+### Frozen configuration and final development fit
+
+The ML challenger uses the exact selected trial `trial-03548e5e8132220b`, with learning rate 0.075, 15 leaves, depth 8, minimum leaf sample count 500, 120 boosting rounds, feature fraction 1, L1 0 and L2 0.5. The frozen regression objective, 29 ordered features, eight-day origin stride, native missing-value treatment, training-only category encoder, max bin 63, deterministic column-wise CPU training, seed 42 and two threads are unchanged. Model identifier `lightgbm_direct_final`, version `m5-trial13-development-v1`, and dataset identifier `m5-phase-6.6-frozen-development-diverse` distinguish the final fit from fold models. The baseline configuration identifies MA(28) version 1.
+
+The final fit uses only the verified diverse development bundle from 2011-01-29 (d_1) through 2016-04-24 (d_1913), with 191,300 history rows and 100 eligible identities. It uses all 23,300 eligible origin blocks and 652,400 supervised rows. The first sampled origin is d_28 and last is d_1884, so the latest training label is d_1912. The fixed eight-day stride does not place a target at d_1913; that final observed day participates in the origin history for the verification forecast. No off-stride sample or d_1914–d_1941 target was introduced. All candidate parameters were retained without tuning or early stopping. The model has 120 trees and 1,799 leaves, with a 75,678,400-byte Float32 training matrix.
+
+The model package contains native LightGBM text, baseline configuration, selection decision, model card, future single-use holdout protocol, 14 consolidated evidence CSVs, ordered feature and input/output contracts, dataset/model versions, complete fitted identity tuple and category vocabularies, original dataset and experiment fingerprints, training boundaries, required runtime versions and artifact checksums. The origin-only verification predictions have 2,800 rows (100 × 28) from the d_1913 cutoff, no actual sales labels and no error metrics. The model package manifest and its SHA-256 sidecar are independently checked before native load; callers can also supply a trusted expected manifest digest. Native loading checks the frozen configuration, feature order, runtime versions, training dates, category mappings and complete package artifact checksums. There is no pickle or arbitrary Python object deserialization.
+
+| Package item | Recorded value |
+|---|---|
+| Native text model bytes | 192,778 |
+| Native text SHA-256 | `cac782cfcff3ade29d5a9ccfc8b7d365fa0c24dd8e23666206eae1d815da6eed` |
+| Manifest SHA-256 | `9454342292561f929c13a7e06c239c80e5a9d237a59870c3ce5682156ca21164` |
+| Deterministic package bytes | 1,404,739 |
+| Deterministic files including manifest/sidecar | 23 |
+
+
+### Offline inference contract and fallback
+
+The isolated `ml/m5/final_inference.py` module accepts one already-authorized series context. It performs no authorization lookup or database access. Required JSON fields are `series_id`, `item_id`, `store_id`, `forecast_origin` (ISO calendar date), `history_days` (positive calendar span ending on origin) and an `observations` array. Optional `category_id` and `department_id` can be null or absent; native ML requires the entire fitted identity tuple. Each observation contains a unique date within the declared span, nonnegative integer `units_sold` or null, and optional exact decimal-string `sell_price` with scale at most four. Calendar features are derived from target dates using verified Gregorian rules (ISO weekday/week, day of month, month, weekend flag). The optional calendar policy is `gregorian_from_origin`. Externally supplied future sales, realized prices, event or SNAP inputs and unsupported fields are rejected.
+
+History is densified to the declared span with unknown days left null. The previous two dated selling-price observations determine the strictly pre-origin price lag and relative change; absence stays NaN. A complete trailing 28-calendar-day observed-sales window is the conservative availability condition for either strategy. Older missing dates are allowed and retain missing-value semantics in historical feature statistics. Native inference uses the same original feature builder and ordered category encoder as fitting. An origin earlier than the final fit cutoff cannot use the trained challenger.
+
+For success each response contains exactly 28 chronological rows with series ID, origin, target date, horizon step 1–28, finite nonnegative fractional predicted units, model ID/version and actual strategy. Response metadata includes requested strategy, status, reason, historical span, observed count and limitations. Unsupported or malformed input raises a validation error. Forecasts are observations-based expected unit sales, without prediction intervals.
+
+| Condition | Behavior |
+|---|---|
+| Requested MA(28) and complete trailing history | Status ok; 28 fixed trailing-mean forecasts |
+| Requested direct and eligible known identity, compatible artifact, origin at/after cutoff | Status ok; native direct 28-step forecast |
+| Fewer than 28 days or any missing/unknown trailing observation | insufficient_data; no prediction rows |
+| All observed sales zero with complete trailing window, direct requested | fallback to genuine zero MA(28), explicit reason |
+| Unseen product/store series, incomplete or incompatible static identity | MA(28) fallback with explicit origin-only reason |
+| Origin earlier than final model's training cutoff | MA(28) fallback; native fit cannot leak later training observations |
+| Selling price absent | Retain missing price features; native inference remains eligible |
+| Missing or incompatible model package, or unsafe native prediction | MA(28) fallback when the complete trailing window exists |
+
+These rules do not use validation results to switch models per series. They are a cautious research availability contract. MA(7) remains a comparison reference and is not a cold-start substitute. A genuine zero is retained; unknown sales never become zero, and zero expected sales do not prove stock availability or stockout.
+
+### Resource costs and measured final verification
+
+The original reference resource records were verified and retained separately from deterministic final metadata. Baseline telemetry is combined across four models including verification and reporting; isolated baseline inference was not measured. Fitted-model inference times are the recorded three-fold measurements, with direct excluding feature-matrix build and recursive including feedback calculations. Times and RSS are local, contingent measurements.
+
+| Cohort | Method | Training seconds | Inference seconds | Peak RSS MiB | Native model bytes |
+|---|---|---:|---:|---:|---:|
+| lightweight | Four baselines combined | No fit | Unmeasured | 184.16 | 0 |
+| lightweight | Frozen direct | 3.298 | 0.003069 | 264.88 | 1,037,485 |
+| lightweight | Recursive | 0.211 | 4.974368 | 258.59 | 454,333 |
+| diverse | Four baselines combined | No fit | Unmeasured | 233.06 | 0 |
+| diverse | Frozen direct | 13.050 | 0.009860 | 575.92 | 1,096,884 |
+| diverse | Recursive | 0.608 | 25.389114 | 387.39 | 634,031 |
+| diverse | Optimized direct | 12.011 | 0.007103 | 654.64 | 578,517 |
+| lightweight | Optimized direct | 2.848 | 0.002091 | 252.41 | 557,564 |
+
+
+The optimized model uses fewer leaves and fewer native model bytes than frozen direct, but retains training, feature, runtime and category-management overhead. Recursive fitting is inexpensive compared with direct, yet sequential rollout is much slower and less accurate in these cohorts. MA(28) remains a transparent low-complexity benchmark with complete-history requirements. The resource tradeoff supports the provisional decision, with no unsupported full-population runtime extrapolation.
+
+| Final development package measurement | First run | Repeat |
+|---|---:|---:|
+| Full audit (s) | 4.192374 | 4.322926 |
+| Training-example build (s) | 0.762013 | 0.765867 |
+| Final fit (s) | 3.788796 | 3.822514 |
+| Native batched inference, 2,800 rows (s) | 0.002095 | 0.002249 |
+| Verified package load including hashes (s) | 0.005842 | 0.005599 |
+| Offline interface inference, 100 series (s) | 1.080290 | 1.084605 |
+| Offline feature/prediction verification (s) | 2.566858 | 2.578463 |
+| End-to-end elapsed (s) | 11.510086 | 11.698339 |
+| Peak process RSS (MiB) | 577.421875 | 555.968750 |
+
+
+All 2,800 native batched predictions were reproduced exactly after native model reload. The offline interface independently reconstructed every series' feature matrix from the normalized development observations and matched all 2,800 individual forecasts, with zero fallbacks or negative clipping on the actual origin. The repeat fit reproduced all 23 deterministic package file checksums including the native model and unscored prediction artifact. Separate execution telemetry was refreshed. CLI checks using a private temporary development-history JSON returned 28 native forecasts and, with an intentionally missing package path, 28 explicit MA(28) fallback forecasts. The temporary check inputs and outputs were removed.
+
+All **168 ML tests passed in 19.69 seconds** with FutureWarning promoted to error (eight new final-model/selection/inference regressions), including synthetic package tampering, configuration and feature compatibility, exact native reload and feature parity, date alignment, series isolation, invalid/optional metadata, missing history and price behavior, zero histories, safe fallback, prohibited future observations, frozen cutoff/holdout access and deterministic selection. Verified 451 original research file metadata entries and 448 unchanged content fingerprints; the sealed raw evaluation CSV, prepared holdout and sample submission were verified only by metadata. Dependency consistency and Git exclusions passed. Existing sandbox PyArrow CPU-information and pip cache warnings did not block execution.
+
+### Reproduce the audit, package and offline inference
+
+```bash
+ml/.venv/bin/python -m ml.m5.final_model --audit-only
+ml/.venv/bin/python -m ml.m5.final_model
+# The same full command verifies and reproduces the existing final package.
+ml/.venv/bin/python -m ml.m5.final_model
+ml/.venv/bin/python -m pytest ml/tests -q -W error::FutureWarning
+ml/.venv/bin/python -m pip check
+```
+
+The Git-excluded package is `ml/artifacts/m5-final/development-v1/`, with separate variable telemetry in `execution.json`. Its `selection_decision.md`, `model_card.md` and `holdout_protocol.md` are self-contained research documentation. The CLI accepts a local authorized history JSON and defaults to the provisional simple champion.
+
+```bash
+ml/.venv/bin/python -m ml.m5.final_inference --input /path/to/authorized-history.json
+ml/.venv/bin/python -m ml.m5.final_inference --input /path/to/authorized-history.json --strategy direct \
+  --manifest-sha256 9454342292561f929c13a7e06c239c80e5a9d237a59870c3ce5682156ca21164
+```
+
+The offline loader can be reused as `load_model(package_path, trusted_digest)`, with `forecast(context, loaded_model, strategy="direct")`. This supports loading once and forecasting isolated contexts using the measured native path. The interface never reads future labels.
+
+### Future single-use evaluation and Phase 8 handoff
+
+The final holdout d_1914–d_1941 remains sealed. The package's `holdout_protocol.md` freezes the provenance, decision, predeclared champion and challenger, target keys and pooled metric definitions before future separately authorized evaluation. Produce and fingerprint origin-only forecasts first. Open the official holdout labels once for the predefined scoring procedure, verify aligned rows and report every predeclared metric, including missingness and undefined WAPE. Do not choose configurations, tune, refit or calibrate using those scores. Subsequent algorithm or selection changes require independent evaluation data. No final holdout metric has been calculated in Phase 7.
+
+Phase 8 must keep the FastAPI authorization and workspace resource boundary intact. A future service must validate the authenticated subject and workspace membership, map a tenant's authorized product and store identifiers to an explicitly versioned sales-series identity, and aggregate recorded unit sales per calendar day and consistent base unit. Absence must remain unknown unless transaction completeness establishes a genuine zero. Shipments and adjustments are recorded stock movements; they cannot independently establish sales demand or lost sales. Historical selling prices are separate from costs. Never map an arbitrary customer product to an M5 training identifier.
+
+The native challenger is a restricted M5 research artifact. Commercial deployment needs applicable data/model rights and fresh customer-domain validation, a separately authorized model/version and training provenance, appropriate identity handling for unseen products, monitoring of coverage and bias and retraining criteria. The production service should receive an already-authorized context, load a trusted pinned package only where permitted, return explicit availability/model metadata and preserve existing missing-data states when input coverage fails. MA(28)'s origin-only calculation is a transparent future benchmark for authorized customer sales, subject to appropriate product validation. The existing operational schema, application, database and authentication remain untouched in this phase. Phase 8 integration and future independent evaluation require their own explicit implementation work.
+
+## Phase 8.1 — Real customer sales foundation and forecast readiness
+
+The operational schema at revision 0004 had no verified customer-sales dataset. Stock movements, receipts, adjustments and procurement records describe physical stock and ordering activity; none establish complete observed daily customer sales on their own. An outbound movement cannot establish that a customer purchased the quantity or reveal unmet demand. Missing observations and actual zero sales remain distinct.
+
+The new workspace-scoped daily-sales revision table reserves exact integer recorded units, a product base-unit snapshot, UTC business date, coverage state and verified customer-source provenance. Revision 0005 is additive and the normal local table is empty. Forecast readiness evaluates the latest canonical records over 28 completed calendar dates ending at the requested origin. Unverified, partial, mismatched-unit or missing records cannot satisfy the MA(28) eligibility contract. No prediction or model invocation occurs. The normalized customer-sales source and future ingestion must establish reliable source rights, product mappings and explicit complete-date coverage.
+
+See [Forecasting foundation](FORECASTING.md) for the customer-domain contract, private readiness API, security and migration checks. The Phase 7 artifact remains noncommercial M5 research, with the final evaluation holdout sealed. No M5 record, fitted model, training framework or result enters an operational customer workspace. The backend uses its existing Python 3.12 dependencies; all 168 isolated ML tests passed. Phase 8.2 will establish verified ingestion, source lineage and corrections; customer-specific forecasting, data rights and chronological domain evaluation remain prerequisites for future integration.
+
+## Phase 8.4 — Challenger compatibility
+
+The frozen direct Trial 13 challenger `lightgbm_direct_final`, version `m5-trial13-development-v1`, was fitted on the Phase 7.6 M5 development cohort. Keep it private for authorized research under the applicable M5 terms. Customer serving and redistribution rights have not been established. Its development reference is an unscored reproduction check. The sealed evaluation observations remain untouched.
+
+### Frozen feature order and domain audit
+
+Let t denote the last completed history date. The direct model uses the same origin history for all 28 steps. The following groups follow the native order. Names within a group are listed in order, with numeric suffixes expanded left to right.
+
+| Positions | Frozen inputs | Availability in StockPilot |
+|---|---|---|
+| 1–5 | `series_id`, `item_id`, `store_id`, `category_id`, `department_id` | Exact fitted M5 vocabulary and identity tuple. Workspace product UUIDs, SKUs and category names have no valid mapping. A future model needs effective-dated product, location and classification history with an explicit unseen-identity policy. |
+| 6–9 | `origin_lag_{1,7,14,28}` | Verified daily units at t, t−6, t−13 and t−27. A recorded zero is valid. Missing dates cannot be inferred from shipments. |
+| 10–16 | `origin_rolling_mean_{7,14,28}`, `origin_rolling_std_{7,28}`, `origin_rolling_zero_ratio_{7,28}` | Computable from complete, consistent base-unit sales through t. |
+| 17–20 | `origin_historical_observed_days`, `origin_historical_zero_ratio`, `origin_days_since_last_positive`, `origin_historical_nonzero_mean` | Expanding history from a declared start through t. Requires longer history when available. Preserve undefined positive-sale statistics. A trailing 28-day query alone cannot reconstruct these. |
+| 21–23 | `origin_price_lag_1`, `origin_price_lag_1_missing`, `origin_price_relative_change_1d` | Historical selling price at t−1, its missing indicator and change versus t−2 with a positive denominator. Preserve native missing values. StockPilot lacks this dated selling-price feed. Purchase cost and future prices are invalid substitutes. |
+| 24–29 | `horizon_step`, `target_day_of_week`, `target_day_of_month`, `target_month`, `target_week_of_year`, `target_is_weekend` | Known from the target dates t+1 through t+28. No event, promotion or SNAP schedule is required or accepted. |
+
+The adapter uses all 1,913 days from 2011-01-29 to 2016-04-24 for each of 100 identities. The last 28 dates must have consecutive observations. A customer product meeting MA(28) readiness still fails the identity, rights and validation gates. The research adapter has no customer input mode.
+
+### Trust, reproduction and performance
+
+From the repository root, use the authorized private `ml/artifacts/m5-final/development-v1` package and `data/processed/m5-pipeline-diverse/prepared/development/sales.parquet` already prepared in earlier phases. If absent, leave the research check unavailable. Never substitute another model or select new series. The runtime must match Python 3.14.2, LightGBM 4.7.0, NumPy 2.3.5, pandas 2.3.3, PyArrow 23.0.1, SciPy 1.17.1 and Narwhals 2.31.0. The Python 3.12.16 API image has no LightGBM dependency.
+
+```bash
+ENVIRONMENT=research STOCKPILOT_M5_RESEARCH=1 OMP_NUM_THREADS=2 ml/.venv/bin/python -m ml.m5.challenger
+ENVIRONMENT=test STOCKPILOT_M5_RESEARCH=1 OMP_NUM_THREADS=2 ml/.venv/bin/python -m pytest -q -W error::FutureWarning \
+  ml/tests/test_m5_challenger.py \
+  ml/tests/test_m5_baselines.py \
+  ml/tests/test_m5_final.py::test_json_input_schema_and_observation_validation \
+  ml/tests/test_m5_direct.py::test_missing_sales_price_and_unseen_category_preservation \
+  ml/tests/test_m5_direct.py::test_reject_history_after_cutoff_target_dated_features_and_inconsistent_ids \
+  ml/tests/test_m5_direct.py::test_clipping_negative_and_rejecting_nonfinite_predictions
+```
+
+The gate requires both the explicit opt-in and `ENVIRONMENT=research` or `test` on load and prediction. A production invocation with opt-in returned `research_disabled` and exit 2. The CLI accepts no arguments. The adapter pins manifest SHA-256 `9454342292561f929c13a7e06c239c80e5a9d237a59870c3ce5682156ca21164`, checks its sidecar, rejects path aliases and verifies size-bounded file contents before native loading from a private temporary snapshot. The Phase 7 loader checks feature order, model metadata, configuration, runtime, vocabularies and native boosting rounds. Only native text is used. The development table is read from checksum-verified bytes. No future sales or arbitrary serialized Python objects are input.
+
+Both independent loads exactly reproduced all 2,800 versioned predictions per pass for 2016-04-25 through 2016-05-22. Each series yielded 28 aligned, finite, nonnegative values. The native file measured 192,778 bytes. Verified package loads took 12.97 and 9.67 ms within full adapter initialization times of 122.52 and 41.88 ms including fixture preparation. Median prediction time was 19.26 ms over 200 single-series calls including history and output checks. Peak local process RSS was 232.89 MiB. These are isolated measurements with two prediction threads. The 45 focused ML tests passed, including disabled mode, integrity, fallback refusal, future inputs, missing history, cross-series checks and reload. Training suites were excluded.
+
+### Requirements before any customer challenger
+
+Require documented training, retention and serving rights, a separately approved customer-domain version and reproducible signed-off provenance. Define the history start and minimum coverage for every series before evaluation. Require at least 28 complete attested same-unit days plus the declared expanding history and enough earlier origins for independent temporal validation. Reconstruct the features and corrections known at each origin. Validate required metadata, selling prices and missingness policies. Compare against MA(28) on identical rolling origins and horizons using MAE, RMSE, signed bias and WAPE where actual volume is positive. Check coverage, zero-heavy groups, cold starts and per-segment regressions. Set acceptance thresholds, latency and resource budgets, monitoring, fallback disclosure and rollback criteria before deployment. Record the approved version and accountable release decision. M5 performance alone cannot establish any of these conditions.
+
+## Phase 8.6 operational boundary
+
+Customer results remain MA(28) on eligible observed sales. Daily expectations are the integer window total divided by 28, including explicit zeros. The horizon total is the exact window sum. Latest corrections can revise past inputs, so this snapshot cannot reconstruct what a model knew on a past date. No lost-sales, availability or stockout labels follow from a zero sale. The 45 focused research contract tests passed on authorized development fixtures. No training, tuning or evaluation holdout reads occurred. The M5 usage restrictions and customer deployment gates above remain in effect.
