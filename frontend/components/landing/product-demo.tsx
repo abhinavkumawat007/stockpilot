@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { Info, RotateCcw, SlidersHorizontal } from "lucide-react";
 import { MetricCard } from "@/components/dashboard/metric-card";
@@ -70,7 +71,7 @@ export function ProductDemo() {
           <h2 id="demo-title">See demand <span>before it arrives.</span></h2>
         </div>
         <p className="story-detail">
-          What if sales pick up or a delivery takes longer? Adjust demand or lead time to see how many units you’d reorder.
+          Adjust demand or lead time to see how much stock a sample retailer would need before the next delivery.
         </p>
       </div>
 
@@ -103,7 +104,8 @@ export function ProductDemo() {
           <Explanation ready={!!panel} leadTime={leadTime} demand={demand} reorder={reorder} />
         </div>
       </div>
-      <p className="demo-note">This simplified example uses sample data. It makes no model predictions and places no orders.</p>
+      <p className="demo-note">This sample calculator covers lead time only. It makes no model predictions and places no orders.{" "}
+        <Link className="underline text-accent-text" prefetch={false} href="/demo">See how supplier rules change the order →</Link></p>
       <noscript><p className="demo-note">Showing the default scenario. Enable JavaScript to adjust demand and lead time.</p></noscript>
     </section>
   );

@@ -24,6 +24,34 @@ async function post(page: Page, path: string, data?: object, status = 201) {
   return await response.json();
 }
 
+test("workspace guide offers keyboard-accessible setup without prerequisites", async ({ page, accountFor, browserName }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await login(page, await accountFor());
+  const guide = page.getByRole("region", { name: "Workspace setup" });
+  const toggle = guide.locator("summary");
+  await expect(guide.getByRole("link", { name: /Start with a category/ })).toHaveAttribute("href", inventoryPath);
+  await toggle.press("Enter");
+  // macOS WebKit uses Option+Tab to include links in native focus traversal.
+  await page.keyboard.press(browserName === "webkit" && process.platform === "darwin" ? "Alt+Tab" : "Tab");
+  await expect(guide.getByRole("link", { name: /Manage inventory/ })).toBeFocused();
+  const links = guide.getByRole("list").getByRole("link");
+  await expect(links).toHaveCount(6);
+  for (const [i, path] of ["inventory", "suppliers", "purchase-orders", "sales", "forecasts", "replenishment"].entries()) {
+    await expect(links.nth(i)).toHaveAttribute("href", "/dashboard/" + path);
+  }
+  for (const width of [1440, 390, 320]) {
+    await page.setViewportSize({ width, height: 820 });
+    for (const theme of ["Light", "Dark"] as const) {
+      await setTheme(page, theme);
+      await expect(links.last()).toBeVisible();
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+    }
+  }
+  await links.first().press("Enter");
+  await expect(page).toHaveURL(inventoryPath);
+  await expect(page.getByText("No products yet")).toBeVisible();
+});
+
 test("operational dashboard follows committed inventory and purchase order changes", async ({ page, accountFor }) => {
   await page.setViewportSize({ width: 1440, height: 960 });
   await page.emulateMedia({ reducedMotion: "reduce" });
@@ -54,6 +82,7 @@ test("operational dashboard follows committed inventory and purchase order chang
   await refreshOverview(page);
   await expect(metric(page, "Products").locator(".metric")).toContainText("1");
   await expect(metric(page, "Stock on hand")).toHaveAttribute("data-missing", "true");
+  await expect(page.getByRole("link", { name: /Review unknown stock · 1 product/ })).toBeVisible();
   await expect(metric(page, "Low stock")).toHaveAttribute("data-missing", "true");
   await expect(page.getByRole("article", { name: "Inventory health" })).toContainText("Unknown");
 
@@ -68,6 +97,7 @@ test("operational dashboard follows committed inventory and purchase order chang
   await expect(metric(page, "Stock on hand").locator(".metric")).toContainText("10 each");
   await expect(page.locator(".health-legend").getByText("100%")).toBeVisible();
   await expect(activity(page)).toContainText("Opening stock");
+  await expect(page.locator(".setup-next")).toHaveCount(0);
 
   await page.goto(inventoryPath);
   await action(page, "Steel washer", "Ship stock");
@@ -120,9 +150,9 @@ test("operational dashboard follows committed inventory and purchase order chang
   await metric(page, "Stock on hand").getByText("Unit totals").click();
   await expect(metric(page, "Stock on hand").locator("dl")).toContainText("litre");
   await expect(metric(page, "Stock on hand").locator("dl")).toContainText("7");
-  await expect(page.getByText("No forecast yet")).toBeVisible();
+  await expect(page.getByText("Forecasts by product")).toBeVisible();
   await expect(page.getByText("Risk not assessed")).toBeVisible();
-  await expect(page.getByText("No suggestions yet")).toBeVisible();
+  await expect(page.getByText("Product reorder planning")).toBeVisible();
   for (const theme of ["Dark", "Light"] as const) {
     await setTheme(page, theme);
     await captureDashboard(page, `dashboard-populated-${theme.toLowerCase()}`);
@@ -151,6 +181,7 @@ test("overview handles errors, retries and session changes", async ({ page, acco
   }));
   await button(page, "Refresh overview").press("Enter");
   await expect(metric(page, "Products")).toHaveAttribute("data-state", "error");
+  await expect(page.getByRole("region", { name: "Workspace setup" })).toHaveCount(0);
   await expect(page.getByText("Fixture overview failure").first()).toBeVisible();
   await page.unroute("**/api/inventory/dashboard/overview");
   await button(page, "Refresh overview").click();

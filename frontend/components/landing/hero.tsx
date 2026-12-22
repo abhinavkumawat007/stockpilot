@@ -26,7 +26,7 @@ export function Hero() {
         <p className="eyebrow"><span className="landing-stripes" aria-hidden />Inventory intelligence</p>
         <h1 id="hero-title">Know what sells. <span>Before it sells.</span></h1>
         <p className="intro">
-          StockPilot will use sales history and stock levels to help retailers decide what to reorder, how much, and when.
+          StockPilot uses sales history and stock levels to help retailers decide what to reorder, how much, and when.
         </p>
         <div className="hero-actions">
           <Link href="/register" prefetch={false} className={buttonClassName()}>

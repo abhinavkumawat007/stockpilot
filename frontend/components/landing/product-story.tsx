@@ -26,9 +26,9 @@ export function Problem() {
 }
 
 const steps = [
-  ["Check availability", "Line up sales with stock records to flag the hours when the shelf was empty."],
-  ["Estimate demand", "Use sales patterns and seasonal changes to show a range of likely demand for each product."],
-  ["Plan the next order", "Compare that range with stock on hand, incoming orders and supplier lead times before deciding what to buy."],
+  ["Check availability", "Review recorded stock and check which supplier deliveries are still outstanding."],
+  ["Estimate demand", "Use the average of 28 verified sales days to estimate daily sales for the next four weeks."],
+  ["Plan the next order", "Review a suggested quantity based on stock, expected sales, incoming orders and supplier lead time."],
 ];
 
 export function Workflow() {
@@ -40,7 +40,7 @@ export function Workflow() {
           <StoryMotionToggle />
         </div>
         <h2 id="workflow-title">From sale to reorder.</h2>
-        <p className="story-detail">The planned workflow follows a single product through three steps.</p>
+        <p className="story-detail">Follow one product from its stock count to a reorder decision.</p>
         <ol>
           {steps.map(([title, detail], index) => (
             <li key={title} data-step={index + 1}>
@@ -59,17 +59,17 @@ export function Workflow() {
 const capabilities = [
   {
     title: "Inventory intelligence",
-    detail: "Separate what’s ready to sell from stock that’s reserved or still on its way.",
+    detail: "Track stock on hand, incoming deliveries and products that still need a count.",
     Drawing: StockRack,
   },
   {
     title: "Demand forecasting",
-    detail: "Compare past sales with expected demand and see where the outlook is uncertain.",
+    detail: "Compare recorded sales with a 28-day moving average forecast.",
     Drawing: DemandTrace,
   },
   {
     title: "Intelligent reorder suggestions",
-    detail: "See when to buy and how much, with the stock levels and supplier lead times behind each suggestion.",
+    detail: "See how supplier terms and your safety stock affect the suggested quantity.",
     Drawing: OrderPoint,
   },
   {
@@ -86,10 +86,10 @@ export function Capabilities() {
         <div className="capability-heading">
           <div>
             <p className="eyebrow"><span>04</span> Capabilities</p>
-            <h2 id="capabilities-title">On the roadmap.</h2>
+            <h2 id="capabilities-title">In your workspace.</h2>
           </div>
           <p className="story-detail">
-            The demo uses a sample product. These four tools are planned for your own inventory.
+            The demo uses a sample product. Your workspace uses your own records.
           </p>
         </div>
         <dl>
@@ -112,7 +112,7 @@ export function AccountAccess() {
         <p className="eyebrow"><span className="landing-stripes" aria-hidden />Available now</p>
         <h2 id="access-title">What would you <span>order next?</span></h2>
         <p className="story-detail">
-          Try the demo with sample data. Create an account to open your private overview and check service connections.
+          Create a private workspace and add your first product, or try the demo with sample data.
         </p>
         <div className="hero-actions">
           <Link className={buttonClassName()} href="/register" prefetch={false}>

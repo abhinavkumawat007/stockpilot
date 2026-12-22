@@ -28,3 +28,27 @@ body:has(.inventory-dialog[data-state="open"]) .toast-viewport { z-index: 19; }
   .inventory-form { grid-template-columns: minmax(0, 1fr); }
   .inventory-scroll-hint { display: block; @apply text-caption text-muted-foreground; }
 }
+
+.coverage-panel {
+  @apply text-description;
+  border-block: 1px solid var(--border);
+  margin-top: --spacing(4);
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}
+.coverage-panel summary { @apply text-card-title; cursor: pointer; padding-block: --spacing(3); }
+.coverage-panel summary:focus-visible, .coverage-scroll:focus-visible { outline: var(--focus-ring); outline-offset: -2px; }
+.coverage-panel p { @apply text-secondary-foreground; margin-bottom: --spacing(2); }
+.coverage-panel p[role="alert"] { color: var(--danger); }
+.coverage-panel .inventory-form > * { min-width: 0; }
+.coverage-panel .button { white-space: normal; height: auto; }
+.coverage-summary { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr)); gap: --spacing(2); margin-block: --spacing(3); }
+.coverage-stats { @apply text-caption; margin-top: --spacing(2); }
+.coverage-stats div { display: flex; justify-content: space-between; flex-wrap: wrap; gap: --spacing(1); padding-block: --spacing(1); }
+.coverage-stats dt { @apply text-secondary-foreground; }
+.coverage-panel .coverage-stats dd { @apply text-description; }
+.coverage-scroll { overflow: auto; max-height: 16rem; }
+.coverage-scroll table { @apply text-caption; text-align: right; width: 100%; white-space: nowrap; }
+.coverage-scroll th, .coverage-scroll td { padding: --spacing(2); border-bottom: 1px solid var(--border); }
+.coverage-scroll thead th { position: sticky; top: 0; background: var(--elevated); }

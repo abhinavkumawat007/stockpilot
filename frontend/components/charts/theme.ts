@@ -5,6 +5,9 @@ export function readChartTheme(element: HTMLElement) {
   const token = (name: string) => style.getPropertyValue(name).trim();
   return {
     fontFamily: style.fontFamily,
+    info: token("--info"),
+    success: token("--success"),
+    danger: token("--danger"),
     accent: token("--chart-series"),
     amber: token("--chart-comparison"),
     grid: token("--chart-grid"),

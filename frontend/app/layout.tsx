@@ -10,7 +10,7 @@ import "@/components/ui/overlays.css";
 
 export const metadata: Metadata = {
   title: { default: "StockPilot | Inventory intelligence", template: "%s | StockPilot" },
-  description: "Predict demand. Prevent stockouts. Optimize inventory.",
+  description: "Track retail inventory, estimate sales and plan replenishment using supplier terms.",
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {

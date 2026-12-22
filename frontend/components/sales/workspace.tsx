@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useCallback, useMemo, useRef, useState } from "react";
 import { CalendarDays, Plus, Upload } from "lucide-react";
 import type { ColumnDef } from "@tanstack/react-table";
@@ -48,7 +49,9 @@ function ReadinessPanel({ product, version }: { product: SalesProduct | null; ve
             ["Unit mismatch", result.data.unit_mismatch_days], ["Invalid", result.data.invalid_days],
           ].map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>
           {result.data.reason_codes.length > 0 && <ul className="sales-note">{result.data.reason_codes.map((reason) => <li key={reason}>{reasons[reason] ?? "Review the sales observations."}</li>)}</ul>}
-          <p className="sales-note">The MA(28) forecast API requires 28 eligible days.</p>
+          {result.data.status === "ready" ?
+            <Link className="sales-note underline" href="/dashboard/forecasts">Open Demand Forecasting and select the same product and date →</Link> :
+            <p className="sales-note">Review the flagged days and correct the sales history. Only record zero when you verified there were no sales.</p>}
         </div>}
   </section>;
 }

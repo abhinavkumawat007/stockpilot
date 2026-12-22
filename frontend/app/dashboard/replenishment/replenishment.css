@@ -1,0 +1,91 @@
+@reference "../../globals.css";
+
+.plan-workspace, .plan-dialog { overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+.plan-stack { display: grid; grid-template-columns: minmax(0, 1fr); gap: --spacing(4); }
+.plan-workspace, .plan-workspace :is(.card-content, .field, .field-control, .panel, fieldset, figure),
+.plan-dialog .inventory-form > * { min-width: 0; }
+.plan-workspace :is(p,li,dl,summary), .plan-dialog p { @apply text-description; }
+.plan-workspace :is(h2:not(.metric-card h2), h3) { @apply text-section; }
+.plan-selector, .plan-toolbar, .plan-toolbar > div, .plan-case-head, .plan-key {
+  display: flex; flex-wrap: wrap; gap: --spacing(3); align-items: center;
+}
+.plan-toolbar { justify-content: space-between; }
+.plan-selector .sales-picker { flex: 1 1 260px; }
+.plan-selector .sales-note { grid-column: 1/-1; }
+.plan-toolbar > div, .plan-product, .plan-key { @apply text-nav; color: var(--secondary); min-width: 0; }
+.plan-product { border-left: 2px solid var(--accent); padding-left: --spacing(3); margin-top: --spacing(5); max-width: 28%; }
+.plan-start, .plan-locked { position: relative; isolation: isolate; display: grid; justify-items: start; align-content: center;
+  gap: --spacing(3); padding: clamp(22px,4vw,52px); min-height: 260px; overflow: hidden; }
+.plan-start::before, .plan-locked::before { content: ""; position: absolute; inset: 0; z-index: -1;
+  background: radial-gradient(var(--border-strong) 1px,transparent 1.1px) 0 0 / 16px 16px;
+  mask-image: linear-gradient(105deg, transparent 25%, black); }
+.plan-start h2 { font-size: clamp(1.2rem,2.6vw,2rem) !important; letter-spacing: -.04em; line-height: 1.15; max-width: 23ch; }
+.plan-start p, .plan-locked p { max-width: 48ch; color: var(--secondary); }
+.plan-start .eyebrow, .plan-locked svg, .plan-steps svg:first-child, .plan-quantity, .plan-key [data-line="0"],
+.plan-metrics > :last-child .metric { color: var(--accent-text); }
+.plan-steps { display: flex; flex-wrap: wrap; gap: --spacing(2); margin-top: --spacing(3); }
+.plan-steps a { @apply text-nav; display: inline-flex; align-items: center; gap: --spacing(2); padding: 10px 14px;
+  border-radius: var(--radius-control); background: var(--surface); border: 1px solid var(--border-strong); }
+.plan-steps a:hover { border-color: var(--accent); }
+.plan-steps svg { width: 16px; height: 16px; }
+.plan-steps svg:last-child { color: var(--secondary); margin-left: --spacing(3); }
+.plan-link { @apply text-description; display: inline-flex; align-items: center; gap: 4px; color: var(--accent-text); font-weight: 550; min-height: 28px; }
+.plan-link:hover { text-decoration: underline; }
+.plan-main, .plan-metrics, .plan-pair, .plan-checklist, .plan-case-grid { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: --spacing(3); }
+.plan-metrics .metric { font-size: clamp(1.2rem,2.2vw,1.72rem); min-width: 0; }
+.plan-metrics > :last-child { border-color: color-mix(in srgb, var(--accent) 45%,var(--border)); }
+.plan-main { grid-template-columns: minmax(0,1.95fr) minmax(280px,1fr); align-items: start; }
+.plan-quantity { display: block; @apply text-page; margin-bottom: --spacing(2); }
+.plan-workspace summary { cursor: pointer; font-weight: 550; padding-block: --spacing(2); }
+.plan-facts { margin-block: --spacing(3); }
+.plan-facts div, .plan-checklist li, .plan-arrivals li { display: flex; flex-wrap: wrap; align-items: center;
+  justify-content: space-between; gap: --spacing(2); padding-block: --spacing(2); border-bottom: 1px solid var(--border); }
+.plan-facts dt, .plan-scroll small { color: var(--secondary); }
+.plan-facts dd { font-weight: 550; }
+.plan-arrivals { max-height: 275px; overflow: auto; }
+.plan-arrivals li > :last-child { text-align: right; }
+.plan-checklist li { background: var(--elevated); padding: --spacing(3); border: 0; border-radius: var(--radius-control); }
+.plan-key [data-line="1"] { color: var(--info); }
+.plan-key [data-line="2"], .plan-in { color: var(--success); }
+.plan-key [data-line="3"] { color: var(--text); }
+.plan-warning { color: var(--warning); }
+.plan-zero { color: var(--danger); }
+.plan-chart figcaption p { margin-top: --spacing(2); }
+.plan-chart .heading-actions, .plan-chart .field { min-width: 0; max-width: 100%; }
+.plan-case { padding: --spacing(4); background: var(--elevated); border: 1px solid var(--border); border-radius: var(--radius-control); }
+.plan-case-head { margin-bottom: --spacing(3); }
+.plan-case-head .field { flex: 1 1 100px; max-width: 250px; }
+.plan-case-head .field > div:first-child { @apply sr-only; }
+.plan-case-head .icon-button { margin-left: auto; }
+.plan-case .input { background-color: var(--surface); min-width: 0; max-width: 100%; }
+.plan-case .button { margin-top: --spacing(2); }
+.plan-workspace .button, .plan-dialog .button { white-space: normal; height: auto; }
+.plan-scroll { overflow: auto; max-height: 395px; scrollbar-color: var(--border-strong) var(--surface); }
+.plan-scroll table { width: 100%; border-collapse: collapse; @apply text-description; text-align: right; white-space: nowrap; }
+.plan-scroll :is(th,td) { border-bottom: 1px solid var(--border); padding: 10px; }
+.plan-scroll tr > :first-child { text-align: left; min-width: 7rem; max-width: 8rem; white-space: normal; position: sticky; left: 0; background: var(--surface); }
+#coverage-days .plan-scroll tr > :first-child { white-space: nowrap; }
+.plan-scroll thead th { position: sticky; top: 0; background: var(--elevated); z-index: 1; color: var(--secondary); @apply text-nav; }
+.plan-scroll thead th:first-child { z-index: 2; }
+.plan-scroll tr:hover td { background: var(--elevated); }
+.plan-foot { display: grid; gap: --spacing(2); padding-bottom: --spacing(4); }
+.plan-workspace [id] { scroll-margin-top: 95px; }
+@media (width >= 650px) {
+  .plan-selector .sales-picker { grid-template-columns: minmax(0,1fr) minmax(0,1.65fr); }
+}
+@media (width >= 900px) {
+  .plan-metrics { grid-template-columns: repeat(4,minmax(0,1fr)); }
+  .plan-case-grid { grid-template-columns: 1.15fr 1.65fr .85fr 1fr 1.2fr; }
+}
+@media (width < 870px) {
+  .plan-main, .plan-pair, .plan-checklist { grid-template-columns: minmax(0,1fr); }
+}
+@media (width < 650px) {
+  .plan-product { max-width: 100%; margin: 0; }
+  .plan-metrics .metric-icon { display: none; }
+  .plan-case-grid { grid-template-columns: minmax(0,1fr); }
+  .plan-case { padding: --spacing(3); }
+  .plan-steps { display: grid; width: 100%; }
+  .plan-steps svg:last-child { margin-left: auto; }
+  .plan-scroll::before { content: "Scroll horizontally for more →"; display: block; @apply text-caption text-secondary-foreground; padding-bottom: 8px; }
+}

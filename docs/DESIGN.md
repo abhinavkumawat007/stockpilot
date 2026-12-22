@@ -53,8 +53,8 @@ Use Tailwind’s 4px spacing unit, 16px grid gaps and 22px default panel padding
 - Use 140ms control transitions and 180ms layout transitions. Reduced motion disables transitions, animations and the action arrow movement.
 - The sidebar switches to a sheet at 980px. The home hero stacks at 760px. Dashboard metrics use four or two columns based on available content width. Keep long labels legible and test down to 320px.
 - The desktop sidebar is 248px expanded and 68px collapsed. A dashboard-scoped preference cookie supplies the initial render state. The width transition uses the shared layout duration and respects reduced motion.
-- The collapsed rail keeps accessible names for each entry. Overview shows a tooltip on hover or keyboard focus. Planned modules expose their names and status to screen readers and show hover tooltips without adding links or tab stops. Use the orange accent and `aria-current="page"` on the active destination.
-- On mobile, the drawer has a separate scroll area for navigation, with the brand, close control and planned-module legend in view. Escape returns focus to the opener. Selecting Overview moves focus to the main content, and widening past 980px closes the drawer and focuses the desktop toggle. macOS WebKit uses Option+Tab and Option+Shift+Tab for link traversal with its default keyboard preference. The navigation sheet handles the modified Tab wrap at the first and last focusable controls, while Radix provides the ordinary Tab loop and focus containment.
+- The collapsed rail keeps accessible names for each entry. Each link shows a tooltip on hover or keyboard focus. The sidebar and command palette list implemented destinations only. Sales Analytics, Model Lab, Alerts and Datasets remain roadmap items. Settings opens the protected account, appearance, password recovery and workspace controls. Use the orange accent and `aria-current="page"` on the active destination.
+- On mobile, the drawer has a separate scroll area for navigation, with the brand and close control in view. Escape returns focus to the opener. Selecting Overview moves focus to the main content, and widening past 980px closes the drawer and focuses the desktop toggle. macOS WebKit uses Option+Tab and Option+Shift+Tab for link traversal with its default keyboard preference. The navigation sheet handles the modified Tab wrap at the first and last focusable controls, while Radix provides the ordinary Tab loop and focus containment.
 - Check normal text at 4.5:1 or higher and large text, control boundaries and focus indicators at 3:1 or higher. The light canvas needs darker muted text than #71717A. Small orange links use the stronger foreground token.
 - Future charts should read `--chart-series`, `--chart-comparison`, `--chart-grid`, `--chart-label`, `--chart-positive` and `--chart-negative` when the resolved theme changes. Include units, dates, accessible summaries and uncertainty when data becomes available.
 
@@ -179,12 +179,12 @@ The reference review drew on how [Terminal Industries](https://terminal-industri
 | Area | Purpose and behavior |
 | --- | --- |
 | Header and footer | Both use the same section anchors. At 980px and below the header puts links in a native disclosure. Selection, outside interaction or Escape closes the menu. Escape returns focus to the opener. Theme controls remain visible. The footer keeps product and account links visible at every size. |
-| Hero | “Know what sells. Before it sells.” pairs with the original inventory drawing. Get started opens registration. How it works jumps to the planned workflow. The hero stacks at 760px and below, with the actions before the drawing. |
+| Hero | “Know what sells. Before it sells.” pairs with the original inventory drawing. Get started opens registration. How it works jumps to the product workflow. The hero stacks at 760px and below, with the actions before the drawing. |
 | The problem | A product selling out at noon illustrates why receipts can understate demand. The buying decision weighs missed sales against cash tied up in stock. |
 | How it works | An ordered list describes availability, demand estimation and ordering. `PlanningDiagram` follows the three steps as the visitor scrolls. The text explains every step independently. |
 | Interactive demo | **Try demo** jumps to `#demo`. Adjust demand and lead time for the orange parcel, inspect the daily values and check the reorder calculation. |
-| Capabilities | The illustrated roadmap is a read-only list of four planned tools. Keep entries unlinked until their routes and functionality exist. |
-| Account access | Describe the available private overview and connection checks. Create account and Sign in open the existing account pages. Try demo returns to the sample scenario. |
+| Capabilities | The illustrated list describes four available tools and distinguishes workspace records from the sample demo. |
+| Account access | Invite visitors to start with their first product. Create account and Sign in open the existing account pages. Try demo returns to the sample scenario. |
 
 ### Landing page verification
 
@@ -322,7 +322,7 @@ The 195.99 KiB comprises 175.67 KiB for ECharts and 20.32 KiB for the help toolt
 
 ### Capabilities and account access
 
-[The roadmap](../frontend/components/landing/product-story.tsx) follows the sample demo. Its heading and introduction identify all four capabilities as planned. A definition list pairs each name with an explanation. The [SVG illustrations](../frontend/components/landing/capability-art.tsx) show a stock rack, a demand trace, a reorder point and alternative delivery paths. They use schematic shapes without measured values or model output. The text carries the meaning independently, so the SVGs are decorative and hidden from assistive technology.
+[The capabilities section](../frontend/components/landing/product-story.tsx) follows the sample demo and explains how the private workspace differs. A definition list pairs each name with an explanation. The [SVG illustrations](../frontend/components/landing/capability-art.tsx) show a stock rack, a demand trace, a reorder point and alternative delivery paths. They use schematic shapes without measured values or model output. The text carries the meaning independently, so the SVGs are decorative and hidden from assistive technology.
 
 The [landing styles](../frontend/app/home.css) give the two isometric drawings more space on opposite corners of a shared grid. Above 1100px, each wide panel isolates its illustration behind the copy. At 1100px and below the grid uses equal columns. At 760px and below the drawings follow the copy in one column. Preserve this reading order and keep the diagrams free of controls.
 
@@ -770,3 +770,27 @@ The deferred SVG chart uses a solid historical line and separate dashed predicti
 ### Phase 8.6 consistency audit
 
 The existing layout is unchanged. One authenticated response drives the four summary cards, history and forecast series, cutoff, 56-date accessible alternative and 28 daily predictions. Changing product or origin removes the old report immediately. Refresh retrieves the latest committed revisions. An insufficient window presents coverage and sales-entry guidance without drawing a baseline at zero. See [verification and limitations](FORECASTING.md#phase-86--final-integration-audit).
+
+### Phase 9.4 product coverage disclosure
+
+Inventory → View details opens the existing product dialog. The 28-day stock coverage disclosure loads live evidence only when expanded. Native labeled fields allow one scenario at a time. Reset discards hypothetical inputs and rereads the baseline. The comparison displays the recorded starting quantity and owner-approved buffer separately from projected end-of-day net coverage. Exact daily tables distinguish expected sales, confirmed quantities and what-if receipts. Negative and below-buffer cells carry text. A focusable table region contains horizontal scrolling at phone widths. The compact disclosure uses the existing dialog, theme tokens and controls without an additional chart runtime.
+
+### Phase 9.5 Replenishment Intelligence
+
+The protected planning page puts the active-product picker and evidence checklist before four compact metrics. The coverage chart and order explanation sit side by side on wide screens. Supplier approval evidence and open deliveries precede the unsaved scenario studio and scrollable comparison tables. At narrow widths, panels stack and metrics retain two columns. Table headers and the first column stay visible when scrolling.
+
+The deferred ECharts SVG uses stable case symbols and theme colors, a zero line, dotted buffer and separate confirmed and hypothetical receipt markers. Dashed segments after the first deficit have text equivalents. Only coordinates use floating point. Tooltips, case summaries and keyboard-scrollable daily data preserve exact API values. The chart respects reduced motion. Labeled native controls, a review step, required attestation, dialog focus handling and clear blocked states support keyboard use. See [verification and captures](REPLENISHMENT.md#phase-95-verification).
+
+### Phase 10.1 Workspace guide
+
+The live overview shows a native disclosure after a successful snapshot. The shortcut offers a category and product starting point when there are no active products, then highlights active products without a recorded balance. A known zero counts as recorded. When all active balances are known the shortcut disappears, while the guide remains available. Loading and failure states never imply an empty catalog.
+
+The ordered guide links to all six workflows in the [first-product sequence](../README.md#set-up-your-first-product). The disclosure supports Enter and Space. Links wrap into a single column on phones. No animation, saved progress, extra fetches or inferred completion badges are required. Product-level forecast and replenishment prompts replace claims about missing data that the overview cannot verify. Sales readiness links to the forecast picker. A ready forecast links to current planning for the authorized product, without carrying a historical origin into planning.
+
+### Phase 10.2 Public product tour
+
+**Product tour** opens `/demo` from desktop, mobile or footer navigation. **Try demo** still opens the interactive landing calculator. The tour follows one synthetic SKU, BRG-6204, through six steps. The same step buttons wrap into two rows on phones. Pressed state, an underline, a polite live region and native buttons support keyboard navigation without motion. Appearance uses the existing theme control.
+
+The calculator links to supplier rules in the tour, and the tour footer links back to the calculator. The scenario step compares signed day-28 balances side by side, even at 320px. Labels and units distinguish baseline (−138) from what-if (−161.6) without relying on color. The chart shows the baseline alone. A negative balance describes a projected gap, never a confirmed stockout.
+
+The tour pairs the original stock illustration with simple daily bars, purchasing arithmetic and a full-size link to the baseline chart. The only published capture is [the verified Phase 9.5 chart](../frontend/public/demo-coverage.png). It contains no account chrome or private metadata. Desktop and phone review covered 1440, 390 and 320 CSS pixels in both palettes. The compact disclosure label stays on one line at 320px. Browser checks do not replace manual screen-reader acceptance.

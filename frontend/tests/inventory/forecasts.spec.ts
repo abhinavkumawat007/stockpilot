@@ -73,6 +73,8 @@ test("verified sales, chart, predictions, themes and responsive layout", async (
   await page.mouse.move(bounds.x + bounds.width * 0.8, bounds.y + bounds.height / 2);
   await expect(plot.locator("svg")).toContainText(String(model.average_daily_units));
   await page.mouse.move(0, 0);
+  await expect(page.getByRole("link", { name: /Check current replenishment/ }))
+    .toHaveAttribute("href", "/dashboard/replenishment?product_id=" + product.id);
   const legend = page.getByRole("button", { name: "Recorded sales" });
   await legend.focus();
   await expect(legend).toBeFocused();

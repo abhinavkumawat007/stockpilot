@@ -1,8 +1,38 @@
 # StockPilot
 
-**Predict demand. Prevent stockouts. Optimize inventory.**
+**How much should a retailer reorder when stock is already on the way?**
 
-StockPilot is an inventory and demand planning application for retailers. Its protected workspace manages products, categories, stock movements, suppliers and purchase orders with Supabase account access, FastAPI and PostgreSQL.
+StockPilot brings recorded stock, customer sales and supplier commitments together. A buyer can trace a suggested quantity back to the underlying records and compare delivery delays before placing an order manually.
+
+[Product tour · local](http://localhost:3000/demo) · [Interactive sample calculator](http://localhost:3000/#demo) · [First product](#set-up-your-first-product) · [Architecture](docs/ARCHITECTURE.md) · [Verification](#tests-and-checks)
+
+**Hosted application** — URL pending deployment and acceptance.
+
+### A two-minute walkthrough
+
+Run the frontend with `cd frontend && npm ci && npm run dev` from the repository root. Open **Product tour** from the public navigation. No credentials, API, database or research files are required for the tour. Use the six step buttons or Next and Back.
+
+1. **Inventory and sales** — Track a product by SKU, record physical stock and distinguish missing sales days from verified zeroes.
+2. **Forecast and policy** — Inspect a 28-day moving average, supplier lead time, review interval and fixed safety stock.
+3. **Reorder and scenario** — Check incoming orders, minimums and pack rounding. Compare the baseline with higher sales, a delayed receipt and a hypothetical order. Both deliveries arrive within 28 days, so the delay affects timing while the extra sales and order change the ending balance.
+
+The tour starts with 76 units and a confirmed delivery. **Try the sample calculator** opens a separate hands-on example with 120 units, a 48-unit buffer and no deliveries. Move the sliders to explore lead-time demand, then follow the supplier rules link back to the tour. Both examples use synthetic data and place no orders.
+
+<details>
+<summary>View the sample 28-day coverage chart</summary>
+
+![Synthetic coverage example with 24 incoming units on day four, a first deficit on day 12 and a day-28 balance of −138 units](frontend/public/demo-coverage.png)
+
+This isolated test capture shows a modeled supply gap. Actual shortages, backorders and lost sales are unknown.
+</details>
+
+### How the application works
+
+The Next.js frontend uses Supabase for identity and a same-origin proxy for authenticated operations. FastAPI verifies the token and resolves workspace ownership before reading or writing PostgreSQL. The protected application supports inventory movements, suppliers, purchase orders and receipts, daily sales entry and CSV import, forecasts, policy approvals and read-only simulations.
+
+The public tour uses fixed synthetic examples. The separate M5 research pipeline does not supply customer forecasts. MA(28) estimates recorded sales, which can be constrained by availability. It has no independent customer accuracy guarantee. Do not redistribute M5 files or derived research packages with the app. Follow the [source access and usage terms](docs/DATA_SCIENCE.md#download-the-official-files).
+
+**Verification scope** — Production frontend, local-provider authentication and targeted WebKit checks cover the tour and protected routes. [Phase 9 integration results](docs/REPLENISHMENT.md#phase-96-integration-audit) document the earlier isolated PostgreSQL checks. Hosted acceptance and manual screen-reader testing remain pending.
 
 ## Requirements
 
@@ -64,15 +94,19 @@ See the [authentication setup and acceptance guide](docs/AUTHENTICATION.md) for 
 
 | Route | Behavior |
 | --- | --- |
-| `/` | Product introduction, roadmap, registration, login and appearance |
+| `/` | Product introduction, sample demo, registration, login and appearance |
+| `/demo` | Public read-only product tour with synthetic examples |
 | `/login`, `/register` | Email/password and Google OAuth (provider configuration required) |
 | `/verify-email` | Anonymous verification-pending screen and confirmation-email resend |
 | `/forgot-password`, `/reset-password` | Request recovery and choose a new password with a valid recovery session |
 | `/auth/callback` | Server-side PKCE exchange for signup, Google and legacy recovery |
 | `/auth/recovery` | Server-side one-time token-hash password recovery confirmation |
-| `/dashboard` | Protected live inventory and purchasing overview, account menu, planned navigation and service refresh |
+| `/dashboard` | Protected live inventory and purchasing overview, optional workspace guide, account menu and service refresh |
 | `/dashboard/inventory` | Protected Products, Categories and History tabs with server-side filtering and pagination |
 | `/dashboard/suppliers`, `/dashboard/purchase-orders` | Protected suppliers, product terms, draft orders, delivery posting and receipt history |
+| `/dashboard/sales`, `/dashboard/forecasts` | Daily customer sales, CSV import, readiness and product forecasts |
+| `/dashboard/replenishment` | Planning policies, reorder suggestions and read-only scenario comparisons |
+| `/dashboard/settings` | Protected account and workspace information, browser appearance, password reset and sign-out |
 | `/api/inventory/*` | Same-origin Next.js inventory proxy using the current session |
 | `GET /api/v1/health` | Process health, independent of the database |
 | `GET /api/v1/ready` | PostgreSQL connectivity, HTTP 503 on failure |
@@ -81,6 +115,17 @@ See the [authentication setup and acceptance guide](docs/AUTHENTICATION.md) for 
 | `/api/v1/suppliers`, `/api/v1/purchase-orders` | Authenticated procurement and receipt endpoints. See the [purchasing contract](docs/INVENTORY_API.md#suppliers-and-purchase-orders). |
 | `GET /api/v1/dashboard/overview` | Authenticated current operational snapshot and recent movements. See the [overview contract](docs/INVENTORY_API.md#dashboard-overview). |
 | `/docs`, `/openapi.json` | FastAPI Swagger UI and API schema |
+
+## Set up your first product
+
+After signing in, open **Workspace guide** on the overview. Your account opens its own workspace automatically. The guide is optional and never blocks navigation.
+
+1. In **Inventory**, create or choose a category and add a product with its SKU and base unit. Choose **Initialize stock** in the product actions when you have a count. Unknown stock and a confirmed zero are different.
+2. In **Suppliers**, add a supplier and use **Associate product** to set lead time and minimum quantity. Use **Purchase Orders** for actual orders and deliveries. An open order is optional.
+3. In **Sales History**, record or import genuine daily customer sales. Select a product and completed UTC date to review coverage. For a ready window, open **Demand Forecasting** and select the same product and date.
+4. From the forecast details, open **Check current replenishment readiness**. Planning always uses the current window, even after inspecting a historical forecast. Resolve blockers and review the supplier policy before approving it. Only attest to no reservations if true. Review suggestions and test scenarios without submitting an order.
+
+The overview can identify an empty active catalog and missing counts. Sales coverage and policy eligibility are checked separately for each product. The public sample demo never supplies workspace data.
 
 ## Run without Docker
 
@@ -336,9 +381,27 @@ ENVIRONMENT=research STOCKPILOT_M5_RESEARCH=1 OMP_NUM_THREADS=2 ml/.venv/bin/pyt
 
 Keep these variables scoped to the command. The verifier performs two native loads and compares predictions with the saved development reference. It accepts no input paths, writes no predictions and needs no application credentials. See [feature compatibility and focused tests](docs/DATA_SCIENCE.md#phase-84--challenger-compatibility).
 
-### Check replenishment readiness
+### Configure replenishment inputs
 
-The backend exposes `GET /api/v1/replenishment/readiness?product_id=<uuid>` for an authenticated owner. It reports evidence and blockers only. StockPilot does not yet track reservations or approved replenishment policies. See the [readiness contract and isolated verification commands](docs/REPLENISHMENT.md). No new credentials or migration are required.
+Phase 9.2 adds `0007_replenishment_policy` with no backfill or new credentials. With the local database running, use `docker compose up -d --no-deps --build --wait api` and `docker compose exec -T api alembic check`. Keep the existing PostgreSQL volume.
+
+The authenticated owner can inspect `GET /api/v1/replenishment/readiness?product_id=<uuid>`, review dated supply at `/inbound` and read or approve a versioned supplier policy via GET or PUT at `/policies` under the same prefix with the same query. The [planning contract and verification commands](docs/REPLENISHMENT.md) cover the typed same-origin client, reservations, required fields, conflicts and benchmarks. Phase 9.3 adds read-only `GET /api/v1/replenishment/recommendations?product_id=<uuid>` and `planning.recommendation(productId)` through the inventory proxy. No additional migration is needed.
+
+An explicit calendar-day policy with known stock, approved no-reservations assumption, reconciled supply and sufficient verified history can produce a periodic-review quantity. Read [the calculation and timing assumptions](docs/REPLENISHMENT.md#phase-93-periodic-review) before interpreting it. A blocked or unavailable quantity is null. Only `ready_no_order_needed` means zero. Approval and simulation never place orders.
+
+### Replenishment Intelligence
+
+Use **Replenishment** in the sidebar or command palette, or open [the local dashboard](http://localhost:3000/dashboard/replenishment). Search for an active product by name or SKU. The inventory coverage disclosure also links directly to that product. Follow the checklist to verify stock, sales, supplier terms and dated deliveries. Under **Planning policy**, review the supplier, calendar basis, interval, fixed buffer, multiple and reservation treatment before explicitly approving a revision. Only attest to no reservations when true.
+
+Read the [decision and scenario guide](docs/REPLENISHMENT.md#phase-95-replenishment-intelligence) before acting. Compare up to three unsaved scenarios per run. Refresh when operational records change. Negative projections indicate conditional coverage gaps. Actual stock stays unchanged. No new environment variables or schema changes are needed beyond Phase 9.2. Rebuild the local API above for the latest response fields.
+
+See the [Phase 9.6 audit](docs/REPLENISHMENT.md#phase-96-integration-audit) for local verification and performance measurements. Hosted-account and manual screen-reader acceptance remain pending.
+
+### Compare 28-day stock coverage
+
+In **Inventory → View details → 28-day stock coverage**, review the baseline, change expected sales, delay one scheduled receipt or try a hypothetical order. Reset returns to current evidence. This requires the approved calendar-day policy, reconciled dated supply and eligible sales described above. The [coverage contract](docs/REPLENISHMENT.md#phase-94-deterministic-coverage) explains the required inputs, exact fractions and conditional balances after a modeled deficit.
+
+GET `/api/v1/replenishment/exposure` and POST `/api/v1/replenishment/simulations` both require a single `product_id` query parameter. The comparison POST is read-only. No new environment variables or migration are needed.
 
 ## Tests and checks
 
@@ -408,6 +471,9 @@ export INVENTORY_E2E_KEY_FILE="$inventory_fixture_dir/private.jwk"
 export INVENTORY_E2E_ZERO_SUBJECT="$(cat "$inventory_fixture_dir/zero-subject")"
 npx playwright test --config tests/inventory/playwright.config.ts --browser chromium
 npx playwright test --config tests/inventory/playwright.config.ts --browser webkit
+# Optional isolated Phase 9.5 dashboard captures, before stopping the test services
+INVENTORY_E2E_CAPTURE_DIR="$PWD/../test-results/phase95" CAPTURE_REPLENISHMENT=1 \
+  npx playwright test --config tests/inventory/playwright.config.ts --browser chromium replenishment.spec.ts
 docker stop stockpilot-53-e2e-api stockpilot-53-e2e-db
 ```
 

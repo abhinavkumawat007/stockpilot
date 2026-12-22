@@ -48,6 +48,36 @@ function StockMetric({ data, loading, error }: { data?: DashboardOverview; loadi
     valueLabel={`${exact} ${unit.base_unit}`} comparison={`${unit.base_unit} · ${coverage}`} />;
 }
 
+function SetupGuide({ data }: { data: DashboardOverview }) {
+  const missing = data.active_products - data.known_balances;
+  const empty = data.active_products === 0;
+  return <section className="setup-guide panel" aria-label="Workspace setup">
+    <details>
+      <summary>Workspace guide</summary>
+      <p>Your account opens this workspace automatically. Use the same product throughout this guide. You can return here at any time.</p>
+      <ol>
+        <li><strong>Set up inventory</strong>
+          <p>Create or choose a category, add a product and select Initialize stock from its actions. Leave stock unknown until you have a count. Enter zero only for a verified empty shelf.</p>
+          <Link href="/dashboard/inventory">Manage inventory →</Link></li>
+        <li><strong>Connect a supplier</strong>
+          <p>Add a supplier, then choose Associate product to set lead time and minimum order quantity. Record purchase orders only when needed.</p>
+          <Link href="/dashboard/suppliers">Set supplier terms →</Link>
+          <Link href="/dashboard/purchase-orders">Review purchase orders →</Link></li>
+        <li><strong>Check sales coverage</strong>
+          <p>Record or import genuine daily customer sales. Select the product to check readiness. A forecast needs 28 consecutive complete, verified days.</p>
+          <Link href="/dashboard/sales">Record sales →</Link>
+          <Link href="/dashboard/forecasts">Review forecasts →</Link></li>
+        <li><strong>Plan a reorder</strong>
+          <p>Review the product checklist and approve a planning policy when its assumptions are true. Review the suggested quantity and compare scenarios without placing an order.</p>
+          <Link href="/dashboard/replenishment">Explore replenishment →</Link></li>
+      </ol>
+    </details>
+    {(empty || missing > 0) && <Link className="setup-next" href="/dashboard/inventory">
+      {empty ? "Start with a category and product" : `Review unknown stock · ${formatMetricCount(missing)} ${missing === 1 ? "product" : "products"}`} →
+    </Link>}
+  </section>;
+}
+
 export function LiveOverview() {
   const [revision, setRevision] = useState(0);
   const response = useRead("", revision, loadOverview);
@@ -81,7 +111,7 @@ export function LiveOverview() {
     products: { status: state }, low: { status: state }, orders: { status: state },
   };
   const lowNote = data ? `${formatMetricCount(data.active_products - data.health.unknown)} of ${formatMetricCount(data.active_products)} classified` : undefined;
-  return <Overview values={values} metricNotes={{ low: data?.active_products === 0 ? "Empty active catalog" : lowNote }}
+  return <Overview setup={data && <SetupGuide data={data} />} values={values} metricNotes={{ low: data?.active_products === 0 ? "Empty active catalog" : lowNote }}
     stockCard={<StockMetric data={data} loading={loading} error={error} />}
     context={<>
       <span><Building2 size={15} aria-hidden /> Current workspace</span>

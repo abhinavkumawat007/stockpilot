@@ -206,3 +206,45 @@ The dashboard requests a bounded history projection on the MA(28) operation. One
 ### Phase 9.1 planning evidence
 
 The [readiness service](REPLENISHMENT.md) consumes the Phase 8 effective-window reader and eligibility evaluator inside a fresh PostgreSQL repeatable-read, read-only transaction. It uses the verified subject directly and never provisions workspaces. The inventory ledger and purchasing workflow remain the sole sources for physical balances and purchase receipts. No operational ML dependency, background worker, policy store or UI is added.
+
+### Phase 9.2 supplier planning
+
+The [policy service](REPLENISHMENT.md) persists owner decisions separately from mutable supplier terms and derived supply. Approval resolves the workspace from the verified product owner, locks the active supplier then the product in terms-maintenance order, checks current terms and expected revision, and appends one revision in the catalog transaction. Different supplier choices serialize on the same product. Neither supplier terms nor orders change.
+
+The three reads use independent read-only repeatable snapshots. Readiness combines the latest revision with product, balance, effective sales, selected terms and the same reconciled receipt query used for the inbound schedule. Fetch readiness again after changes. Never stitch separate responses into one atomic planning decision. The typed browser client uses the inventory proxy, existing origin checks, response guards and server-side session forwarding. No new dependencies, auth flow or dashboard.
+
+### Phase 9.3 periodic review
+
+Readiness and recommendations share `collect_evidence`. One fresh, owner-scoped read-only repeatable snapshot returns the assessment, latest approval, schedule and effective history. The recommendation service checks eligibility, projects the existing MA(28) window and validates dates. Its pure calculation accepts a date, exact daily fraction, physical count, approved policy and reconciled lines. It has no database or network dependency. Only the typed result crosses the authenticated inventory proxy. [Timing rules and limitations](REPLENISHMENT.md#phase-93-periodic-review) apply to all callers.
+
+### Phase 9.4 exposure and simulations
+
+The browser loads the coverage panel on demand from Product details. Its typed client uses the allowlisted inventory proxy and existing session and origin checks. Both the browser-facing proxy and backend cap simulation bodies at 8 KiB. Sales and simulations share the existing streaming JSON input validator.
+
+`get_exposure` obtains one Phase 9.3 assessment with full-horizon date validation. It reuses the exact daily expectation, policy revision and original inbound lines. `project` constructs a fresh arrival calendar and 28 end-of-day records for each case. `compare` subtracts paired baseline summaries. Neither function accesses the database. Replayed POST requests recompute against current evidence. No new dependencies, workers, stored scenario state or model artifacts. See [coverage semantics](REPLENISHMENT.md#phase-94-deterministic-coverage).
+
+### Phase 9.5 planning workspace
+
+The protected App Router page verifies the dashboard session. The shared catalog picker requests active matches. Deep links first resolve the supplied product through the authenticated catalog. The same-origin inventory proxy and FastAPI still enforce session, ES256 subject, workspace ownership, resource scope, body size and write origin. No workspace overrides, stored simulations or direct database access from the client.
+
+The product-keyed workspace reads one exposure envelope. It contains readiness, the approved policy, inbound schedule, recommendation and projection, avoiding separate fan-out reads. Policy PUT uses expected revision and supplier timestamp, then reloads. Simulation POST replaces the complete report from a single REPEATABLE READ transaction. The form retains local drafts and names only. Product switches abort reads and comparisons, draft changes invalidate results and a UTC rollover withholds stale evidence. Search, approvals and independent requests have separate snapshots. See the [workflow and measurement notes](REPLENISHMENT.md#phase-95-replenishment-intelligence).
+
+### Phase 9.6 integration boundary
+
+The [integration audit](REPLENISHMENT.md#phase-96-integration-audit) verified the existing design. Keep the policy approval transaction separate from read-only comparisons. Preserve the owner and product checks and one dated snapshot for every set of alternatives. Future integrations must keep hypothetical arrivals separate from recorded receipts and must not treat a recommendation as purchasing authorization.
+
+### Phase 10.2 Public boundary
+
+Next prerenders `/demo`. Local React state selects a step. The page imports no authenticated client, fixtures, credentials, datasets or prediction runtime. The only chart asset is a cropped synthetic test result. Normal sign-in is required after leaving the tour for the application. Dashboard protection and the inventory proxy are unchanged.
+
+The landing calculator at `/#demo` uses a separate synthetic lead-time example. Links pass no scenario parameters between the two pages. The tour displays a fixed policy and coverage comparison without loading the interactive chart runtime. Browser tests monitor both pages for private requests, writes and external origins.
+
+The fixed values follow the [isolated example](REPLENISHMENT.md#phase-95-verification). The 28 days total 238 units, giving 8.5 per day. The target is 11 × 8.5 + 15 = 108.5. Subtracting 76 physical units and 24 confirmed inbound leaves 8.5. A minimum of 19 and packs of six yield 24 suggested. Baseline ends at 76 + 24 − 238 = −138. The alternative delays the day-four receipt to day nine, adds a hypothetical 24 units on day five and increases expected sales by 20%. Both arrivals remain in the window, so day 28 ends at 76 + 24 + 24 − 285.6 = −161.6. These are illustrations, never orders or live estimates.
+
+### Phase 11 deployment handoff
+
+- Configure frontend `NEXT_PUBLIC_API_URL`, `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, `SITE_URL` and server-only `STOCKPILOT_RECOVERY_SECRET`. Configure backend `ENVIRONMENT`, `DATABASE_URL`, `CORS_ORIGINS`, `SUPABASE_URL`, `SUPABASE_JWT_AUDIENCE` and `LOG_LEVEL`. Keep `POSTGRES_PASSWORD` with Compose when applicable. Use managed secrets and separate production credentials.
+- Configure Supabase Site URL, exact callback allowlist, email confirmation, Google OAuth, SMTP and [token-hash recovery](AUTHENTICATION.md). Verify actual delivery and cross-device recovery with authorized accounts.
+- Provision private PostgreSQL with TLS and tested backups. Verify Alembic history, apply migrations once through `0007_replenishment_policy` and check drift. Deploy FastAPI and Next.js over HTTPS with matching origins. Keep research artifacts and test fixtures out of deployments.
+- Verify public read-only navigation, ES256 authentication, workspace isolation, private cache headers, same-origin checks, logout and session expiration. Check that Settings shows only the signed-in account and its authorized workspace. Monitor readiness, API errors, latency and database capacity with redacted logs. Confirm rollback and restore procedures.
+- Before publishing the URL, complete hosted owner acceptance and manual keyboard and screen-reader checks on desktop and mobile. No hosting or production approval is implied by local results.

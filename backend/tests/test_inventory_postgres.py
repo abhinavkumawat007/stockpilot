@@ -193,7 +193,7 @@ def test_migration_round_trip_and_unrelated_record_preservation(migration):
     expected = {
         "workspaces", "categories", "products", "inventory_balances", "stock_movements",
         "suppliers", "supplier_products", "purchase_orders", "purchase_order_items",
-        "purchase_receipts", "purchase_receipt_items", "daily_sales_observations", "sales_imports",
+        "purchase_receipts", "purchase_receipt_items", "daily_sales_observations", "sales_imports", "replenishment_policies",
     }
     assert set(inspect(connection).get_table_names()) == expected | {"alembic_version", "baseline_probe"}
     assert connection.scalar(text("SELECT id FROM baseline_probe")) == 7
@@ -204,7 +204,7 @@ def test_migration_round_trip_and_unrelated_record_preservation(migration):
     assert set(inspect(connection).get_table_names()) == {"alembic_version"}
     assert connection.scalar(text("SELECT to_regprocedure('inventory_set_updated_at()')")) is None
     command.upgrade(config, "head")
-    assert connection.scalar(text("SELECT version_num FROM alembic_version")) == "0006_sales_ingestion"
+    assert connection.scalar(text("SELECT version_num FROM alembic_version")) == "0007_replenishment_policy"
     command.check(config)
 
 

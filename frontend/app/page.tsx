@@ -7,7 +7,7 @@ import { ScrollStory } from "@/components/landing/scroll-story";
 import "./home.css";
 
 const title = "StockPilot | Inventory and demand planning";
-const description = "Try a sample reorder decision and explore StockPilot’s plans for inventory tracking and demand forecasting.";
+const description = "Track inventory, forecast sales and compare reorder scenarios in StockPilot. Try the interactive demo with sample data.";
 
 export const metadata: Metadata = {
   title,

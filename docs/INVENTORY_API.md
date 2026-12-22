@@ -192,3 +192,37 @@ GET `/api/v1/forecasts?product_id=<uuid>&forecast_origin=YYYY-MM-DD&include_hist
 ### Phase 9.1 planning readiness
 
 Authenticated `GET /api/v1/replenishment/readiness?product_id=<uuid>` returns physical on-hand evidence, committed inbound, supplier terms, nested MA(28) eligibility and planning blockers. Requires ES256 owner identity. No workspace parameter, writes, order suggestions or probabilities. See [response fields, error codes and policies](REPLENISHMENT.md).
+
+### Phase 9.2 planning inputs
+
+Each route below uses `/api/v1/replenishment/` and requires exactly `?product_id=<uuid>`. All use ES256 workspace-owner authorization and private, no-store responses. The same-origin proxy uses `/api/inventory/replenishment/` with the same suffix.
+
+| Method and suffix | Schema and effect |
+|---|---|
+| GET `policies` | `PolicyResult` with nullable latest `PolicyRead`, including approval identity, time, revision and terms snapshot |
+| PUT `policies` | Complete `PolicyWrite` with explicit approval, selection, unit, timestamp, settings and expected revision. Returns the new `PolicyResult` with HTTP 200. Reload on 409. |
+| GET `inbound` | `Schedule` with product, UTC day, unit, totals, issues and reconciled `InboundLine` entries |
+| GET `readiness` | `PlanningReadiness` retains the original evidence and adds revision, stock basis and hypothetical delivery date. Inspect all blockers even for an approved policy. |
+
+Missing credentials return 401, foreign resources 404 and invalid inputs 422. See [the approval example and full field semantics](REPLENISHMENT.md#supplier-approval-and-policy-revisions). Do not send workspace or actor IDs.
+
+### Phase 9.3 recommendation
+
+`GET /api/v1/replenishment/recommendations?product_id=<uuid>` returns one owner-scoped `Recommendation`. The browser uses `GET /api/inventory/replenishment/recommendations` with the same query. No strategy, origin or workspace overrides. HTTP 200 can carry a blocked or unavailable result. Only the two ready states have a numeric quantity. See [result schema, exact fractions and warning semantics](REPLENISHMENT.md#recommendation-api). Existing ES256, private caching and error rules apply. This operation cannot place an order.
+
+### Phase 9.4 read-only exposure
+
+| Method | Path | Result |
+|---|---|---|
+| GET | `/api/v1/replenishment/exposure?product_id=<uuid>` | `Exposure` with original evidence, assumptions, blockers and nullable baseline |
+| POST | `/api/v1/replenishment/simulations?product_id=<uuid>` | `SimulationRequest` in, `Exposure` with paired baseline and up to three comparisons out |
+
+Both require ES256 owner authorization and private, no-store responses. POST performs calculations only and returns 200 on successful evaluation. Essential missing evidence yields a structured blocked or unavailable result, with no daily projection. Never convert that state to zero exposure. The [request shape and adjustment rules](REPLENISHMENT.md#simulation-contract) include the current policy revision and planning date. A stale date or mismatched existing revision returns 409. Reload before retrying. No tenant, forecast origin or model overrides.
+
+Authentication failure returns 401. Absent and foreign products return 404. Invalid combinations, unexpected fields, unknown delivery IDs and incompatible supplier, quantity or unit choices return 422 on otherwise eligible evidence. The JSON stream limit is 8 KiB (413 for excess, 415 for non-JSON). The proxy at `/api/inventory/replenishment/…` additionally requires a trusted POST origin (403). Do not send session or bearer material in scenario inputs.
+
+### Phase 9.5 dashboard evidence
+
+No additional endpoint or migration. Linked supplier terms now include `supplier_name` from the existing scoped supplier join. The recommendation calculation splits `extra_units` into `minimum_extra_units` (positive gap to supplier minimum) and `multiple_extra_units` (remaining rounding). Both use exact nonnegative integer or rational strings. Zero gap needs neither adjustment. Withheld recommendations expose no rounding values. The same fields travel in exposure and simulations. Rebuild the API before using the updated typed client.
+
+The dashboard reads exposure on selection or refresh, PUTs only a reviewed policy, and sends one read-only simulation POST per comparison. Local scenario names never enter the request. The proxy preserves private, no-store responses. A 401 ends the client session view, 403 rejects untrusted writes, 409 requires a refreshed review, 413 rejects more than 8 KiB and 422 rejects unsupported inputs. See [the workflow](REPLENISHMENT.md#phase-95-replenishment-intelligence).

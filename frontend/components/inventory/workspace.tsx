@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useMemo, useRef, useState, type ReactNode } from "react";
+import dynamic from "next/dynamic";
 import { Boxes, FolderTree, MoreHorizontal, Plus } from "lucide-react";
 import type { ColumnDef, RowSelectionState } from "@tanstack/react-table";
 import { PageHeader } from "@/components/dashboard";
@@ -21,6 +22,8 @@ import { CategoryForm, ProductForm } from "./forms";
 import { useRead, useTable } from "./queries";
 import { MovementHistory, type HistoryProduct } from "./history";
 import { StockForm, stockActions } from "./stock-form";
+
+const CoveragePanel = dynamic(() => import("./coverage-panel").then(m => m.CoveragePanel));
 
 const number = new Intl.NumberFormat("en-US");
 const stockBand = (row: Product) => classifyStock({ onHand: row.on_hand, reorderThreshold: row.reorder_threshold });
@@ -192,6 +195,7 @@ function Products({ categories, manageCategories, version, refresh, workspaceId,
           <Dialog open onOpenChange={(isOpen) => { if (!isOpen) close(); }}>
             <DialogContent title={item.name} description="Catalog and inventory details" onCloseAutoFocus={restore}>
               <ProductDetails product={item} />
+              <CoveragePanel product={item.id} />
               <div className="inventory-detail-actions"><Button variant="secondary" onClick={() => showHistory(item)}>
                 View stock history
               </Button></div>

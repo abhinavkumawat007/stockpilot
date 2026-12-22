@@ -108,7 +108,7 @@ test("Operations panels disclose evidence and filter signed movements at 320px",
   await preview.selectOption("empty");
   await expect(replenishment.getByText("No recommendations", { exact: true })).toBeVisible();
   await preview.selectOption("unavailable");
-  await expect(replenishment.getByText("No suggestions yet")).toBeVisible();
+  await expect(replenishment.getByText("Product reorder planning")).toBeVisible();
   await preview.selectOption("error");
   await expect(replenishment.getByRole("alert")).toContainText("Unable to load suggestions");
   expect(errors).toEqual([]);
@@ -226,7 +226,7 @@ test("Demand intelligence shows loading, unavailable and error and disposes the 
   expect(await oldPlot?.getAttribute("_echarts_instance_")).toBe("");
   await oldPlot?.dispose();
   await view.selectOption("unavailable");
-  await expect(panel.getByText("No forecast yet")).toBeVisible();
+  await expect(panel.getByText("Forecasts by product")).toBeVisible();
   await view.selectOption("error");
   await expect(panel.getByRole("alert")).toContainText("The sales and forecast data could not be loaded");
   await view.selectOption("forecast");

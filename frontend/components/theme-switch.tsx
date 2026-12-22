@@ -11,7 +11,7 @@ const themes = [
   { value: "system", label: "System", Icon: Monitor },
 ];
 
-export function ThemeSwitch() {
+export function ThemeSwitch({ name = "appearance" }: { name?: string } = {}) {
   const { theme, setTheme } = useTheme();
   const mounted = useSyncExternalStore(subscribe, () => true, () => false);
   return (
@@ -21,7 +21,7 @@ export function ThemeSwitch() {
         <label key={value} title={label}>
           <input
             type="radio"
-            name="appearance"
+            name={name}
             className="sr-only"
             aria-label={label}
             value={value}

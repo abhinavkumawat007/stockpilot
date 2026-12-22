@@ -4,7 +4,7 @@ export type ApiRequestOptions = {
   timeoutMs?: number;
   signal?: AbortSignal;
   accessToken?: string;
-  method?: "GET" | "POST" | "PATCH" | "DELETE";
+  method?: "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
   jsonBody?: string;
 };
 
@@ -55,6 +55,11 @@ export async function apiRequest<T>(
 }
 
 const catalogErrors = new Set([
+  "Planning evidence changed. Refresh the baseline.", "Choose a scheduled delivery in the forecast window.",
+  "Check the hypothetical order against the approved terms.",
+  "Explicit approval is required.", "Check product status and base unit.",
+  "Link this supplier to the product first.", "Configure the supplier lead time first.",
+  "Supplier terms changed. Review them again.", "Policy changed. Reload before approving.",
   "Base unit cannot change after sales are recorded.", "Forecast origin must be a completed UTC business date.",
   "This sales key was already used for a different observation.", "The product base unit changed. Reopen the sales form.",
   "Sales already exist for this date. Submit a correction.", "Sales history changed. Reopen the correction.",

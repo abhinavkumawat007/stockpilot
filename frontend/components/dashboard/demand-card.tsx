@@ -19,8 +19,8 @@ export function DemandCard({ status = "unavailable", filters, children }: {
       error={status === "error" ? "The sales and forecast data could not be loaded." : undefined}
       empty={status === "unavailable"}
       emptyState={
-        <EmptyState icon={<DemandIllustration />} title="No forecast yet"
-          description="Daily sales need dated product records. Forecasts also need a validated model." />
+        <EmptyState icon={<DemandIllustration />} title="Forecasts by product"
+          description="Select an active product in Demand Forecasting to check its last 28 days of verified sales." />
       }>
       {children}
     </ChartCard>

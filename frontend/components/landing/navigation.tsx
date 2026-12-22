@@ -12,6 +12,7 @@ function ProductLinks() {
       <a href="#how-it-works">How it works</a>
       <a href="#demo">Try demo</a>
       <a href="#capabilities">Capabilities</a>
+      <Link href="/demo" prefetch={false}>Product tour</Link>
     </>
   );
 }

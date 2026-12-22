@@ -385,3 +385,19 @@ Resolve unknown balances, reservations, supplier choice, lead-time variability, 
 ## Phase 9.1 planning boundary
 
 [Replenishment readiness](REPLENISHMENT.md) reuses the completed UTC origin and MA(28) eligibility rules in the same transaction as stock and supply reads. It generates no predictions. A forecast-ready product still needs approved policy and availability semantics. Explicit zero sales remain valid observations and do not establish a stockout.
+
+## Phase 9.2 lead-time boundary
+
+The policy cannot move MA(28)'s origin beyond yesterday UTC. Today is the first forecast day and the hypothetical order placement date. A valid calendar-day estimate adds elapsed days to today, including weekends. Existing purchase dates are independent. An unavailable business calendar blocks planning. The service checks historical eligibility without inference. A ready input set does not guarantee that 28 forecast days cover lead time plus review. Phase 9.3 must explicitly check the horizon and define which delivery-day observations count. No extrapolation, supplier uncertainty, service-level estimate or reservation measurement is implied. See [planning inputs](REPLENISHMENT.md).
+
+## Phase 9.3 projection for replenishment
+
+The forecast endpoint and planning service share `project_ma28` and the existing operational engine. The planning call uses the already verified, effective rows from the stock and purchasing snapshot. It checks the MA(28) identity, yesterday's UTC origin, consecutive target dates and consistency with the constant daily mean. Exact arithmetic retains the forecast window's integer total over 28, avoiding rounding the public float before supplier constraints. Today is a full expected sales day. No custom origin, challenger, future actuals or extrapolation is accepted. See [the periodic-review contract](REPLENISHMENT.md#phase-93-periodic-review).
+
+## Phase 9.4 deterministic exposure
+
+The projection requires all 28 consecutive MA(28) future dates even when the policy protection window is shorter. With yesterday as UTC origin, the first day is today and the last is today + 27. The same approved model and exact fractional daily expectation feed the baseline and all alternatives. A bounded demand change scales that expectation without modifying any observation, estimating unconstrained demand or retraining. Unobserved sales cannot be filled with zeros. [Cumulative coverage](REPLENISHMENT.md#daily-convention-and-interpretation) is conditional after a deficit. It is neither a physical stock trajectory nor a statistical stockout probability.
+
+## Phase 9.5 coverage interpretation
+
+Replenishment Intelligence displays the existing operational MA(28) estimate in product base units, with the UTC origin and approved planning assumptions. Scenario percentages scale that estimate inside the simulation only. No alternative trains a model, changes sales observations or exposes a research challenger. The forecast represents recorded sales under existing constraints. The projected balance after a deficit remains conditional because lost sales and backorders are unresolved. The chart and daily table use the same [28-date response](REPLENISHMENT.md#phase-95-replenishment-intelligence) and never extend the forecast to accommodate a late receipt.

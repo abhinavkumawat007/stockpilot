@@ -1,9 +1,9 @@
 from typing import Annotated
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Request
-from pydantic import BaseModel, ValidationError
+from fastapi import APIRouter, Depends, Query, Request
 
+from app.api.body import bounded_input
 from app.api.dependencies import AuthenticatedWorkspace, CurrentUserId, DatabaseSession, private_cache_policy
 from app.schemas.catalog import ErrorResponse, ListParams, Page
 from app.schemas.sales import (BusinessDate, CsvCommit, CsvUpload, ImportPreview, ImportRead, ManualSale,
@@ -18,20 +18,6 @@ router = APIRouter(prefix="/sales", tags=["sales"], dependencies=[Depends(privat
     422: {"model": ErrorResponse, "description": "Invalid request"},
     413: {"model": ErrorResponse, "description": "Request too large"},
 })
-
-
-async def bounded_input[T: BaseModel](request: Request, model: type[T], limit: int) -> T:
-    if request.headers.get("content-type", "").split(";", 1)[0].strip().lower() != "application/json":
-        raise HTTPException(415, "Send JSON.")
-    body = bytearray()
-    async for chunk in request.stream():
-        if len(body) + len(chunk) > limit:
-            raise HTTPException(413, "Request is too large.")
-        body.extend(chunk)
-    try:
-        return model.model_validate_json(body)
-    except ValidationError:
-        raise HTTPException(422, "Invalid request.") from None
 
 
 async def manual_input(request: Request) -> ManualSale:

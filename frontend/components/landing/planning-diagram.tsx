@@ -29,7 +29,7 @@ export function PlanningDiagram() {
       <svg viewBox="0 0 520 450" fill="none" aria-hidden="true">
         <path d="M84 120v200M436 120v200" stroke="currentColor" strokeDasharray="3 5" />
         <Layer number={3} label="Order plan" />
-        <Layer number={2} label="Demand range" />
+        <Layer number={2} label="Sales outlook" />
         <Layer number={1} label="Stock records" />
         <path d="M260 212v210" stroke="currentColor" strokeDasharray="3 5" />
         <path d="M304 143v200" stroke="var(--mark)" strokeDasharray="3 5" />

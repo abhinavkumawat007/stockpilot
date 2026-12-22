@@ -107,6 +107,7 @@ function Report({ data, product }: { data: Awaited<ReturnType<typeof loadWindow>
         })}
         <p className="sales-note">Generated {result.generated_at.slice(0, 16).replace("T", " ")} UTC. Historical origins use current corrections.</p>
         <Link className="forecast-link" href="/dashboard/sales">Review Sales History →</Link>
+        <Link className="forecast-link" href={`/dashboard/replenishment?product_id=${product.id}`}>Check current replenishment readiness →</Link>
       </section>
     </div>
   </>;

@@ -69,8 +69,8 @@ export function ReplenishmentInsights({ state, controls }: { state?: Replenishme
   const recommendations = state?.status === "ready" ? state.recommendations : undefined;
   return (
     <ChartCard title="Replenishment insights" filters={controls} loading={state?.status === "loading"}
-      emptyState={<EmptyState icon={<PackageCheck size={23} />} title="No suggestions yet"
-        description="Order planning requires a forecast, incoming orders and supplier terms." />}>
+      emptyState={<EmptyState icon={<PackageCheck size={23} />} title="Product reorder planning"
+        description="Open Replenishment to check stock, supplier terms and policy approval for a product." />}>
       {state?.status === "error" ? (
         <ErrorState title="Unable to load suggestions" description="Replenishment assessments are temporarily unavailable." />
       ) : recommendations && (

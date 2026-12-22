@@ -9,7 +9,7 @@ from fastapi import HTTPException
 from sqlalchemy import and_, func, select, true
 from sqlalchemy.orm import Session
 
-from app.forecast_engine import ForecastEngine, MovingAverage, SalesWindow
+from app.forecast_engine import ForecastEngine, MovingAverage, Projection, SalesWindow
 from app.models import DailySalesObservation, Product, Workspace
 from app.schemas.forecasting import (ChallengerUnavailable, DailyPrediction, ForecastReadiness, ForecastResponse,
                                      ForecastSnapshot, HistoricalSale, HISTORY_DAYS, MovingAverageForecast, ReasonCode, Strategy)
@@ -129,6 +129,12 @@ def get_readiness(db: Session, subject: UUID, product_id: UUID, requested_origin
 CHAMPION: ForecastEngine[SalesWindow] = MovingAverage()
 
 
+def project_ma28(origin: date, history: Sequence[DailySalesObservation]) -> tuple[SalesWindow, Projection]:
+    """Project an already eligible window and retain its exact numerator for downstream arithmetic."""
+    window = SalesWindow(origin, tuple(row.units_sold for row in history))
+    return window, CHAMPION.predict(window)
+
+
 def get_forecast(db: Session, subject: UUID, product_id: UUID, requested_origin: date | None,
                  strategy: Strategy = "ma28", *, include_history: bool = False) -> ForecastSnapshot | ForecastResponse | ChallengerUnavailable:
     origin = completed_origin(requested_origin, datetime.now(UTC))
@@ -142,8 +148,7 @@ def get_forecast(db: Session, subject: UUID, product_id: UUID, requested_origin:
         raise HTTPException(422, "Invalid request.")
     forecast = None
     if readiness.status == "ready":
-        window = SalesWindow(origin, tuple(row.units_sold for row in history))
-        projection = CHAMPION.predict(window)
+        window, projection = project_ma28(origin, history)
         # Exact numerator also equals the 28-day total. Avoid summing rounded floats.
         forecast = MovingAverageForecast(
             historical_units_sold=str(window.total), average_daily_units=projection.units[0],

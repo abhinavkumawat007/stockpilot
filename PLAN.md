@@ -489,4 +489,67 @@ Phase 8 implementation and isolated verification closed.
 - [x] Passed 114 backend, 45 production frontend, 54 local-provider and 45 selected ML tests. TypeScript and build passed. ESLint has the existing TanStack warning.
 - [x] Recorded [contracts, limitations, reproduction and Phase 9.2 inputs](docs/REPLENISHMENT.md). Hosted owner and manual screen-reader checks remain pending from Phase 8.
 
-Phase 9.1 implementation and isolated verification complete. Phase 9.2 remains deferred.
+Phase 9.1 implementation and isolated verification complete.
+
+## Phase 9.2 — Supplier planning, inbound supply and policies
+
+- [x] Added immutable owner approvals with explicit linked supplier selection, terms snapshot, lead-time basis, review cadence, fixed stock input, order multiple and strict or owner-attested reservation policy. Verified conflicts and invalidation without writing to purchasing.
+- [x] Extended snapshot readiness and exposed dated reconciled inbound and GET/PUT policy endpoints through the authenticated typed client. Verified isolation, concurrent updates and private responses.
+- [x] Verified migration `0007_replenishment_policy` on disposable PostgreSQL. Local API ready, no drift, 13 existing table fingerprints unchanged and no policy rows.
+- [x] Passed 121 backend, 45 production frontend, 54 local-provider, 22 Chromium inventory, four targeted WebKit and 45 selected ML tests. Build and strict TypeScript passed. ESLint retained one existing TanStack warning.
+- [x] Recorded [contracts, reproduction, benchmarks and handoff](docs/REPLENISHMENT.md). Original readiness fixture median increased from 3.976 to 4.654 ms with one extra policy lookup.
+
+Phase 9.2 implementation and isolated verification complete. Hosted owner verification remains pending. Phase 9.3 has not started.
+
+## Phase 9.3 — Deterministic periodic-review recommendations
+
+- [x] Added the authenticated read-only recommendation and typed same-origin client, reusing the planning snapshot, verified MA(28) window, fixed owner input, reservation policy and supplier constraints.
+- [x] Verified exact arithmetic, 28-day boundary, dated inbound and cumulative timing checks, zero versus blocked states, owner isolation and five interleaved commits.
+- [x] Passed 136 backend, 45 production frontend, 54 local-provider, 22 Chromium inventory, four targeted WebKit and 45 selected ML tests. TypeScript and build passed. ESLint retained the existing TanStack warning.
+- [x] Confirmed unchanged migration head, no drift and matching operational fingerprints. Recorded [measurements and reproduction](docs/REPLENISHMENT.md#phase-93-verification). One open line measured 4.566 ms median with six statements.
+
+Phase 9.3 implementation and isolated verification complete. Hosted owner acceptance and operational timing assumptions remain unverified. Phase 9.4 has not started.
+
+## Phase 9.4 — Deterministic stock coverage and what-if simulation
+
+- [x] Added read-only exposure and bounded comparison APIs using one approved planning snapshot and all 28 dated MA(28) targets. Preserved exact fractions and flagged conditional coverage following a deficit.
+- [x] Added a typed same-origin client and compact Inventory product disclosure with demand change, delayed delivery, hypothetical order, reset and accessible daily comparisons.
+- [x] Verified 151 backend, 45 production frontend, 54 local-provider, 22 Chromium inventory, four WebKit integration and 45 selected ML tests. Build and strict TypeScript passed. ESLint retained the existing TanStack warning.
+- [x] Checked unchanged head 0007, no drift, local readiness, bearer routes and matching operational fingerprints. Recorded [timings and verification](docs/REPLENISHMENT.md#phase-94-verification) for one and 50 confirmed lines with up to three alternatives.
+
+Phase 9.4 implementation and isolated verification complete. Hosted owner and manual screen-reader acceptance remain pending.
+
+## Phase 9.5 — Replenishment Intelligence
+
+- [x] Integrated the authenticated planning dashboard, authorized deep links, checklist, explicit revision approval, supplier terms, dated supply and exact MOQ and multiple adjustments.
+- [x] Added a deferred 28-date coverage chart, accessible tables and up to three local alternatives per read-only snapshot. Tested stale reads, policy conflicts, changed deliveries, zero and negative coverage, mobile layouts and keyboard use.
+- [x] Passed 151 backend, 45 selected ML, 45 production frontend and 54 local-provider tests. Passed 26 inventory cases per browser on Chromium and WebKit, then five targeted cases per browser including one new case. Production build and strict TypeScript passed. ESLint retained the existing TanStack warning.
+- [x] Verified unchanged head 0007, no schema drift and matching fingerprints across 14 operational tables. Recorded [actual measurements and visual checks](docs/REPLENISHMENT.md#phase-95-verification).
+
+Phase 9.5 implementation and local verification complete. Hosted owner and manual screen-reader checks remain pending.
+
+## Phase 9.6 — Final replenishment integration and security audit
+
+- [x] Verified the sales-to-simulation workflow, owner isolation, revision conflicts, receipt reconciliation and read-only snapshots. No confirmed defect required a code change.
+- [x] Passed 151 PostgreSQL, 45 production frontend, 54 authentication/component, 27 Chromium inventory, 27 WebKit inventory and 45 ML contract cases (349 total). Strict TypeScript, build and diff checks passed. ESLint retained the TanStack warning.
+- [x] Verified unchanged head 0007 and 14 table fingerprints. Recorded [security checks and timings](docs/REPLENISHMENT.md#phase-96-integration-audit).
+
+Phase 9 closed for local integration. Hosted owner acceptance and manual screen-reader checks remain open. For Phases 10/11, carry forward the evidence snapshot and explicit approval boundaries, and validate delivery and shortage assumptions before operational use. Phase 9 handoff recorded.
+
+## Phase 10.1 — Product onboarding and UX polish
+
+- [x] Added the optional [workspace guide](README.md#set-up-your-first-product) with snapshot-based inventory prompts, accurate public capability descriptions and contextual sales, forecast and planning links. No business logic or data changes.
+- [x] Passed 28 Chromium inventory, 45 production frontend and 54 local-provider tests. Of 15 targeted WebKit cases, 14 passed initially and the guide passed on focused rerun after using macOS Option+Tab for link traversal. Verified keyboard access, reduced motion, both themes and 320, 390 and 1440 px layouts.
+- [x] Production build, strict TypeScript and diff checks passed. ESLint retained the existing TanStack warning. Gzipped entry changes in KiB were overview 59.73 → 60.39, sales 74.44 → 74.50 and forecasts 57.75 → 57.78. Home stayed at 40.94.
+
+The guide does not track completion. Sales History links to a separate forecast picker. Manual screen-reader and hosted-account acceptance remain pending.
+
+## Phase 10.2 — Portfolio showcase and demo readiness
+
+- [x] Added a static public product tour at `/demo`, linked from landing navigation. Six steps use a fixed synthetic example and a sanitized Phase 9.5 chart. No operational requests or business writes.
+- [x] Linked the calculator and tour in both directions. Compared signed day-28 balances side by side and explained why receipt timing and total sales have different effects.
+- [x] Passed 46 production Chromium, 55 local-provider and component tests and four targeted WebKit checks. One initial JavaScript-free anchor failure passed three isolated repeats. Added checks for initial position and destination before the successful full Chromium rerun. Lint reported only the existing TanStack warning. Strict TypeScript, production build and diff checks passed. A scoped scan of 62 files found no credential matches. No backend or ML suite rerun.
+- [x] Reviewed both themes at 320, 390 and 1440px. Gzipped route entries measured 16.30 KiB for the tour and 40.72 KiB for home (16.21 and 40.69 before final polish). The baseline chart PNG is 42,511 bytes.
+- [x] Updated the README and [deployment handoff](docs/ARCHITECTURE.md#phase-11-deployment-handoff). Hosted accounts and manual screen-reader acceptance remain pending.
+
+Local presentation work is complete. Phase 11 has not started.

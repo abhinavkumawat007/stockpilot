@@ -257,7 +257,7 @@ test("sidebar, mobile navigation and service status refresh", async ({ page, acc
     });
   });
   await signIn(page, account);
-  await expect(page.getByText("No forecast yet")).toBeVisible();
+  await expect(page.getByText("Forecasts by product")).toBeVisible();
   await expect(page.getByText("Overview unavailable", { exact: true })).toBeVisible();
   await expect(page.getByRole("status", { name: "FastAPI" })).toHaveText("Connected");
   await expect(page.getByRole("status", { name: "PostgreSQL" })).toHaveText("Not verified");
@@ -306,10 +306,10 @@ test("the signed-in overview reserves controls and never substitutes lab data", 
     await expect(metric.locator(".card-footer")).toContainText("Couldn’t load metric");
   }
   for (const [name, reason] of [
-    ["Demand intelligence", "No forecast yet"],
+    ["Demand intelligence", "Forecasts by product"],
     ["Inventory health", "Unable to load chart"],
     ["Stockout risk", "Risk not assessed"],
-    ["Replenishment insights", "No suggestions yet"],
+    ["Replenishment insights", "Product reorder planning"],
     ["Recent inventory activity", "Unable to load chart"],
   ]) {
     await expect(main.getByRole("article", { name })).toContainText(reason);
@@ -339,7 +339,7 @@ test("the signed-in overview reserves controls and never substitutes lab data", 
 test("dashboard fits audit widths in light and dark themes", async ({ page, account }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   await signIn(page, account);
-  await expect(page.getByText("No forecast yet")).toBeVisible();
+  await expect(page.getByText("Forecasts by product")).toBeVisible();
   await expect(page.getByText("Overview unavailable", { exact: true })).toBeVisible();
   await expect(page.getByRole("link", { name: "Inventory", exact: true })).toBeVisible();
   await page.evaluate(() => document.fonts.ready);
@@ -371,7 +371,8 @@ test("desktop sidebar restores its preference and exposes collapsed labels", asy
   const sidebar = page.locator("#sidebar");
   const nav = sidebar.getByRole("navigation", { name: "Workspace navigation" });
   await expect(page.getByRole("navigation", { name: "Breadcrumb" }).locator("[aria-current]")).toHaveText("Overview");
-  await expect(nav.getByRole("link")).toHaveCount(6);
+  await expect(nav.getByRole("link")).toHaveCount(8);
+  await expect(nav).not.toContainText(/Sales Analytics|Model Lab|Alerts|Datasets|Planned/);
   await button(page, "Collapse sidebar").press("Enter");
   await expect(button(page, "Expand sidebar")).toHaveAttribute("aria-expanded", "false");
   const overview = nav.getByRole("link", { name: "Overview", exact: true });
@@ -379,8 +380,8 @@ test("desktop sidebar restores its preference and exposes collapsed labels", asy
   await expect(page.getByRole("tooltip")).toHaveText("Overview");
   await page.keyboard.press("Escape");
   await expect(page.getByRole("tooltip")).toBeHidden();
-  await nav.locator(".future").filter({ hasText: "Datasets" }).hover();
-  await expect(page.getByRole("tooltip")).toHaveText("Datasets (planned)");
+  await nav.getByRole("link", { name: "Settings" }).hover();
+  await expect(page.getByRole("tooltip")).toHaveText("Settings");
 
   const response = await page.reload();
   expect(await response?.text()).toContain('class="dashboard-shell sidebar-collapsed"');
@@ -406,8 +407,10 @@ test("mobile navigation closes on selection and returns focus when widened", asy
   const inventory = drawer.getByRole("link", { name: "Inventory", exact: true });
   const forecasts = drawer.getByRole("link", { name: "Demand Forecasting", exact: true });
   const salesHistory = drawer.getByRole("link", { name: "Sales History", exact: true });
+  const replenishment = drawer.getByRole("link", { name: "Replenishment", exact: true });
   const suppliers = drawer.getByRole("link", { name: "Suppliers", exact: true });
   const orders = drawer.getByRole("link", { name: "Purchase Orders", exact: true });
+  const settings = drawer.getByRole("link", { name: "Settings" });
   // macOS WebKit's native link traversal uses Option+Tab (both directions).
   const option = browserName === "webkit" && process.platform === "darwin" ? "Alt+" : "";
   const previous = option + "Shift+Tab";
@@ -415,11 +418,11 @@ test("mobile navigation closes on selection and returns focus when widened", asy
 
   await trigger.press("Enter");
   await expect(close).toBeFocused();
-  for (const target of [orders, suppliers, forecasts, salesHistory, inventory, overview, home, close]) {
+  for (const target of [settings, orders, suppliers, replenishment, forecasts, salesHistory, inventory, overview, home, close]) {
     await page.keyboard.press(previous);
     await expect(target).toBeFocused();
   }
-  for (const target of [home, overview, inventory, salesHistory, forecasts, suppliers, orders, close]) {
+  for (const target of [home, overview, inventory, salesHistory, forecasts, replenishment, suppliers, orders, settings, close]) {
     await page.keyboard.press(next);
     await expect(target).toBeFocused();
   }
@@ -428,7 +431,7 @@ test("mobile navigation closes on selection and returns focus when widened", asy
   await expect(trigger).toBeFocused();
 
   await trigger.press("Enter");
-  for (const target of [orders, suppliers, forecasts, salesHistory, inventory, overview]) {
+  for (const target of [settings, orders, suppliers, replenishment, forecasts, salesHistory, inventory, overview]) {
     await page.keyboard.press(previous);
     await expect(target).toBeFocused();
   }
@@ -512,7 +515,8 @@ test("dashboard command palette uses implemented destinations at 320px", async (
   await launcher.press("Enter");
   const palette = page.getByRole("dialog", { name: "Command palette" });
   const query = palette.getByRole("combobox");
-  await expect(palette.getByRole("option", { name: "Sales Analytics Planned" })).toHaveAttribute("aria-disabled", "true");
+  await expect(palette.getByRole("option", { name: /Sales Analytics|Model Lab|Alerts|Datasets/ })).toHaveCount(0);
+  await expect(palette.getByRole("option", { name: "Settings" })).toBeVisible();
   await query.fill("Sales Analytics");
   await query.press("Enter");
   await expect(page).toHaveURL("/dashboard");
@@ -644,4 +648,36 @@ test("auth screens fit mobile, tablet and desktop and expose accessible controls
       await expect(page.getByLabel("Email")).toBeFocused();
     }
   }
+});
+
+test("Settings protects account details, persists appearance and supports reset and sign-out at 320px", async ({ page, account }) => {
+  await page.goto("/dashboard/settings");
+  await expect(page).toHaveURL(/\/login/);
+  await page.route("**/api/inventory/workspace", route => route.fulfill({ status: 503, json: { detail: "Workspace unavailable" } }));
+  await signIn(page, account);
+  await page.keyboard.press("Control+k");
+  const query = page.getByRole("combobox", { name: "Find a destination" });
+  await query.fill("settings");
+  await query.press("Enter");
+  await expect(page).toHaveURL("/dashboard/settings");
+  const main = page.getByRole("main");
+  await expect(main.getByRole("heading", { level: 1 })).toHaveText("Settings");
+  await expect(main.getByText(account.email, { exact: true })).toBeVisible();
+  await expect(main.getByRole("alert")).toContainText("Workspace unavailable");
+  await page.setViewportSize({ width: 320, height: 760 });
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await main.getByRole("radio", { name: "Light" }).press("Space");
+  await page.reload();
+  await expect(main.getByRole("radio", { name: "Light" })).toBeChecked();
+  await expect(page.locator("header").getByRole("radio", { name: "Light" })).toBeChecked();
+  await main.getByRole("radio", { name: "Light" }).press("ArrowRight");
+  await expect(page.locator("html")).toHaveClass(/dark/);
+  await button(page, "Send reset link").press("Enter");
+  await expect(main.getByRole("status")).toContainText("check your email");
+  expect(account.callback.startsWith(siteOrigin + "/auth/recovery?")).toBe(true);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
+  await main.getByRole("button", { name: "Sign out" }).press("Enter");
+  await expect(page).toHaveURL("/login");
+  await page.goto("/dashboard/settings");
+  await expect(page).toHaveURL(/\/login/);
 });

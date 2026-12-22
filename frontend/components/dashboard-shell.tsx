@@ -3,9 +3,9 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import Link from "next/link";
 import {
-  Bell, Boxes, ChartColumn, ChartNoAxesCombined, ChevronRight, ClipboardList,
-  Database, FlaskConical, LayoutDashboard, Lightbulb, LockKeyhole, Menu,
-  PanelLeftClose, PanelLeftOpen, ReceiptText, Search, Settings, SlidersHorizontal, Truck,
+  Boxes, ChartNoAxesCombined, ChevronRight, ClipboardList,
+  LayoutDashboard, Lightbulb, Menu,
+  PanelLeftClose, PanelLeftOpen, ReceiptText, Search, Settings, Truck,
 } from "lucide-react";
 import { AccountStatus } from "@/components/account-status";
 import { Brand } from "@/components/brand";
@@ -18,29 +18,17 @@ import { sidebarPreferenceCookie } from "@/lib/sidebar-preference";
 
 const desktopQuery = "(width > 980px)";
 
-const groups = [
-  { name: "Workspace", modules: [
-    ["Sales Analytics", ChartColumn],
-  ] },
-  { name: "Intelligence", modules: [
-    ["Smart Recommendations", Lightbulb],
-    ["What-if Simulator", SlidersHorizontal],
-    ["Model Lab", FlaskConical],
-    ["Alerts", Bell],
-  ] },
-  { name: "Management", modules: [
-    ["Datasets", Database],
-    ["Settings", Settings],
-  ] },
-] as const;
+const groups = ["Workspace", "Intelligence", "Management"] as const;
 
 const implemented = [
   { label: "Overview", href: "/dashboard", keywords: "dashboard workspace", group: "Workspace", Icon: LayoutDashboard },
   { label: "Inventory", href: "/dashboard/inventory", keywords: "products categories stock", group: "Workspace", Icon: Boxes },
   { label: "Sales History", href: "/dashboard/sales", keywords: "daily sales CSV import readiness", group: "Workspace", Icon: ReceiptText },
   { label: "Demand Forecasting", href: "/dashboard/forecasts", keywords: "sales demand MA28", group: "Workspace", Icon: ChartNoAxesCombined },
+  { label: "Replenishment", href: "/dashboard/replenishment", keywords: "intelligence reorder smart recommendations stock coverage what-if simulator", group: "Intelligence", Icon: Lightbulb },
   { label: "Suppliers", href: "/dashboard/suppliers", keywords: "vendors contacts terms", group: "Management", Icon: Truck },
   { label: "Purchase Orders", href: "/dashboard/purchase-orders", keywords: "procurement delivery receiving", group: "Management", Icon: ClipboardList },
+  { label: "Settings", href: "/dashboard/settings", keywords: "account appearance theme password sign out", group: "Management", Icon: Settings },
 ] as const;
 
 type DashboardDestination = (typeof implemented)[number]["label"];
@@ -48,7 +36,6 @@ type DashboardDestination = (typeof implemented)[number]["label"];
 const destinations: CommandDestination[] = [
   ...implemented.map(({ label, href, keywords }) => ({ label, href, keywords })),
   { label: "StockPilot home", href: "/", keywords: "landing" },
-  ...groups.flatMap(({ modules }) => modules.map(([label]) => ({ label, planned: true as const }))),
 ];
 
 function Navigation({ collapsed = false, current, onNavigate }: {
@@ -58,7 +45,7 @@ function Navigation({ collapsed = false, current, onNavigate }: {
     <>
       <div className="sidebar-brand"><Brand /></div>
       <nav className="sidebar-nav" aria-label="Workspace navigation">
-        {groups.map(({ name, modules }) => (
+        {groups.map((name) => (
           <div key={name} className="nav-group">
             <h2 className="eyebrow">{name}</h2>
             <ul>
@@ -72,25 +59,10 @@ function Navigation({ collapsed = false, current, onNavigate }: {
                 );
                 return <li key={href}>{collapsed ? <Tooltip side="right" content={label}>{link}</Tooltip> : link}</li>;
               })}
-              {modules.map(([label, Icon]) => {
-                const item = (
-                  <span className="nav-item future">
-                    <Icon size={18} aria-hidden />
-                    <span className="nav-label">{label}<span className="sr-only"> (planned)</span></span>
-                    <LockKeyhole size={12} className="lock" aria-hidden />
-                  </span>
-                );
-                return (
-                  <li key={label}>
-                    {collapsed ? <Tooltip side="right" content={label + " (planned)"}>{item}</Tooltip> : item}
-                  </li>
-                );
-              })}
             </ul>
           </div>
         ))}
       </nav>
-      <div className="sidebar-note"><LockKeyhole size={13} aria-hidden /> <span className="nav-label">Planned modules</span></div>
     </>
   );
 }

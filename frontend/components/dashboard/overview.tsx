@@ -19,6 +19,7 @@ import "./overview.css";
 const metricKeys = ["products", "stock", "low", "orders"] as const;
 type OverviewProps = {
   context?: ReactNode;
+  setup?: ReactNode;
   dateControl?: ReactNode;
   refreshControl?: ReactNode;
   values?: OverviewMetrics;
@@ -97,10 +98,11 @@ function OverviewHeader({ context, dateControl, refreshControl }: Pick<OverviewP
   );
 }
 
-export function Overview({ context, dateControl, refreshControl, values, stockCard, metricNotes, healthPanel, demandPanel, riskPanel, replenishmentPanel, activityPanel }: OverviewProps) {
+export function Overview({ setup, context, dateControl, refreshControl, values, stockCard, metricNotes, healthPanel, demandPanel, riskPanel, replenishmentPanel, activityPanel }: OverviewProps) {
   return (
     <div className="inventory-overview">
       <OverviewHeader context={context} dateControl={dateControl} refreshControl={refreshControl} />
+      {setup}
       <div className="overview-metrics motion-stagger">
         {metricKeys.map((key) => <Fragment key={key}>{key === "stock" && stockCard
           ? stockCard : <OverviewMetricCard metricKey={key} values={values} note={metricNotes?.[key]} />}</Fragment>)}

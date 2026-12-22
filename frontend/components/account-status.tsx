@@ -6,7 +6,6 @@ import { logout } from "@/app/auth/actions";
 import { Button } from "@/components/ui/button";
 
 export function AccountStatus({ email }: { email: string }) {
-  const [state, signOut, pending] = useActionState(logout, {});
   const [open, setOpen] = useState(false);
   const root = useRef<HTMLDivElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
@@ -49,13 +48,20 @@ export function AccountStatus({ email }: { email: string }) {
       <div className="profile-details panel" id="profile-details" hidden={!open}>
         <span>Signed in as</span>
         <p>{email}</p>
-        <form action={signOut}>
-          <Button variant="ghost" type="submit" loading={pending}>
-            {!pending && <LogOut size={16} />} {pending ? "Signing out…" : "Sign out"}
-          </Button>
-          {state.error && <p role="alert">{state.error}</p>}
-        </form>
+        <SignOutForm />
       </div>
     </div>
+  );
+}
+
+export function SignOutForm() {
+  const [state, signOut, pending] = useActionState(logout, {});
+  return (
+    <form action={signOut}>
+      <Button variant="ghost" type="submit" loading={pending}>
+        {!pending && <LogOut size={16} />} {pending ? "Signing out…" : "Sign out"}
+      </Button>
+      {state.error && <p role="alert">{state.error}</p>}
+    </form>
   );
 }

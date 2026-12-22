@@ -167,3 +167,30 @@
 .stock-unit-summary dl { display: grid; gap: --spacing(1); margin-top: --spacing(1); max-height: 12rem; overflow-y: auto; }
 .stock-unit-summary dl > div { display: flex; flex-wrap: wrap; justify-content: space-between; gap: --spacing(1); border-top: 1px solid var(--border); padding-top: --spacing(1); }
 .stock-unit-summary dd { @apply font-mono tabular-nums; overflow-wrap: anywhere; }
+
+.inventory-overview .setup-guide {
+  position: relative;
+  padding: --spacing(3) --spacing(4);
+  margin-bottom: var(--overview-gap);
+  overflow-wrap: anywhere;
+  @apply text-description;
+}
+.setup-guide summary { width: fit-content; cursor: pointer; font-weight: 600; line-height: 2rem; }
+.setup-guide summary::marker { color: var(--accent); }
+.setup-guide p { color: var(--secondary); margin-block: --spacing(1); }
+.setup-guide ol {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr));
+  gap: --spacing(4);
+  list-style: decimal;
+  padding-left: --spacing(5);
+  margin-top: --spacing(4);
+}
+.setup-guide li { padding-right: --spacing(4); }
+.setup-guide li::marker { color: var(--accent-text); font-weight: 600; }
+.setup-guide a { display: inline-block; color: var(--accent-text); font-weight: 550; padding-block: --spacing(1.5); }
+.setup-guide a:hover { text-decoration: underline; }
+.setup-guide li a { margin-right: --spacing(3); }
+@container overview (width >= 34rem) {
+  .setup-guide .setup-next { position: absolute; top: --spacing(3); right: --spacing(4); }
+}

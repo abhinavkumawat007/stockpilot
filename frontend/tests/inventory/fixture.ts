@@ -81,7 +81,7 @@ export async function setTheme(page: Page, name: "Dark" | "Light" | "System", ex
   await expect(page.locator("html")).toHaveClass(new RegExp(expected));
 }
 
-export async function create(page: Page, resource: "products" | "categories", data: object) {
+export async function create(page: Page, resource: "products" | "categories" | "suppliers", data: object) {
   const response = await page.request.post(catalogPath + resource, { headers: { Origin: siteOrigin }, data });
   expect(response.status()).toBe(201);
   return await response.json() as { id: string };

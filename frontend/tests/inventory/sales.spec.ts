@@ -83,6 +83,7 @@ test("sales entry, strict CSV preview and correction update readiness", async ({
   await expect(importer).toBeHidden();
   await expect(page.getByText("Imported daily.csv. 27 new observations, 0 identical observations retained.")).toBeVisible();
   await expect(readiness).toContainText("28/28");
+  await expect(readiness.getByRole("link", { name: /Open Demand Forecasting/ })).toHaveAttribute("href", "/dashboard/forecasts");
   await unavailable("ready");
   const ready = await forecast();
   expect(ready.forecast?.predictions).toHaveLength(28);

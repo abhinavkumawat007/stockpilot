@@ -49,7 +49,8 @@ def test_documented_endpoints_only():
         "suppliers/{supplier_id}/products", "suppliers/{supplier_id}/products/{product_id}",
         "purchase-orders", "purchase-orders/{order_id}", "purchase-orders/{order_id}/submit",
         "purchase-orders/{order_id}/cancel", "purchase-orders/{order_id}/receipts",
-        "dashboard/overview", "replenishment/readiness", "forecasts", "forecasts/readiness", "sales", "sales/imports/preview", "sales/imports/commit",
+        "dashboard/overview", "replenishment/readiness", "replenishment/policies", "replenishment/inbound", "replenishment/recommendations",
+        "replenishment/exposure", "replenishment/simulations", "forecasts", "forecasts/readiness", "sales", "sales/imports/preview", "sales/imports/commit",
         "sales/imports/{import_id}", "sales/{product_id}/{business_date}/revisions",
         "sales/{product_id}/{business_date}/corrections",
     )}

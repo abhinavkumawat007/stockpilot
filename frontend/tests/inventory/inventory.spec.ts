@@ -308,3 +308,24 @@ test("token-hash password recovery retains an existing ES256 workspace and catal
   expect(await (await page.request.get(catalogPath + "workspace")).json()).toEqual(original);
   expect((await page.request.get(catalogPath + "products/" + product.id)).status()).toBe(200);
 });
+
+test("Settings shows only the current subject's workspace across account switches", async ({ page, accountFor }) => {
+  const main = page.getByRole("main");
+  const open = async () => {
+    await login(page, await accountFor());
+    const workspace = await page.request.get(catalogPath + "workspace");
+    expect(workspace.status()).toBe(200);
+    const { id } = await workspace.json();
+    await page.getByRole("link", { name: "Settings", exact: true }).press("Enter");
+    await expect(page).toHaveURL("/dashboard/settings");
+    await expect(main.locator("code")).toHaveText(id);
+    return id;
+  };
+  const original = await open();
+  await main.getByRole("button", { name: "Sign out" }).click();
+  await expect(page).toHaveURL("/login");
+  expect(await open()).not.toBe(original);
+  await expect(main).not.toContainText(original);
+  await page.setViewportSize({ width: 320, height: 740 });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
+});

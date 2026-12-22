@@ -46,7 +46,7 @@
 }
 .nav-group .eyebrow { padding: 0 --spacing(3) --spacing(2); white-space: nowrap; }
 .nav-group ul { display: grid; gap: --spacing(.5); }
-.nav-item, .sidebar-note {
+.nav-item {
   @apply text-nav;
   position: relative;
   display: flex;
@@ -59,7 +59,6 @@
 }
 .nav-label { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .nav-item svg { stroke-width: 1.65; }
-.nav-item .lock { margin-inline-start: auto; }
 .nav-item.active {
   color: var(--accent-text);
   background: var(--accent-soft);
@@ -76,25 +75,9 @@
 .nav-item.active:hover { background: color-mix(in srgb, var(--accent-soft) 91%, var(--accent-text)); }
 .nav-item:focus-visible { outline-offset: 1px; }
 .account-toggle:hover { background: var(--hover); }
-.sidebar-note {
-  @apply text-caption;
-  margin-top: auto;
-  flex: none;
-  margin-inline: --spacing(3);
-  padding-block: --spacing(3);
-  border-top: 1px solid var(--border);
-  border-radius: 0;
-}
 .sidebar-collapsed { grid-template-columns: 68px minmax(0, 1fr); }
 .sidebar-collapsed .dashboard-sidebar :is(.brand span, .nav-label, .eyebrow) { @apply sr-only; }
-.sidebar-collapsed .dashboard-sidebar .nav-item,
-.sidebar-collapsed .dashboard-sidebar .sidebar-note { padding-inline: 0; justify-content: center; }
-.sidebar-collapsed .dashboard-sidebar .future .lock {
-  position: absolute;
-  inset: auto 4px 4px auto;
-  width: 9px;
-  height: 9px;
-}
+.sidebar-collapsed .dashboard-sidebar .nav-item { padding-inline: 0; justify-content: center; }
 .dashboard-topbar {
   @apply text-description;
   display: flex;
@@ -189,8 +172,8 @@
 
 @media (width <= 600px) {
   .breadcrumb .breadcrumb-parent { display: none; }
-  .dashboard-topbar .topbar-location, .breadcrumb { min-width: 0; }
-  .breadcrumb [aria-current] { white-space: normal; }
+  .dashboard-topbar .topbar-location, .topbar-location nav, .breadcrumb { min-width: 0; }
+  .breadcrumb [aria-current] { display: block; overflow: hidden; text-overflow: ellipsis; }
   .mobile-menu, .topbar-actions { flex-shrink: 0; }
   .dashboard-topbar { padding-inline: --spacing(2.5); min-height: 64px; font-size: var(--text-nav); }
   .dashboard-topbar > div { gap: --spacing(1.5); }
@@ -205,10 +188,23 @@
 @media (width <= 980px) {
   .navigation-sheet .sidebar-brand { height: 64px; }
   .navigation-sheet .nav-item { min-height: 44px; }
-  .navigation-sheet .sidebar-note { padding-bottom: max(--spacing(3), env(safe-area-inset-bottom)); }
+  .navigation-sheet .sidebar-nav { padding-bottom: max(--spacing(4), env(safe-area-inset-bottom)); }
 }
 
 @media (forced-colors: active) {
   .nav-item.active { outline: 1px solid Highlight; }
   .nav-item.active:focus-visible { outline-width: 2px; }
 }
+
+.settings-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: --spacing(3);
+  padding-block: --spacing(5);
+  overflow-wrap: anywhere;
+}
+.settings-row h2 { @apply text-card-title; display: flex; gap: --spacing(2); align-items: center; }
+.settings-row h2 svg { width: 17px; color: var(--accent-text); }
+.settings-row p { @apply text-description; margin-top: --spacing(1); color: var(--secondary); }

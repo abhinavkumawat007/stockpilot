@@ -70,7 +70,7 @@ for (const width of [320, 375, 390, 768, 1024, 1440, 1920]) {
 }
 
 test("anonymous dashboard and catalog requests require login", async ({ page, request }) => {
-  for (const path of ["/dashboard", "/dashboard/inventory", "/dashboard/suppliers", "/dashboard/purchase-orders"]) {
+  for (const path of ["/dashboard", "/dashboard/inventory", "/dashboard/suppliers", "/dashboard/purchase-orders", "/dashboard/sales", "/dashboard/forecasts", "/dashboard/replenishment", "/dashboard/settings"]) {
     await page.goto(path);
     await expect(page).toHaveURL(/\/login(\?|$)/);
     await expect(page.getByRole("heading", { name: "Welcome back" })).toBeVisible();
@@ -131,10 +131,12 @@ test.describe("server-rendered entrances", () => {
   test("roadmap, account access and footer links work without JavaScript", async ({ page }) => {
     await page.setViewportSize({ width: 320, height: 800 });
     await page.goto("/#capabilities");
+    await expect(page.locator("#capabilities")).toBeInViewport();
     await expect(page.locator("#capabilities dd svg")).toHaveCount(4);
     await expect(page.locator(".rack-art")).toHaveCSS("opacity", "1");
     await expect(page.locator(".parcel-conveyor")).toBeVisible();
     await page.locator(".account-access").getByRole("link", { name: "Try demo" }).press("Enter");
+    await expect(page).toHaveURL("/#demo");
     await expect(page.locator("#demo")).toBeInViewport();
     await page.getByRole("contentinfo").getByRole("link", { name: "Sign in" }).press("Enter");
     await expect(page).toHaveURL("/login");
@@ -334,7 +336,7 @@ test.describe("touch hero", () => {
   });
 });
 
-test("landing navigation reaches each section and keeps planned capabilities read-only", async ({ page }) => {
+test("landing navigation reaches each section and keeps capability illustrations read-only", async ({ page }) => {
   await page.goto("/");
   await expect(page.getByRole("heading", { level: 1 })).toHaveAccessibleName("Know what sells. Before it sells.");
   const navigation = page.getByRole("banner").getByRole("navigation", { name: "Product" });
@@ -343,7 +345,8 @@ test("landing navigation reaches each section and keeps planned capabilities rea
     await expect(page).toHaveURL(`/${target}`);
     await expect(page.locator(target)).toBeInViewport();
   }
-  await expect(page.locator("#capabilities")).toContainText(/planned|roadmap|in development/i);
+  await expect(page.locator("#capabilities")).toContainText("Your workspace uses your own records.");
+  await expect(page.locator("#capabilities")).not.toContainText(/planned|roadmap|in development/i);
   await expect(page.locator("#capabilities dt")).toHaveText([
     "Inventory intelligence", "Demand forecasting", "Intelligent reorder suggestions", "What-if scenario planning",
   ]);
@@ -440,4 +443,76 @@ test("landing account links lead to registration and sign-in", async ({ page }) 
   await page.getByRole("banner").getByRole("link", { name: "Sign in" }).click();
   await expect(page).toHaveURL("/login");
   await expect(page.getByRole("heading", { name: "Welcome back" })).toBeVisible();
+});
+
+test("public product tour is read-only, keyboard accessible and isolated", async ({ page, baseURL }) => {
+  const unexpected: string[] = [];
+  let onTour = false;
+  page.on("request", request => {
+    const url = new URL(request.url());
+    if (request.method() !== "GET" || url.pathname.startsWith("/api/") || url.pathname.startsWith("/dashboard") ||
+        url.pathname.startsWith("/auth/") || url.origin !== baseURL) unexpected.push(url.pathname);
+  });
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.setViewportSize({ width: 1440, height: 920 });
+  await page.goto("/");
+  const tour = page.getByRole("banner").getByRole("link", { name: "Product tour" });
+  await expect(tour).toHaveAttribute("href", "/demo");
+  await expect(page.locator("#demo").getByRole("link", { name: /supplier rules/ })).toHaveAttribute("href", "/demo");
+  for (const width of [981, 1081, 1151, 1440]) {
+    await page.setViewportSize({ width, height: 920 });
+    await expect(tour).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+  }
+  await tour.press("Enter");
+  await expect(page).toHaveURL("/demo");
+  page.on("request", request => {
+    const url = new URL(request.url());
+    if (onTour &&
+        !/^\/(demo$|demo-coverage\.png$|_next\/static\/|icon\.svg)/.test(url.pathname)) unexpected.push(url.pathname);
+  });
+  onTour = true;
+  await page.reload();
+  await expect(page.getByText(/Read-only · Synthetic data/)).toBeVisible();
+  await expect(page.locator("form, input:not([name=appearance]), textarea")).toHaveCount(0);
+  const steps = page.getByRole("group", { name: "Tour steps" }).getByRole("button");
+  const next = page.getByRole("button", { name: "Next" });
+  const values = ["76", "238", "8.5", "108.5", "24", "−138"];
+  for (const [i, value] of values.entries()) {
+    if (i) await next.press("Enter");
+    await expect(steps.nth(i)).toHaveAttribute("aria-pressed", "true");
+    await expect(page.locator(".tour-value strong, .tour-comparison strong")).toHaveText(value);
+    if (i === 4) await expect(page.locator("dl dd")).toHaveText(["8.5", "19", "24"]);
+  }
+  await expect(page.locator(".tour-comparison dd")).toHaveText(["−138 units", "−161.6 units"]);
+  await expect(page.getByText(/gap grows by 23.6 units/)).toBeVisible();
+  await expect(page.locator("main img")).toHaveJSProperty("naturalWidth", 737);
+  await page.getByRole("button", { name: "Restart" }).press("Space");
+  await expect(steps.first()).toHaveAttribute("aria-pressed", "true");
+  for (const width of [1440, 390, 320]) {
+    await page.setViewportSize({ width, height: 920 });
+    for (const theme of ["Dark", "Light"]) {
+      await page.getByRole("radio", { name: theme }).press("Space");
+      await expect(page.locator("html")).toHaveClass(new RegExp(theme.toLowerCase()));
+      for (const i of [0, 4, 5]) {
+        await steps.nth(i).press("Space");
+        await expect(steps.nth(i)).toBeFocused();
+        await expect(page.locator(".tour-value strong, .tour-comparison strong")).toHaveText(values[i]);
+        expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+        if (process.env.CAPTURE_TOUR && ((width === 1440 && i === 5) || (width === 390 && i === 4) || (width === 320 && i === 5))) {
+          await page.screenshot({ path: "../test-results/phase102/" + theme + width + ".png", fullPage: true });
+        }
+      }
+    }
+  }
+  await page.getByRole("button", { name: "Back", exact: true }).press("Enter");
+  await expect(steps.nth(4)).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByRole("link", { name: "Open StockPilot" })).toHaveAttribute("href", "/login");
+  await expect(page.getByRole("link", { name: "Back to home" })).toHaveAttribute("href", "/");
+  expect(unexpected).toEqual([]);
+  onTour = false;
+  await page.getByRole("link", { name: "Try the sample calculator" }).press("Enter");
+  await expect(page).toHaveURL("/#demo");
+  await expect(page.getByRole("slider", { name: "Supplier lead time" })).toBeVisible();
+  expect(unexpected).toEqual([]);
 });

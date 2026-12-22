@@ -188,3 +188,17 @@ Alembic remained at `0006_sales_ingestion` with no drift. No new index or migrat
 ## Phase 9.1 planning reads
 
 No migration. A request-scoped REPEATABLE READ, READ ONLY transaction combines owner-scoped product and optional balance, effective daily sales, open purchase lines with grouped receipts, and supplier-product terms. The first SELECT establishes the snapshot. A concurrent receipt regression verifies that stock and inbound stay on the same side of a committed delivery. See [read limits and consistency](REPLENISHMENT.md#consistency-and-limits).
+
+## Phase 9.2 policy approvals
+
+`0007_replenishment_policy` follows `0006_sales_ingestion`. It adds an initially empty `replenishment_policies` table. The primary key (workspace_id, product_id, revision) supports a backward scan for the newest revision. No secondary index was added. Composite restrictive foreign keys bind the product, supplier and approving owner to the workspace. Checks constrain the revision, unit, day ranges, quantities and modes. A trigger rejects updates and deletes. Approval time uses the database clock with time zone.
+
+The mutable supplier-product association can still be removed. The approval keeps its supplier, unit, terms timestamp, duration and minimum as audit evidence. The service checks the live association on approval and again on assessment. A superseding approval is a new row. Downgrade takes an exclusive lock and refuses to drop populated history. Use a forward migration once approvals exist. Empty downgrade, re-upgrade, preservation and populated refusal were exercised only on disposable PostgreSQL 17.
+
+## Phase 9.3 recommendation snapshot
+
+No migration or index change. At `0007_replenishment_policy` the recommendation reuses the five planning reads and transaction setup. No persisted recommendation, order, movement or reservation is created. A regression commits a partial receipt, sales correction, cancellation, revised approval and supplier archive separately after the first SELECT. In each case the pending response matches the full pre-commit response and the next request observes the change.
+
+## Phase 9.4 read-only scenarios
+
+Head remains `0007_replenishment_policy`. Both exposure operations use one REPEATABLE READ, READ ONLY transaction. The query count stays at five reads plus transaction setup for one to three comparisons. There are no new indexes or tables. The fixture verifies identical pre-commit responses while a second connection commits a receipt, effective sales correction, cancellation, new policy or supplier deactivation. Each succeeding call reflects the committed state. Delaying a selected delivery moves only the simulated remaining quantity for this product. No purchasing, movement, reservation or policy write is performed.

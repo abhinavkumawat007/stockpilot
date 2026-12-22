@@ -147,7 +147,7 @@ def test_read_only_bounded_queries_and_timing(owned_product, catalog_database):
             assert result["inbound"]["confirmed_units"] == "10"
     finally:
         event.remove(catalog_database, "before_cursor_execute", trace)
-    assert calls == ["SET", "SELECT", "WITH", "WITH", "SELECT"] * 20
+    assert calls == ["SET", "SELECT", "WITH", "WITH", "SELECT", "SELECT"] * 20
     print(f"Planning n=20 median TestClient {median(times):.3f}ms")
 
 

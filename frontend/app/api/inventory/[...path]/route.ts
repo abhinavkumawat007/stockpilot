@@ -1,3 +1,5 @@
+import { isExposure } from "@/lib/exposure";
+import { isPlanning, isPolicyResult, isRecommendation, isSchedule } from "@/lib/replenishment";
 import type { NextRequest } from "next/server";
 import { ApiError, apiRequest } from "@/lib/api";
 import { isLoopback, parseOrigin } from "@/lib/origin";
@@ -9,11 +11,19 @@ import { createServerSupabaseClient, getConfirmedUser } from "@/lib/supabase/ser
 
 const cacheHeaders = { "Cache-Control": "private, no-store" };
 const requestLimit = 32_768;
-type Method = "GET" | "POST" | "PATCH" | "DELETE";
+type Method = "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
 type Path = { params: Promise<{ path: string[] }> };
 
 function operation(path: string[], method: Method): ((value: unknown) => boolean) | null {
   const [resource, id, action, productId] = path;
+  if (resource === "replenishment" && path.length === 2) {
+    if (id === "policies" && (method === "GET" || method === "PUT")) return isPolicyResult;
+    if (id === "readiness" && method === "GET") return isPlanning;
+    if (id === "recommendations" && method === "GET") return isRecommendation;
+    if ((id === "exposure" && method === "GET") || (id === "simulations" && method === "POST")) return isExposure;
+    if (id === "inbound" && method === "GET") return isSchedule;
+    return null;
+  }
   if (resource === "sales") {
     if (path.length === 1) return method === "GET" ? isPage(isSale) : method === "POST" ? isSale : null;
     if (path.length === 3 && id === "imports") {
@@ -125,12 +135,13 @@ async function handle(request: NextRequest, context: Path, method: Method) {
   const creates = method === "POST" && (path.length === 1 || path[2] === "movements" || path[2] === "opening-stock" || path[2] === "receipts"
     || (path[0] === "sales" && (path[2] === "commit" || path[3] === "corrections")));
   const csv = path[0] === "sales" && path[1] === "imports" && method === "POST";
-  const hasBody = method === "PATCH" || creates || csv;
+  const simulation = path[0] === "replenishment" && path[1] === "simulations" && method === "POST";
+  const hasBody = simulation || method === "PUT" || method === "PATCH" || creates || csv;
   let jsonBody: string | undefined;
   if (hasBody) {
     try {
       if (!/^application\/json(?:;|$)/i.test(request.headers.get("content-type") ?? "")) return reply("Send JSON.", 415);
-      const payload = await readPayload(request, csv ? 1_048_576 : requestLimit);
+      const payload = await readPayload(request, csv ? 1_048_576 : simulation ? 8192 : requestLimit);
       if (payload === null) return reply("Request is too large.", 413);
       const body: unknown = JSON.parse(payload);
       if (!body || typeof body !== "object" || Array.isArray(body)) return reply("Invalid request.", 422);
@@ -143,7 +154,7 @@ async function handle(request: NextRequest, context: Path, method: Method) {
 
   try {
     const data = await apiRequest(
-      `/api/v1/${path.join("/")}${method === "GET" ? request.nextUrl.search : ""}`,
+      `/api/v1/${path.join("/")}${method === "GET" || method === "PUT" || simulation ? request.nextUrl.search : ""}`,
       (value): value is unknown => validate(value),
       { method, jsonBody, signal: request.signal, accessToken: session.data.session.access_token },
     );
@@ -157,7 +168,7 @@ async function handle(request: NextRequest, context: Path, method: Method) {
       }
       if (error.status === 404 || error.status === 409) return reply(error.message, error.status);
       if (error.status === 413 || error.status === 415) return reply(error.message, error.status);
-      if (error.status === 422) return reply((path[0] === "sales" || path[0] === "forecasts") && error.message !== "API request failed."
+      if (error.status === 422) return reply((path[0] === "sales" || path[0] === "forecasts" || simulation) && error.message !== "API request failed."
         || error.message === "Occurrence time cannot be in the future."
         ? error.message : "Check the submitted fields and try again.", 422);
       if (error.status === 503 && error.message === "Identity verification is unavailable.") return reply(error.message, 503);
@@ -170,3 +181,4 @@ export const GET = (request: NextRequest, context: Path) => handle(request, cont
 export const POST = (request: NextRequest, context: Path) => handle(request, context, "POST");
 export const PATCH = (request: NextRequest, context: Path) => handle(request, context, "PATCH");
 export const DELETE = (request: NextRequest, context: Path) => handle(request, context, "DELETE");
+export const PUT = (request: NextRequest, context: Path) => handle(request, context, "PUT");
