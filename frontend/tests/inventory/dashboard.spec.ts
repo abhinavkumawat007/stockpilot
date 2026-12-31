@@ -219,3 +219,21 @@ test("overview handles errors, retries and session changes", async ({ page, acco
   await expect(metric(page, "Products").locator(".metric")).toContainText("0");
   await expect(activity(page)).toContainText("No movement history");
 });
+
+test("dashboard overview tolerates a delayed cold-start response past 8 seconds", async ({ page, accountFor }) => {
+  const account = await accountFor();
+  await login(page, account);
+  await expect(page.getByText("Current snapshot", { exact: true })).toBeVisible();
+
+  await page.route("**/api/inventory/dashboard/overview", async (route) => {
+    const response = await route.fetch();
+    await new Promise((resolve) => setTimeout(resolve, 9500));
+    await route.fulfill({ response });
+  });
+  await button(page, "Refresh overview").click();
+  await expect(page.getByText(/Waking up the backend/)).toBeVisible({ timeout: 7000 });
+  await expect(page.getByText("Current snapshot", { exact: true })).toBeVisible({ timeout: 15000 });
+  await expect(page.getByText("Overview unavailable")).toHaveCount(0);
+  await expect(metric(page, "Products").locator(".metric")).toContainText("0");
+  await page.unroute("**/api/inventory/dashboard/overview");
+});

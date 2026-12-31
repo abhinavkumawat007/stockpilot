@@ -166,11 +166,18 @@ async function handle(request: NextRequest, context: Path, method: Method) {
     }
   }
 
+  const dashboardOverview = method === "GET" && path.length === 2 && path[0] === "dashboard" && path[1] === "overview";
   try {
     const data = await apiRequest(
       `/api/v1/${path.join("/")}${method === "GET" || method === "PUT" || simulation ? request.nextUrl.search : ""}`,
       (value): value is unknown => validate(value),
-      { method, jsonBody, signal: request.signal, accessToken: session.data.session.access_token },
+      {
+        method,
+        jsonBody,
+        signal: request.signal,
+        accessToken: session.data.session.access_token,
+        ...(dashboardOverview && { timeoutMs: 60_000 }),
+      },
     );
     if (method === "DELETE" && !deleteProduct) return new Response(null, { status: 204, headers: cacheHeaders });
     return Response.json(data, { status: creates ? 201 : 200, headers: cacheHeaders });

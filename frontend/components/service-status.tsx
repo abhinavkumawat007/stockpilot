@@ -14,11 +14,15 @@ export function ServiceStatus() {
   const [api, setApi] = useState<Status>("Checking…");
   const [db, setDb] = useState<DatabaseStatus>("Checking…");
   const [attempt, setAttempt] = useState(0);
+  const [wakingUp, setWakingUp] = useState(false);
   const checking = api === "Checking…" || db === "Checking…";
 
   useEffect(() => {
     const controller = new AbortController();
     const { signal } = controller;
+    const wakeTimer = window.setTimeout(() => {
+      if (!signal.aborted) setWakingUp(true);
+    }, 4000);
     async function check<T extends "Unavailable" | "Not verified">(
       request: Promise<unknown>, update: (value: "Connected" | T) => void, failure: T,
     ) {
@@ -29,14 +33,22 @@ export function ServiceStatus() {
         if (!signal.aborted) update(failure);
       }
     }
-    void check(checkHealth(signal), setApi, "Unavailable");
-    void check(checkReadiness(signal), setDb, "Not verified");
-    return () => controller.abort();
+    const apiCheck = check(checkHealth(signal), setApi, "Unavailable");
+    const dbCheck = check(checkReadiness(signal), setDb, "Not verified");
+    void Promise.allSettled([apiCheck, dbCheck]).then(() => {
+      window.clearTimeout(wakeTimer);
+      if (!signal.aborted) setWakingUp(false);
+    });
+    return () => {
+      window.clearTimeout(wakeTimer);
+      controller.abort();
+    };
   }, [attempt]);
 
   function refresh() {
     setApi("Checking…");
     setDb("Checking…");
+    setWakingUp(false);
     setAttempt((value) => value + 1);
   }
 
@@ -61,7 +73,8 @@ export function ServiceStatus() {
         </div>
       ))}
       <p>
-        {api === "Unavailable" ? "The FastAPI health check failed. "
+        {wakingUp && checking ? "The API is waking up (free-tier cold start can take up to a minute). "
+          : api === "Unavailable" ? "The FastAPI health check failed. "
           : db === "Not verified" ? "The API readiness check could not confirm PostgreSQL connectivity. "
           : "Checks API health and PostgreSQL connectivity on page load and refresh. "}
         Service checks are independent of workspace data availability.

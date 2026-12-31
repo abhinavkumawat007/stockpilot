@@ -15,6 +15,9 @@ class Base(DeclarativeBase):
 def get_engine():
     return create_engine(
         get_settings().database_url.get_secret_value(),
+        pool_size=3,
+        max_overflow=2,
+        pool_recycle=300,
         pool_pre_ping=True,
         hide_parameters=True,
         connect_args={"connect_timeout": 3},

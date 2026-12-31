@@ -80,11 +80,24 @@ function SetupGuide({ data }: { data: DashboardOverview }) {
 
 export function LiveOverview() {
   const [revision, setRevision] = useState(0);
+  const [wakingUp, setWakingUp] = useState(false);
   const response = useRead("", revision, loadOverview);
   const data = response?.data;
   const loading = !response;
   const error = response?.error;
-  const refresh = () => setRevision((value) => value + 1);
+  const refresh = () => {
+    setWakingUp(false);
+    setRevision((value) => value + 1);
+  };
+
+  useEffect(() => {
+    if (!loading) return;
+    const timer = window.setTimeout(() => setWakingUp(true), 4000);
+    return () => {
+      window.clearTimeout(timer);
+      setWakingUp(false);
+    };
+  }, [loading, revision]);
 
   useEffect(() => {
     const onVisible = () => {
@@ -115,7 +128,9 @@ export function LiveOverview() {
     stockCard={<StockMetric data={data} loading={loading} error={error} />}
     context={<>
       <span><Building2 size={15} aria-hidden /> Current workspace</span>
-      {loading ? <span role="status">Loading overview…</span> : error
+      {loading ? <span role="status">{wakingUp
+        ? "Waking up the backend… (free-tier cold start can take up to a minute)"
+        : "Loading overview…"}</span> : error
         ? <><StatusBadge tone="danger">Overview unavailable</StatusBadge><span role="alert">{error}</span></>
         : data && <>
           <StatusBadge tone="success">Current snapshot</StatusBadge>

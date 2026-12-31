@@ -118,12 +118,12 @@ export function checkHealth(signal: AbortSignal) {
     typeof data === "object" && data !== null &&
     "status" in data && data.status === "ok" &&
     "service" in data && data.service === "stockpilot-api" &&
-    "version" in data && typeof data.version === "string", { signal });
+    "version" in data && typeof data.version === "string", { signal, timeoutMs: 60_000 });
 }
 
 export function checkReadiness(signal: AbortSignal) {
   return apiGet("/api/v1/ready", (data): data is Readiness =>
     typeof data === "object" && data !== null &&
     "status" in data && data.status === "ok" &&
-    "database" in data && data.database === "connected", { signal });
+    "database" in data && data.database === "connected", { signal, timeoutMs: 60_000 });
 }
