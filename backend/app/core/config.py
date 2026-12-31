@@ -19,7 +19,17 @@ class Settings(BaseSettings):
     )
     supabase_url: str | None = None
     supabase_jwt_audience: str = Field(default="authenticated", min_length=1)
+    supabase_jwt_algorithms: list[Literal["ES256", "RS256"]] = Field(default_factory=lambda: ["ES256"])
     log_level: Literal["DEBUG", "INFO", "WARNING", "ERROR"] = "INFO"
+
+    @field_validator("supabase_jwt_algorithms")
+    @classmethod
+    def validate_jwt_algorithms(cls, algorithms: list[Literal["ES256", "RS256"]]) -> list[Literal["ES256", "RS256"]]:
+        if not algorithms:
+            raise ValueError("Configure at least one supported JWT signing algorithm")
+        if len(set(algorithms)) != len(algorithms):
+            raise ValueError("Duplicate JWT signing algorithms are not allowed")
+        return algorithms
 
     @field_validator("database_url")
     @classmethod

@@ -4,8 +4,7 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 
 from app.api.body import bounded_input
-from app.api.dependencies import DatabaseSession, private_cache_policy
-from app.core.auth import get_es256_user
+from app.api.dependencies import CurrentUserId, DatabaseSession, private_cache_policy
 from app.schemas.exposure import Exposure, SimulationRequest
 from app.services.exposure import get_exposure
 from app.schemas.catalog import ErrorResponse
@@ -18,7 +17,7 @@ from app.services.replenishment import get_readiness, get_schedule
 router = APIRouter(prefix="/replenishment", tags=["replenishment"],
                    dependencies=[Depends(private_cache_policy)],
                    responses={code: {"model": ErrorResponse} for code in (401, 404, 422, 503)})
-Owner = Annotated[UUID, Depends(get_es256_user)]
+Owner = CurrentUserId
 
 
 def product_key(request: Request, params: Annotated[ReadinessParams, Query()]) -> UUID:

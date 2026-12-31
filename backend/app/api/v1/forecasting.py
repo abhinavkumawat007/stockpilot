@@ -1,9 +1,7 @@
 from typing import Annotated
-from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 
-from app.core.auth import get_es256_user
 from app.api.dependencies import CurrentUserId, DatabaseSession, private_cache_policy
 from app.schemas.forecasting import (ChallengerUnavailable, ForecastParams, ForecastReadiness,
                                      ForecastReadinessParams, ForecastResponse, ForecastSnapshot)
@@ -32,7 +30,7 @@ def readiness(
 
 @router.get("/forecasts")
 def forecast(
-    request: Request, db: DatabaseSession, subject: Annotated[UUID, Depends(get_es256_user)],
+    request: Request, db: DatabaseSession, subject: CurrentUserId,
     params: Annotated[ForecastParams, Query()],
 ) -> ForecastSnapshot | ForecastResponse | ChallengerUnavailable:
     if any(len(request.query_params.getlist(key)) > 1 for key in ForecastParams.model_fields):

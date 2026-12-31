@@ -18,6 +18,10 @@ from app.core.logging import JsonFormatter
     {"supabase_url": "https://bad:password@example.test"},
     {"environment": "production"},
     {"environment": "production", "cors_origins": ["https://app.example.test"]},
+    {"supabase_jwt_algorithms": []},
+    {"supabase_jwt_algorithms": ["HS256"]},
+    {"supabase_jwt_algorithms": ["none"]},
+    {"supabase_jwt_algorithms": ["ES256", "ES256"]},
 ])
 def test_rejects_invalid_settings(options):
     with pytest.raises(ValidationError) as error:

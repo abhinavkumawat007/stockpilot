@@ -23,11 +23,8 @@ def unauthorized() -> HTTPException:
 def get_current_user(
     credentials: HTTPAuthorizationCredentials | None = Depends(bearer),
 ) -> UUID:
-    return verify_subject(credentials, ("ES256", "RS256"))
-
-
-def get_es256_user(credentials: HTTPAuthorizationCredentials | None = Depends(bearer)) -> UUID:
-    return verify_subject(credentials, ("ES256",))
+    settings = get_settings()
+    return verify_subject(credentials, tuple(settings.supabase_jwt_algorithms))
 
 
 def verify_subject(credentials: HTTPAuthorizationCredentials | None, allowed_algorithms: tuple[str, ...]) -> UUID:

@@ -71,11 +71,22 @@ def test_algorithms_and_key_ids_are_restricted(signed):
         assert exc.value.status_code == 401
 
 
-def test_configured_rsa_signing_key_is_supported(signed, monkeypatch):
+def test_rsa_signing_key_requires_explicit_configuration(signed, monkeypatch):
     claims = jwt.decode(signed().credentials, options={"verify_signature": False})
     key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
     jwk = jwt.algorithms.RSAAlgorithm.to_jwk(key.public_key(), as_dict=True)
     jwk.update(kid="rsa-fixture", alg="RS256", use="sig")
     monkeypatch.setattr(jwt.PyJWKClient, "fetch_data", lambda _client: {"keys": [jwk]})
     token = jwt.encode(claims, key, algorithm="RS256", headers={"kid": "rsa-fixture"})
+
+    # Default policy is ES256-only.
+    with pytest.raises(HTTPException) as exc:
+        auth.get_current_user(credentials(token))
+    assert exc.value.status_code == 401
+
+    # Explicit opt-in enables RS256 alongside ES256.
+    monkeypatch.setattr(
+        auth, "get_settings",
+        lambda: Settings(_env_file=None, supabase_url="https://project.example.test", supabase_jwt_algorithms=["ES256", "RS256"]),
+    )
     assert str(auth.get_current_user(credentials(token))) == claims["sub"]

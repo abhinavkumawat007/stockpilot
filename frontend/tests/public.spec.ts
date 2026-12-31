@@ -516,3 +516,19 @@ test("public product tour is read-only, keyboard accessible and isolated", async
   await expect(page.getByRole("slider", { name: "Supplier lead time" })).toBeVisible();
   expect(unexpected).toEqual([]);
 });
+
+test("public and auth responses include baseline security headers and CSP report-only", async ({ page }) => {
+  const home = await page.request.get("/");
+  expect(home.status()).toBe(200);
+  expect(home.headers()["x-content-type-options"]).toBe("nosniff");
+  expect(home.headers()["x-frame-options"]).toBe("DENY");
+  expect(home.headers()["referrer-policy"]).toBe("strict-origin-when-cross-origin");
+  expect(home.headers()["permissions-policy"]).toContain("camera=()");
+  expect(home.headers()["content-security-policy-report-only"]).toContain("frame-ancestors 'none'");
+  expect(home.headers()["strict-transport-security"]).toBeUndefined();
+
+  const callback = await page.request.get("/auth/callback", { maxRedirects: 0 });
+  expect(callback.headers()["referrer-policy"]).toBe("no-referrer");
+  expect(callback.headers()["cache-control"]).toContain("private, no-store");
+  expect(callback.headers()["x-content-type-options"]).toBe("nosniff");
+});
