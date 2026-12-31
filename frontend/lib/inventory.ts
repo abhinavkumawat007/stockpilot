@@ -1,3 +1,10 @@
+export const productInUse = "Protected records prevent deletion. Archive this product instead.";
+export type ProductDeletion = { outcome: "permanent" | "logical"; ledger_retained: boolean };
+export function isProductDeletion(value: unknown): value is ProductDeletion {
+  return object(value) && typeof value.ledger_retained === "boolean"
+    && (value.outcome === "logical" || (value.outcome === "permanent" && !value.ledger_retained));
+}
+
 export type Workspace = { id: string; created_at: string };
 export type Category = Workspace & { name: string; description: string | null; updated_at: string };
 export type Product = Category & {

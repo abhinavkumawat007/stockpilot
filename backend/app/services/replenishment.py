@@ -115,7 +115,7 @@ def collect_evidence(db: Session, subject: UUID, product_id: UUID) -> PlanningEv
         .join(Workspace, Workspace.id == Product.workspace_id)
         .outerjoin(InventoryBalance, and_(InventoryBalance.workspace_id == Product.workspace_id,
                                         InventoryBalance.product_id == Product.id))
-        .where(Workspace.owner_subject == subject, Product.id == product_id)
+        .where(Workspace.owner_subject == subject, Product.id == product_id, Product.in_catalog())
     ).one_or_none()
     if product is None:
         raise HTTPException(404, "Product not found.")

@@ -1,10 +1,15 @@
 import {
-  isCategory, isEmpty, isPostedMovement, isMovementHistoryItem, isPage, isProduct, isWorkspace,
+  isCategory, isEmpty, isPostedMovement, isMovementHistoryItem, isPage, isProduct, isProductDeletion, isWorkspace,
   type CategoryInput, type MovementInput, type ProductInput,
 } from "@/lib/inventory";
 
 export class InventoryApiError extends Error {
-  constructor(message: string, readonly status: number) { super(message); }
+  constructor(
+    message: string,
+    readonly status: number,
+    readonly code?: string,
+    readonly canArchive?: boolean,
+  ) { super(message); }
 }
 
 export async function request<T>(path: string, valid: (data: unknown) => data is T, options?: RequestInit): Promise<T> {
@@ -17,8 +22,12 @@ export async function request<T>(path: string, valid: (data: unknown) => data is
   }
   const data: unknown = response.status === 204 ? null : await response.json().catch(() => null);
   if (!response.ok) {
-    throw new InventoryApiError(data && typeof data === "object" && "detail" in data && typeof data.detail === "string"
-      ? data.detail : "The inventory service could not complete this request.", response.status);
+    const record = data && typeof data === "object" ? data as Record<string, unknown> : null;
+    const detail = record && typeof record.detail === "string"
+      ? record.detail : "The inventory service could not complete this request.";
+    const code = record && typeof record.code === "string" ? record.code : undefined;
+    const canArchive = record && typeof record.can_archive === "boolean" ? record.can_archive : undefined;
+    throw new InventoryApiError(detail, response.status, code, canArchive);
   }
   if (!valid(data)) throw new InventoryApiError("The inventory service returned an unexpected response.", 502);
   return data;
@@ -40,9 +49,22 @@ export const catalog = {
     isProduct, json(id ? "PATCH" : "POST", payload)),
   saveCategory: (payload: CategoryInput, id?: string) => request(id ? "categories/" + id : "categories",
     isCategory, json(id ? "PATCH" : "POST", payload)),
-  archive: (id: string) => request(`products/${id}/archive`, isProduct, json("POST")),
+  archive: (id: string, acknowledgeUnknownStock = false) => request(`products/${id}/archive`, isProduct, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ acknowledge_unknown_stock: acknowledgeUnknownStock }),
+  }),
   restore: (id: string) => request(`products/${id}/restore`, isProduct, json("POST")),
   deleteCategory: (id: string) => request("categories/" + id, isEmpty, { method: "DELETE" }),
+  deleteProduct: (id: string, sku: string, acknowledgeUnknownStock = false) => request("products/" + id, isProductDeletion, {
+    method: "DELETE",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      sku,
+      scope: "product_only",
+      acknowledge_unknown_stock: acknowledgeUnknownStock,
+    }),
+  }),
   postMovement: (id: string, payload: MovementInput) => request(
     `products/${id}/${"quantity" in payload ? "opening-stock" : "movements"}`, isPostedMovement, json("POST", payload),
   ),

@@ -142,7 +142,8 @@ def test_category_lifecycle_uniqueness_and_reference_conflict(catalog_clients):
 
     item = product(client, first, original["id"])
     assert client.delete(url, headers=first).status_code == 409
-    assert client.post(f"{PRODUCTS}/{item['id']}/archive", headers=first).status_code == 200
+    assert client.post(f"{PRODUCTS}/{item['id']}/archive", headers=first).status_code == 409
+    assert client.post(f"{PRODUCTS}/{item['id']}/archive", headers=first, json={"acknowledge_unknown_stock": True}).status_code == 200
     assert client.delete(url, headers=first).status_code == 409
     assert client.get(url, headers=first).status_code == 200
     deleted = client.delete(f"{CATEGORIES}/{other['id']}", headers=first)
@@ -217,7 +218,8 @@ def test_products_keep_exact_cost_utc_and_balance_semantics(catalog_clients):
     assert client.post(PRODUCTS, headers=headers, json=product_body(group["id"], sku="metric-1")).status_code == 409
     assert client.post(f"{path}/restore", headers=headers).json()["is_active"] is True
     assert client.post(f"{path}/restore", headers=headers).status_code == 200
-    assert client.delete(path, headers=headers).status_code == 405
+    assert client.delete(path, headers=headers).status_code == 422
+    assert client.request("DELETE", path, headers=headers, json={"sku": "stale", "scope": "product_only"}).status_code == 409
     with factory() as session:
         assert session.get(InventoryBalance, (workspace_id, key)).on_hand == 0
         assert session.scalar(select(func.count()).select_from(StockMovement).where(StockMovement.product_id == key)) == 1

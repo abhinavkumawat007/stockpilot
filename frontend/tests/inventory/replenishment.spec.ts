@@ -286,7 +286,7 @@ test("inventory details deep link, overdue delivery and archived product", async
   await expect(page.getByText("Review overdue deliveries.")).toBeVisible();
   await expect(page.getByText("Withheld")).toBeVisible();
   const archived = await create(page, "products", { name: "Old bearing", sku: "BRG-0", base_unit: "each", category_id: setup.category });
-  expect((await page.request.post(catalogPath + "products/" + archived.id + "/archive", { headers })).status()).toBe(200);
+  expect((await page.request.post(catalogPath + "products/" + archived.id + "/archive", { headers, data: { acknowledge_unknown_stock: true } })).status()).toBe(200);
   await page.goto(path + "?product_id=" + archived.id);
   await expect(page.getByText("This product is archived.")).toBeVisible();
   await expect(page.locator(".plan-chart")).toHaveCount(0);

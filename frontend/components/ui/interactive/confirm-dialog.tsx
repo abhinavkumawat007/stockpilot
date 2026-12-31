@@ -1,16 +1,18 @@
 "use client";
 
-import { useRef, useState, type ReactElement } from "react";
+import { useRef, useState, type ReactElement, type ReactNode } from "react";
 import { Button } from "../button";
 import { Alert } from "../feedback";
 import { Dialog, DialogClose, DialogContent, DialogTrigger } from "../dialog";
 import "./interactive.css";
 
 export function ConfirmDialog({
-  trigger, title, description, confirmLabel = "Confirm", cancelLabel = "Cancel",
+  trigger, title, description, confirmLabel = "Confirm", cancelLabel = "Cancel", confirmDisabled, children,
   destructive, onConfirm, onCancel, open: controlledOpen, onOpenChange, onCloseAutoFocus, errorMessage = "The action could not be completed. Try again.",
 }: {
   trigger?: ReactElement;
+  children?: (pending: boolean) => ReactNode;
+  confirmDisabled?: boolean;
   open?: boolean;
   onOpenChange?: (open: boolean) => void;
   onCloseAutoFocus?: (event: Event) => void;
@@ -38,7 +40,7 @@ export function ConfirmDialog({
   }
 
   async function confirm() {
-    if (running.current) return;
+    if (running.current || confirmDisabled) return;
     running.current = true;
     setPending(true);
     setFailed(false);
@@ -60,10 +62,11 @@ export function ConfirmDialog({
         onOpenAutoFocus={(event) => { event.preventDefault(); cancel.current?.focus(); }}
         onEscapeKeyDown={(event) => { if (running.current) event.preventDefault(); }}
         onPointerDownOutside={(event) => { if (running.current) event.preventDefault(); }}>
+        {children?.(pending)}
         {failed && <div className="confirm-error"><Alert tone="danger">{errorMessage}</Alert></div>}
         <div className="interactive-row confirm-actions">
           <DialogClose asChild><Button ref={cancel} variant="secondary" disabled={pending}>{cancelLabel}</Button></DialogClose>
-          <Button variant={destructive ? "destructive" : "primary"} loading={pending} onClick={confirm}>{confirmLabel}</Button>
+          <Button variant={destructive ? "destructive" : "primary"} disabled={confirmDisabled} loading={pending} onClick={confirm}>{confirmLabel}</Button>
         </div>
       </DialogContent>
     </Dialog>

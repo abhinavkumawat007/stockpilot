@@ -25,7 +25,7 @@ def begin_snapshot(db: Session) -> None:
 
 def owned_product(db: Session, subject: UUID, product_id: UUID) -> Product:
     product = db.scalar(select(Product).join(Workspace, Product.workspace_id == Workspace.id)
-                        .where(Workspace.owner_subject == subject, Product.id == product_id))
+                        .where(Workspace.owner_subject == subject, Product.id == product_id, Product.in_catalog()))
     if product is None:
         raise HTTPException(404, "Product not found.")
     return product
@@ -49,7 +49,7 @@ def approve_policy(db: Session, subject: UUID, product_id: UUID, data: PolicyWri
         raise HTTPException(422, "Explicit approval is required.")
     with catalog_write(db):
         workspace = db.scalar(select(Workspace.id).join(Product, Product.workspace_id == Workspace.id)
-                              .where(Workspace.owner_subject == subject, Product.id == product_id))
+                              .where(Workspace.owner_subject == subject, Product.id == product_id, Product.in_catalog()))
         if workspace is None:
             raise HTTPException(404, "Product not found.")
         # Same lock order as supplier terms maintenance. Product serializes different suppliers too.

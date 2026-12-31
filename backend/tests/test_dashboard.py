@@ -63,6 +63,7 @@ def test_unknown_zero_boundaries_and_exact_unit_totals(catalog_clients):
         key = product(client, headers, group, sku=sku, base_unit=unit, reorder_threshold=threshold)["id"]
         assert opening(client, headers, key, quantity).status_code == 201
         if sku == "ARCHIVED":
+            assert move(client, headers, key, "adjusted", -quantity, reason="Reconciled before archive").status_code == 201
             assert client.post(f"{PRODUCTS}/{key}/archive", headers=headers).status_code == 200
     data = overview(client, headers)
     assert data["active_products"] == 7
@@ -116,6 +117,8 @@ def test_bounded_history_keeps_archived_products_and_stable_order(catalog_client
     posted = [first]
     for _ in range(7):
         posted.append(created(move(client, headers, key, "received", 1, occurred_at="2025-12-01T12:00:00Z")))
+    posted.append(created(move(client, headers, key, "adjusted", -7,
+                               reason="Reconciled before archive", occurred_at="2025-12-01T12:00:00Z")))
     assert client.post(f"{PRODUCTS}/{key}/archive", headers=headers).status_code == 200
     data = overview(client, headers)
     assert data["active_products"] == 0

@@ -16,9 +16,21 @@ async def validation_error_handler(
                         headers={"Cache-Control": PRIVATE_CACHE_CONTROL})
 
 
+class CatalogConflict(HTTPException):
+    def __init__(self, detail: str, *, code: str, can_archive: bool | None = None) -> None:
+        super().__init__(status_code=409, detail=detail)
+        self.code = code
+        self.can_archive = can_archive
+
+
 async def http_error_handler(_request: Request, exc: HTTPException) -> JSONResponse:
+    content: dict[str, object] = {"detail": exc.detail}
+    if isinstance(exc, CatalogConflict):
+        content["code"] = exc.code
+        if exc.can_archive is not None:
+            content["can_archive"] = exc.can_archive
     return JSONResponse(
-        status_code=exc.status_code, content={"detail": exc.detail},
+        status_code=exc.status_code, content=content,
         headers={**(exc.headers or {}), "Cache-Control": PRIVATE_CACHE_CONTROL},
     )
 

@@ -105,14 +105,14 @@ def history_query(workspace_id: UUID):
         Product.name.label("product_name"), Product.sku, Product.base_unit,
     ).join(Product, and_(
         StockMovement.workspace_id == Product.workspace_id, StockMovement.product_id == Product.id,
-    )).where(StockMovement.workspace_id == workspace_id)
+    )).where(StockMovement.workspace_id == workspace_id, Product.in_catalog())
 
 
 def list_movements(
     db: Session, workspace_id: UUID, params: MovementListParams, product_id: UUID | None = None,
 ) -> Page[MovementHistoryItem]:
     if product_id is not None and db.scalar(select(Product.id).where(
-        Product.workspace_id == workspace_id, Product.id == product_id,
+        Product.workspace_id == workspace_id, Product.id == product_id, Product.in_catalog(),
     )) is None:
         raise HTTPException(404, "Product not found.")
     query = history_query(workspace_id)

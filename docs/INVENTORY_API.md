@@ -24,10 +24,17 @@ Private inventory, purchasing and dashboard responses carry `Cache-Control: priv
 | POST | `/products` | 201 | Create an active product with unknown on-hand stock. |
 | GET | `/products/{product_id}` | 200 | Retrieve an active or archived product. |
 | PATCH | `/products/{product_id}` | 200 | Update supplied catalog fields. |
+| DELETE | `/products/{product_id}` | 200 | Remove a product after exact SKU and deletion scope confirmation. |
 | POST | `/products/{product_id}/archive` | 200 | Set `is_active` to false and retain inventory history. |
 | POST | `/products/{product_id}/restore` | 200 | Set `is_active` to true. |
 
-Archive and restore return the product and are idempotent. SKU uniqueness includes archived products, so an archived SKU remains reserved. No product deletion endpoint is available.
+Archive and restore return the product and are idempotent. SKU uniqueness includes archived products, so an archived SKU remains reserved.
+
+### Irreversible product removal
+
+The authenticated owner sends `DELETE /api/v1/products/{product_id}` through `/api/inventory/products/{product_id}` with a trusted origin and JSON body `{"sku":"P-001","scope":"product_and_records"}`. Forward DELETE bodies unchanged. The explicit scope prevents an older dialog from authorizing removal of history. Invalid or missing fields and workspace overrides fail validation (422). Missing or invalid authentication returns 401, untrusted proxy origins 403, and unknown, deleted or foreign products 404. A stale SKU or unexpected foreign-key restriction returns 409 without partial changes.
+
+Both outcomes return 200 with `outcome` and `ledger_retained`. Both remove the balance, supplier links and standalone stock history. For `permanent`, the product is erased and the SKU is released. For `logical`, a final [deletion marker](INVENTORY_DATABASE.md#authorization-indexing-and-deletion) protects sales, policy or purchasing history. The SKU and category remain referenced. A true `ledger_retained` indicates a preserved receipt-linked stock ledger. Deleted products cannot be restored, ordered or received. Resolve pending deliveries first. Existing orders are never automatically changed. Use Archive instead for reversible removal. Refresh the catalog after an interrupted response.
 
 ## Request and response fields
 
@@ -60,7 +67,7 @@ Responses use `{"detail": "…"}`. They omit submitted values, database errors a
 | --- | --- |
 | 401 | Missing, expired or invalid bearer token. Includes `WWW-Authenticate: Bearer`. |
 | 404 | Product or category missing from the caller's workspace. |
-| 409 | Duplicate workspace-scoped name or SKU, category in use, or base-unit change after stock exists. |
+| 409 | Duplicate name or SKU, category in use, restricted base-unit change, deletion dependency or SKU confirmation mismatch. |
 | 422 | Invalid fields, IDs, query options or merged cost and currency. Validation returns `"Invalid request."`. |
 | 500 | Unexpected catalog or database failure. Mutations roll back and the response is sanitized. |
 | 503 | Supabase identity verification is unavailable. |

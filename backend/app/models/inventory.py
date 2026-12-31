@@ -16,6 +16,7 @@ from sqlalchemy import (
     Text,
     UniqueConstraint,
     func,
+    select,
     text,
 )
 from sqlalchemy.orm import Mapped, mapped_column, relationship
@@ -99,6 +100,27 @@ class Product(CreatedAt, UpdatedAt, Base):
     is_active: Mapped[bool] = mapped_column(Boolean, server_default=text("true"))
 
     category: Mapped[Category] = relationship()
+
+
+    @classmethod
+    def in_catalog(cls):
+        return ~select(ProductDeletion.product_id).where(
+            ProductDeletion.workspace_id == cls.workspace_id, ProductDeletion.product_id == cls.id,
+        ).exists()
+
+
+class ProductDeletion(Base):
+    __tablename__ = "product_deletions"
+    __table_args__ = (
+        ForeignKeyConstraint(["workspace_id", "product_id"], ["products.workspace_id", "products.id"],
+                             name="fk_deletion_product", ondelete="RESTRICT"),
+        ForeignKeyConstraint(["workspace_id", "deleted_by"], ["workspaces.id", "workspaces.owner_subject"],
+                             name="fk_deletion_owner", ondelete="RESTRICT"),
+    )
+    workspace_id: Mapped[UUID] = mapped_column(primary_key=True)
+    product_id: Mapped[UUID] = mapped_column(primary_key=True)
+    deleted_by: Mapped[UUID]
+    deleted_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.clock_timestamp())
 
 
 class InventoryBalance(UpdatedAt, Base):

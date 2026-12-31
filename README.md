@@ -153,6 +153,8 @@ The frontend commands are the same. On Windows, activate with `.venv\Scripts\Act
 
 ## Record stock
 
+Use **Inventory → Products → ⋯ → Delete product** and type the exact SKU for irreversible removal. This removes stock balances, standalone movements and supplier links. [Protected history](docs/INVENTORY_API.md#irreversible-product-removal) keeps a logically deleted product and reserves its SKU. Resolve pending deliveries first. Archive is reversible. Upgrade the API to Alembic revision `0008_product_deletions` before using the updated client.
+
 In Inventory, use a product's row actions to initialize stock from a counted quantity. Enter zero when the count confirms there is no stock. After initialization, use Receive, Ship or Adjust stock. Adjustments require a reason. The dialog previews the expected balance and the server checks the current balance when posting. Use History to inspect confirmed movements, or open it from product details to see that product's records. Review History before entering a new movement if a previous response was interrupted.
 
 ## Verify purchasing in the local workspace

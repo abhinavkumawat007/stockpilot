@@ -35,8 +35,10 @@ WITH active_stock AS (
 ), recent AS (
     SELECT id, workspace_id, product_id, movement_type, quantity_delta,
            occurred_at, transaction_reference, reason
-    FROM stock_movements
+    FROM stock_movements m
     WHERE workspace_id = :workspace_id
+      AND NOT EXISTS (SELECT FROM product_deletions d
+                      WHERE d.workspace_id = m.workspace_id AND d.product_id = m.product_id)
     ORDER BY occurred_at DESC, id DESC
     LIMIT 5
 ), activity AS (
@@ -55,6 +57,7 @@ WITH active_stock AS (
 )
 SELECT statement_timestamp() AS snapshot_at,
        coverage.*,
+       -- Legacy product_deletions markers may still reference pre-existing open POs until cancelled.
        (SELECT count(*) FROM purchase_orders o
         WHERE o.workspace_id = :workspace_id AND o.status IN ('ordered', 'partially_received')
           AND EXISTS (

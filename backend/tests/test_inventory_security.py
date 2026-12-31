@@ -39,6 +39,7 @@ def test_all_inventory_resource_routes_enforce_workspace_and_private_responses(c
 
     resources = [
         ("GET", category_path, None), ("PATCH", category_path, {"name": "Changed"}), ("DELETE", category_path, None),
+        ("DELETE", product_path, {"sku": item["sku"], "scope": "product_only"}),
         ("GET", product_path, None), ("PATCH", product_path, {"name": "Changed"}),
         ("POST", product_path + "/archive", None), ("POST", product_path + "/restore", None),
         ("GET", product_path + "/movements", None), ("POST", product_path + "/movements", movement),

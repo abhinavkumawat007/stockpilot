@@ -3,7 +3,7 @@ import { isPlanning, isPolicyResult, isRecommendation, isSchedule } from "@/lib/
 import type { NextRequest } from "next/server";
 import { ApiError, apiRequest } from "@/lib/api";
 import { isLoopback, parseOrigin } from "@/lib/origin";
-import { isCategory, isEmpty, isId, isMovementHistoryItem, isPage, isPostedMovement, isProduct, isWorkspace } from "@/lib/inventory";
+import { isCategory, isEmpty, isId, isMovementHistoryItem, isPage, isPostedMovement, isProduct, isProductDeletion, isWorkspace } from "@/lib/inventory";
 import { isAssociation, isOrder, isOrderSummary, isReceipt, isSupplier } from "@/lib/purchasing";
 import { isForecastSnapshot, isBusinessDate, isChallengerUnavailable, isForecast, isImportPreview, isImportResult, isReadiness, isSale } from "@/lib/sales";
 import { isDashboardOverview } from "@/lib/dashboard-overview";
@@ -72,6 +72,7 @@ function operation(path: string[], method: Method): ((value: unknown) => boolean
     if (resource === "categories") return method === "GET" ? isPage(isCategory) : method === "POST" ? isCategory : null;
     if (resource === "movements" && method === "GET") return isPage(isMovementHistoryItem);
   } else if (isId(id) && path.length === 2) {
+    if (resource === "products" && method === "DELETE") return isProductDeletion;
     if (resource === "products" && (method === "GET" || method === "PATCH")) return isProduct;
     if (resource === "categories") return method === "DELETE" ? isEmpty : method === "GET" || method === "PATCH" ? isCategory : null;
     if (resource === "movements" && method === "GET") return isMovementHistoryItem;
@@ -83,7 +84,14 @@ function operation(path: string[], method: Method): ((value: unknown) => boolean
   return null;
 }
 
-const reply = (detail: string, status: number) => Response.json({ detail }, { status, headers: cacheHeaders });
+const reply = (
+  detail: string,
+  status: number,
+  extra?: { code?: string; can_archive?: boolean },
+) => Response.json(
+  { detail, ...(extra?.code ? { code: extra.code } : {}), ...(extra?.can_archive !== undefined ? { can_archive: extra.can_archive } : {}) },
+  { status, headers: cacheHeaders },
+);
 
 async function readPayload(request: NextRequest, limit: number) {
   if (Number(request.headers.get("content-length")) > limit) return null;
@@ -136,7 +144,13 @@ async function handle(request: NextRequest, context: Path, method: Method) {
     || (path[0] === "sales" && (path[2] === "commit" || path[3] === "corrections")));
   const csv = path[0] === "sales" && path[1] === "imports" && method === "POST";
   const simulation = path[0] === "replenishment" && path[1] === "simulations" && method === "POST";
-  const hasBody = simulation || method === "PUT" || method === "PATCH" || creates || csv;
+  const deleteProduct = method === "DELETE" && path[0] === "products";
+  const archiveProduct = method === "POST" && path.length === 3 && path[0] === "products" && path[2] === "archive";
+  const archiveHasBody = archiveProduct && (
+    Number(request.headers.get("content-length") ?? "0") > 0
+    || Boolean(request.headers.get("content-type"))
+  );
+  const hasBody = deleteProduct || archiveHasBody || simulation || method === "PUT" || method === "PATCH" || creates || csv;
   let jsonBody: string | undefined;
   if (hasBody) {
     try {
@@ -158,7 +172,7 @@ async function handle(request: NextRequest, context: Path, method: Method) {
       (value): value is unknown => validate(value),
       { method, jsonBody, signal: request.signal, accessToken: session.data.session.access_token },
     );
-    if (method === "DELETE") return new Response(null, { status: 204, headers: cacheHeaders });
+    if (method === "DELETE" && !deleteProduct) return new Response(null, { status: 204, headers: cacheHeaders });
     return Response.json(data, { status: creates ? 201 : 200, headers: cacheHeaders });
   } catch (error) {
     if (error instanceof ApiError) {
@@ -166,7 +180,9 @@ async function handle(request: NextRequest, context: Path, method: Method) {
       if (error.status === 404 && error.message === "API request failed.") {
         return reply("The running API does not serve this inventory endpoint.", 503);
       }
-      if (error.status === 404 || error.status === 409) return reply(error.message, error.status);
+      if (error.status === 404 || error.status === 409) {
+        return reply(error.message, error.status, { code: error.code, can_archive: error.canArchive });
+      }
       if (error.status === 413 || error.status === 415) return reply(error.message, error.status);
       if (error.status === 422) return reply((path[0] === "sales" || path[0] === "forecasts" || simulation) && error.message !== "API request failed."
         || error.message === "Occurrence time cannot be in the future."

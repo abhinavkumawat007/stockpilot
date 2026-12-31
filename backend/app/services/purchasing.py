@@ -6,7 +6,9 @@ from fastapi import HTTPException
 from sqlalchemy import and_, func, select
 from sqlalchemy.orm import Session
 
+from app.core.errors import CatalogConflict
 from app.models import Product, PurchaseOrder, PurchaseOrderItem, PurchaseReceipt, PurchaseReceiptItem, Supplier, SupplierProduct
+from app.models.inventory import ProductDeletion
 from app.schemas.catalog import ListParams, Page
 from app.schemas.movements import MovementCreate
 from app.schemas.purchasing import OrderDraft, OrderItemRead, OrderList, OrderRead, OrderSummary, ReceiptCreate, ReceiptRead
@@ -37,6 +39,16 @@ def locked_products(db: Session, workspace: UUID, identifiers: set[UUID]) -> dic
     if products.keys() != identifiers:
         raise HTTPException(404, "Product not found.")
     if any(not product.is_active for product in products.values()):
+        inactive_ids = [product.id for product in products.values() if not product.is_active]
+        has_deleted = db.scalar(select(select(ProductDeletion).where(
+            ProductDeletion.workspace_id == workspace,
+            ProductDeletion.product_id.in_(inactive_ids),
+        ).exists()))
+        if has_deleted:
+            raise CatalogConflict(
+                "Deleted products cannot be used for purchasing or receiving.",
+                code="product_deleted",
+            )
         raise HTTPException(409, "Archived products cannot be used for purchasing or receiving.")
     return products
 

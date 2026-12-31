@@ -78,6 +78,11 @@ test("catalog UI persists product and category changes against FastAPI", async (
   await button(page, "Cancel").click();
 
   await action(page, "Steel fastener assortment", "Archive product");
+  const archiveDialog = dialog(page, "Archive product");
+  const ackArchive = archiveDialog.getByRole("checkbox", { name: /unknown inventory balance/i });
+  await expect(ackArchive).not.toBeChecked();
+  await expect(button(page, "Archive")).toBeDisabled();
+  await ackArchive.check();
   await button(page, "Archive").click();
   await expect(row(page, "KIT-100")).toContainText("Archived");
   await page.getByLabel("Filter by status").selectOption("active");
@@ -137,6 +142,8 @@ test("server queries and row selection stay reactive across updates", async ({ p
   await button(page, "Next").click();
   await expect(page.getByText("11–11 of 11 rows")).toBeVisible();
   await action(page, "Rotor R-10", "Archive product");
+  const archiveRotor = dialog(page, "Archive product");
+  await archiveRotor.getByRole("checkbox", { name: /unknown inventory balance/i }).check();
   await button(page, "Archive").click();
   await expect(page.getByText("1–10 of 10 rows")).toBeVisible();
   await expect(button(page, "Previous")).toBeDisabled();
@@ -328,4 +335,96 @@ test("Settings shows only the current subject's workspace across account switche
   await expect(main).not.toContainText(original);
   await page.setViewportSize({ width: 320, height: 740 });
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
+});
+
+test("permanent product deletion checks exact SKU, unknown stock acknowledgement, cancellation, retry and last-page selection", async ({ page, accountFor }) => {
+  await login(page, await accountFor());
+  const category = await create(page, "categories", { name: "Parts" });
+  for (let i = 0; i < 10; i++) {
+    await create(page, "products", { category_id: category.id, name: "Bolt " + i, sku: "B-" + i, base_unit: "each" });
+  }
+  const product = await create(page, "products", { category_id: category.id, name: "Washer", sku: "Wa-01", base_unit: "each" });
+  const path = catalogPath + "products/" + product.id;
+  expect((await page.request.delete(path, { headers: { Origin: "https://other.example" }, data: { sku: "Wa-01" } })).status()).toBe(403);
+  await page.goto(inventoryPath);
+  await setTheme(page, "Dark");
+  await button(page, "Next").click();
+  await page.getByRole("checkbox", { name: "Select Washer" }).check();
+  const trigger = button(page, "Actions for Washer");
+  await trigger.press("Enter");
+  const remove = page.getByRole("menuitem", { name: "Delete product" });
+  await expect(page.getByRole("separator")).toBeVisible();
+  await page.keyboard.press("End");
+  await expect(remove).toBeFocused();
+  await remove.press("Enter");
+  const modal = dialog(page, "Delete product permanently?");
+  await expect(modal).toContainText("Washer");
+  await expect(modal).toContainText("Wa-01");
+  const confirm = button(page, "Delete product");
+  const input = modal.getByLabel("Confirm SKU");
+  const ack = modal.getByRole("checkbox", { name: /unknown inventory balance/i });
+  await expect(ack).not.toBeChecked();
+  await expect(button(page, "Cancel")).toBeFocused();
+  for (const sku of ["", "wa-01", "Wa-01 ", "Wa-0"]) {
+    await input.fill(sku);
+    await expect(confirm).toBeDisabled();
+  }
+  await input.fill("Wa-01");
+  await expect(confirm).toBeDisabled();
+  await ack.check();
+  await expect(confirm).toBeEnabled();
+  await button(page, "Cancel").press("Enter");
+  await expect(trigger).toBeFocused();
+  await action(page, "Washer", "Delete product");
+  await expect(input).toHaveValue("");
+  await expect(ack).not.toBeChecked();
+  await input.fill("Wa-01");
+  await ack.check();
+  await page.route(path, route => route.abort(), { times: 1 });
+  await confirm.click();
+  await expect(modal.getByRole("alert")).toContainText("Try again");
+  expect((await page.request.get(path)).status()).toBe(200);
+  let release!: () => void;
+  const wait = new Promise<void>(resolve => { release = resolve; });
+  await page.route(path, async route => { await wait; await route.continue(); }, { times: 1 });
+  await confirm.click();
+  try {
+    await expect(confirm).toHaveAttribute("aria-busy", "true");
+    await expect(confirm).toBeDisabled();
+    await page.keyboard.press("Escape");
+    await expect(modal).toBeVisible();
+  } finally { release(); }
+  await expect(page.getByText("Product permanently deleted", { exact: true }).first()).toBeVisible();
+  await expect(modal).toHaveCount(0);
+  await expect(page.getByText("1–10 of 10 rows")).toBeVisible();
+  await expect(page.getByText("1 selected")).toHaveCount(0);
+  await expect(row(page, "Wa-01")).toHaveCount(0);
+  expect((await page.request.get(path)).status()).toBe(404);
+});
+
+test("product with purchase history blocks deletion and guides user to reconcile or archive at 320px", async ({ page, accountFor }) => {
+  await login(page, await accountFor());
+  const category = await create(page, "categories", { name: "Parts" });
+  const product = await create(page, "products", { category_id: category.id, name: "Nut", sku: "N-01", base_unit: "each" });
+  const path = catalogPath + "products/" + product.id;
+  expect((await page.request.post(path + "/opening-stock", { headers: { Origin: siteOrigin },
+    data: { quantity: 0, reason: "Counted fixture stock", idempotency_key: crypto.randomUUID() } })).status()).toBe(201);
+  const vendor = await create(page, "suppliers", { name: "Test supplier" });
+  const order = await page.request.post(catalogPath + "purchase-orders", { headers: { Origin: siteOrigin }, data: {
+    supplier_id: vendor.id, reference: "TEST-01", currency: "USD", order_date: "2025-01-01",
+    items: [{ product_id: product.id, ordered_quantity: 2, unit_cost: "0.1000" }],
+  } });
+  expect(order.status()).toBe(201);
+  await page.goto(inventoryPath);
+  await setTheme(page, "Light");
+  await page.setViewportSize({ width: 320, height: 720 });
+  await action(page, "Nut", "Delete product");
+  const modal = dialog(page, "Delete product permanently?");
+  expect(await modal.evaluate(el => el.scrollWidth <= el.clientWidth && document.documentElement.scrollWidth <= 320)).toBe(true);
+  await modal.getByLabel("Confirm SKU").fill("N-01");
+  await button(page, "Delete product").press("Enter");
+  await expect(modal.getByRole("alert")).toContainText("pending purchase orders");
+  await expect(button(page, "Archive product")).toHaveCount(0);
+  expect((await page.request.get(path)).status()).toBe(200);
+  expect(await (await page.request.get(catalogPath + "purchase-orders")).json()).toMatchObject({ total: 1 });
 });

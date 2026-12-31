@@ -1,3 +1,4 @@
+import { productInUse } from "@/lib/inventory";
 import { parseOrigin } from "@/lib/origin";
 
 export type ApiRequestOptions = {
@@ -9,7 +10,12 @@ export type ApiRequestOptions = {
 };
 
 export class ApiError extends Error {
-  constructor(message: string, readonly status: number) {
+  constructor(
+    message: string,
+    readonly status: number,
+    readonly code?: string,
+    readonly canArchive?: boolean,
+  ) {
     super(message);
     this.name = "ApiError";
   }
@@ -39,9 +45,12 @@ export async function apiRequest<T>(
     });
     if (!response.ok) {
       const error: unknown = await response.json().catch(() => null);
-      const detail = error && typeof error === "object" && "detail" in error && typeof error.detail === "string"
-        && catalogErrors.has(error.detail) ? error.detail : "API request failed.";
-      throw new ApiError(detail, response.status);
+      const record = error && typeof error === "object" ? error as Record<string, unknown> : null;
+      const detail = record && typeof record.detail === "string"
+        && catalogErrors.has(record.detail) ? record.detail : "API request failed.";
+      const code = record && typeof record.code === "string" ? record.code : undefined;
+      const canArchive = record && typeof record.can_archive === "boolean" ? record.can_archive : undefined;
+      throw new ApiError(detail, response.status, code, canArchive);
     }
     const data: unknown = response.status === 204 ? null : await response.json();
     if (!validate(data)) throw new ApiError("Unexpected API response.", response.status);
@@ -55,6 +64,16 @@ export async function apiRequest<T>(
 }
 
 const catalogErrors = new Set([
+  productInUse,
+  "SKU does not match. Refresh the product before deleting.",
+  "Resolve pending purchase orders before deleting this product.",
+  "Resolve pending purchase orders before archiving this product.",
+  "Cannot delete a product with positive stock. Reconcile inventory to zero first.",
+  "Reconcile stock to zero before archiving this product.",
+  "Inventory balance is unknown. Confirm unknown stock or initialize stock before deleting.",
+  "Inventory balance is unknown. Confirm unknown stock or initialize stock before archiving.",
+  "Remove supplier links before deleting this product.",
+  "Deleted products cannot be used for purchasing or receiving.",
   "Planning evidence changed. Refresh the baseline.", "Choose a scheduled delivery in the forecast window.",
   "Check the hypothetical order against the approved terms.",
   "Explicit approval is required.", "Check product status and base unit.",

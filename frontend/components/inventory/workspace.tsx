@@ -2,22 +2,24 @@
 
 import { useCallback, useMemo, useRef, useState, type ReactNode } from "react";
 import dynamic from "next/dynamic";
-import { Boxes, FolderTree, MoreHorizontal, Plus } from "lucide-react";
+import { Boxes, FolderTree, MoreHorizontal, Plus, Trash2 } from "lucide-react";
 import type { ColumnDef, RowSelectionState } from "@tanstack/react-table";
 import { PageHeader } from "@/components/dashboard";
 import { EmptyState, ErrorState } from "@/components/dashboard/states";
 import { DataTable } from "@/components/data-table/data-table";
 import type { DataTableQuery } from "@/components/data-table/types";
 import { Button, IconButton } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Input } from "@/components/ui/input";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
-import { StatusBadge } from "@/components/ui/feedback";
+import { Alert, StatusBadge } from "@/components/ui/feedback";
 import { ConfirmDialog } from "@/components/ui/interactive/confirm-dialog";
 import { DropdownMenu, type DropdownEntry } from "@/components/ui/interactive/dropdown-menu";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ToastProvider, useToast } from "@/components/ui/toast";
-import type { Category, MovementType, Product } from "@/lib/inventory";
+import { productInUse, type Category, type MovementType, type Product, type ProductDeletion } from "@/lib/inventory";
 import { classifyStock } from "@/lib/inventory-health";
-import { catalog, categoryOptions, errorText, getWorkspace } from "./client";
+import { catalog, categoryOptions, errorText, getWorkspace, InventoryApiError } from "./client";
 import { CategoryForm, ProductForm } from "./forms";
 import { useRead, useTable } from "./queries";
 import { MovementHistory, type HistoryProduct } from "./history";
@@ -55,14 +57,16 @@ type RowAction = Omit<Exclude<DropdownEntry, { separator: true }>, "onSelect"> &
   onSelect: (trigger: HTMLButtonElement | null) => void;
 };
 
-function Actions({ label, entries }: { label: string; entries: RowAction[] }) {
+function Actions({ label, entries }: { label: string; entries: (RowAction | { id: string; separator: true })[] }) {
   const trigger = useRef<HTMLButtonElement>(null);
   return <DropdownMenu openOnClick trigger={<IconButton ref={trigger} label={label}><MoreHorizontal size={17} aria-hidden /></IconButton>}
-    items={entries.map((entry) => ({ ...entry, onSelect: () => entry.onSelect(trigger.current) }))} />;
+    items={entries.map((entry) => entry.separator ? entry : { ...entry, onSelect: () => entry.onSelect(trigger.current) })} />;
 }
 
 type DialogChoice = { kind: "add" }
-  | { kind: "view" | "edit" | "archive" | "restore" | "delete"; id: string; name: string }
+  | { kind: "deleteProduct"; product: Product }
+  | { kind: "archive"; product: Product }
+  | { kind: "view" | "edit" | "restore" | "delete"; id: string; name: string }
   | { kind: "stock"; id: string; movement: MovementType };
 type OpenDialog = (choice: DialogChoice, origin: HTMLElement | null) => void;
 
@@ -122,7 +126,140 @@ function RecordDialog<T>({ title, id, load, close, restore, children }: {
   </Dialog>;
 }
 
-function Products({ categories, manageCategories, version, refresh, workspaceId, showHistory }: {
+type ConflictState = { message: string; code?: string; canArchive?: boolean; blocked: boolean };
+
+function DeleteProduct({ product, close, restore, archive, reconcile, deleted }: {
+  product: Product; close: () => void; restore: (event: Event) => void;
+  archive: () => void; reconcile: () => void; deleted: (result: ProductDeletion) => void;
+}) {
+  const [sku, setSku] = useState("");
+  const [acknowledgeUnknown, setAcknowledgeUnknown] = useState(false);
+  const [failure, setFailure] = useState<ConflictState>();
+  const switching = useRef(false);
+  const unknownStock = product.on_hand === null;
+  const positiveStock = product.on_hand !== null && product.on_hand > 0;
+  const needsReconcile = positiveStock || failure?.code === "positive_stock";
+  const showArchive = !needsReconcile && product.is_active && failure?.code !== "pending_purchase_orders"
+    && (failure?.code === "protected_records" || failure?.code === "supplier_links_exist" || failure?.message === productInUse)
+    && failure?.canArchive !== false;
+  const canConfirm = sku === product.sku && !positiveStock && (!unknownStock || acknowledgeUnknown)
+    && !(failure?.blocked && failure.code !== "unknown_stock_acknowledgement_required");
+  return <ConfirmDialog open destructive title="Delete product permanently?"
+    description="Only unused products with no sales, stock movements, purchase orders, receipts, replenishment policies, supplier links, or positive stock can be permanently deleted. Products with business history must be archived instead."
+    onOpenChange={(open) => { if (!open) close(); }}
+    onCloseAutoFocus={(event) => switching.current ? event.preventDefault() : restore(event)}
+    confirmLabel="Delete product" confirmDisabled={!canConfirm}
+    errorMessage={failure?.message}
+    onConfirm={async () => {
+      try {
+        deleted(await catalog.deleteProduct(product.id, sku, unknownStock && acknowledgeUnknown));
+      } catch (error) {
+        if (error instanceof InventoryApiError) {
+          setFailure({
+            message: errorText(error),
+            code: error.code,
+            canArchive: error.canArchive,
+            blocked: error.status === 409 && error.code !== "sku_mismatch",
+          });
+        } else {
+          setFailure({ message: errorText(error), blocked: false });
+        }
+        throw error;
+      }
+    }}>
+    {(pending) => <div className="mt-4 grid gap-3 wrap-anywhere [&_p]:whitespace-pre-wrap">
+      <p className="font-medium">{product.name}</p>
+      <p className="text-caption text-muted-foreground">
+        Current stock: {unknownStock ? "Unknown (not confirmed zero)" : `${number.format(product.on_hand ?? 0)} ${product.base_unit}`}
+      </p>
+      {positiveStock && <Alert tone="warning">
+        Positive stock must be reconciled to zero using stock adjustment before deleting this product.
+      </Alert>}
+      {unknownStock && <Checkbox
+        label="I understand this product has an unknown inventory balance (not confirmed zero)."
+        checked={acknowledgeUnknown}
+        onChange={(event) => {
+          setAcknowledgeUnknown(event.target.checked);
+          if (failure?.code === "unknown_stock_acknowledgement_required") setFailure(undefined);
+        }}
+        disabled={pending || (failure?.blocked && failure.code !== "unknown_stock_acknowledgement_required")}
+      />}
+      {!positiveStock && <Input label="Confirm SKU" description={`Type the exact SKU: ${product.sku}`} value={sku}
+        onChange={(event) => setSku(event.target.value)}
+        disabled={pending || (failure?.blocked && failure.code !== "unknown_stock_acknowledgement_required")}
+        autoComplete="off" autoCapitalize="none" spellCheck={false} />}
+      {failure?.code === "pending_purchase_orders" && <Alert tone="warning">
+        Receive or cancel all outstanding purchase order quantities before deleting or archiving this product.
+      </Alert>}
+      {needsReconcile && product.is_active && <Button variant="secondary"
+        onClick={() => { switching.current = true; reconcile(); }}>Reconcile stock</Button>}
+      {showArchive && <Button variant="secondary"
+        onClick={() => { switching.current = true; archive(); }}>Archive product</Button>}
+    </div>}
+  </ConfirmDialog>;
+}
+
+function ArchiveProduct({ product, close, restore, reconcile, archived }: {
+  product: Product; close: () => void; restore: (event: Event) => void;
+  reconcile: () => void; archived: () => void;
+}) {
+  const [acknowledgeUnknown, setAcknowledgeUnknown] = useState(false);
+  const [failure, setFailure] = useState<ConflictState>();
+  const switching = useRef(false);
+  const unknownStock = product.on_hand === null;
+  const positiveStock = product.on_hand !== null && product.on_hand > 0;
+  const needsReconcile = positiveStock || failure?.code === "positive_stock";
+  return <ConfirmDialog open destructive title="Archive product"
+    description={`Archive ${product.name}? Its inventory history, supplier links, sales, and purchase history will be preserved. Archiving requires zero stock (or acknowledged unknown stock) and no pending purchase orders.`}
+    onOpenChange={(open) => { if (!open) close(); }}
+    onCloseAutoFocus={(event) => switching.current ? event.preventDefault() : restore(event)}
+    confirmLabel="Archive" confirmDisabled={positiveStock || (unknownStock && !acknowledgeUnknown) || Boolean(failure?.blocked && failure.code !== "unknown_stock_acknowledgement_required")}
+    errorMessage={failure?.message}
+    onConfirm={async () => {
+      try {
+        await catalog.archive(product.id, unknownStock && acknowledgeUnknown);
+        archived();
+      } catch (error) {
+        if (error instanceof InventoryApiError) {
+          setFailure({
+            message: errorText(error),
+            code: error.code,
+            canArchive: error.canArchive,
+            blocked: error.status === 409,
+          });
+        } else {
+          setFailure({ message: errorText(error), blocked: false });
+        }
+        throw error;
+      }
+    }}>
+    {(pending) => <div className="mt-4 grid gap-3 wrap-anywhere [&_p]:whitespace-pre-wrap">
+      <p className="text-caption text-muted-foreground">
+        Current stock: {unknownStock ? "Unknown (not confirmed zero)" : `${number.format(product.on_hand ?? 0)} ${product.base_unit}`}
+      </p>
+      {positiveStock && <Alert tone="warning">
+        Positive stock must be reconciled to zero using stock adjustment before archiving this product.
+      </Alert>}
+      {unknownStock && <Checkbox
+        label="I understand this product has an unknown inventory balance (not confirmed zero) and will remain unknown while archived."
+        checked={acknowledgeUnknown}
+        onChange={(event) => {
+          setAcknowledgeUnknown(event.target.checked);
+          if (failure?.code === "unknown_stock_acknowledgement_required") setFailure(undefined);
+        }}
+        disabled={pending}
+      />}
+      {failure?.code === "pending_purchase_orders" && <Alert tone="warning">
+        Receive or cancel all outstanding purchase order quantities before archiving this product.
+      </Alert>}
+      {needsReconcile && <Button variant="secondary"
+        onClick={() => { switching.current = true; reconcile(); }}>Reconcile stock</Button>}
+    </div>}
+  </ConfirmDialog>;
+}
+
+function Products({ categories, manageCategories, version, refresh, workspaceId, showHistory, clearHistory }: {
+  clearHistory: (id: string) => void;
   categories: Category[]; manageCategories: () => void; version: number; refresh: () => void;
   workspaceId: string; showHistory: (product: HistoryProduct) => void;
 }) {
@@ -163,8 +300,15 @@ function Products({ categories, manageCategories, version, refresh, workspaceId,
         { id: "view", label: "View details", onSelect: (trigger) => open({ kind: "view", id: item.id, name: item.name }, trigger) },
         { id: "edit", label: "Edit product", onSelect: (trigger) => open({ kind: "edit", id: item.id, name: item.name }, trigger) },
         ...stockItems,
-        { id: action, label: item.is_active ? "Archive product" : "Restore product", destructive: item.is_active,
-          onSelect: (trigger) => { setConflict(""); open({ kind: action, id: item.id, name: item.name }, trigger); } },
+        { id: action, label: item.is_active ? "Archive product" : "Restore product",
+          onSelect: (trigger) => {
+            setConflict("");
+            if (item.is_active) open({ kind: "archive", product: item }, trigger);
+            else open({ kind: "restore", id: item.id, name: item.name }, trigger);
+          } },
+        { id: "delete-divider", separator: true },
+        { id: "delete", label: "Delete product", icon: <Trash2 size={16} />, destructive: true,
+          onSelect: (trigger) => open({ kind: "deleteProduct", product: item }, trigger) },
       ]} />;
     } },
   ], [open]);
@@ -212,16 +356,39 @@ function Products({ categories, manageCategories, version, refresh, workspaceId,
             refresh();
           }} />}
       </RecordDialog>}
-    {(choice?.kind === "archive" || choice?.kind === "restore") &&
+    {choice?.kind === "deleteProduct" && <DeleteProduct product={choice.product} close={close} restore={restore}
+      archive={() => {
+        setConflict("");
+        setChoice({ kind: "archive", product: choice.product });
+      }}
+      reconcile={() => {
+        setChoice({ kind: "stock", id: choice.product.id, movement: "adjusted" });
+      }}
+      deleted={() => {
+        setSelection((current) => Object.fromEntries(Object.entries(current).filter(([id]) => id !== choice.product.id)));
+        notice({ title: "Product permanently deleted", tone: "success" });
+        clearHistory(choice.product.id);
+        refresh();
+      }} />}
+    {choice?.kind === "archive" && <ArchiveProduct product={choice.product} close={close} restore={restore}
+      reconcile={() => {
+        setChoice({ kind: "stock", id: choice.product.id, movement: "adjusted" });
+      }}
+      archived={() => {
+        setSelection((current) => Object.fromEntries(Object.entries(current).filter(([id]) => id !== choice.product.id)));
+        notice({ title: "Product archived", tone: "success" });
+        refresh();
+      }} />}
+    {choice?.kind === "restore" &&
       <ConfirmDialog open onOpenChange={(isOpen) => { if (!isOpen) close(); }} onCloseAutoFocus={restore}
-        title={choice.kind === "archive" ? "Archive product" : "Restore product"}
-        description={choice.kind === "archive" ? `Archive ${choice.name}? Its inventory and history will be retained.` : `Return ${choice.name} to the active catalog?`}
-        destructive={choice.kind === "archive"} confirmLabel={choice.kind === "archive" ? "Archive" : "Restore"}
+        title="Restore product"
+        description={`Return ${choice.name} to the active catalog?`}
+        confirmLabel="Restore"
         errorMessage={conflict} onConfirm={async () => {
           try {
-            await catalog[choice.kind === "archive" ? "archive" : "restore"](choice.id);
+            await catalog.restore(choice.id);
             setSelection((current) => Object.fromEntries(Object.entries(current).filter(([id]) => id !== choice.id)));
-            notice({ title: choice.kind === "archive" ? "Product archived" : "Product restored", tone: "success" }); refresh();
+            notice({ title: "Product restored", tone: "success" }); refresh();
           } catch (error) { setConflict(errorText(error)); throw error; }
         }} />}
   </>;
@@ -293,7 +460,8 @@ function CatalogWorkspace({ initialTab }: { initialTab: "products" | "history" }
         <TabsContent value="products">
           {options?.error ? <ErrorState title="Could not load category options" description={options.error}
             action={<Button variant="secondary" onClick={refresh}>Retry</Button>} /> :
-            options?.data ? <Products categories={options.data} workspaceId={workspace.data.id} showHistory={(product) => {
+            options?.data ? <Products categories={options.data} workspaceId={workspace.data.id}
+              clearHistory={(id) => setHistoryProduct(current => current?.id === id ? undefined : current)} showHistory={(product) => {
               setHistoryProduct(product);
               setTab("history");
               requestAnimationFrame(() => historyTab.current?.focus());

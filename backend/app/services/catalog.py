@@ -8,10 +8,15 @@ from sqlalchemy import and_, func, or_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from app.models import Category, DailySalesObservation, InventoryBalance, Product, PurchaseOrderItem, StockMovement
+from app.core.errors import CatalogConflict
+from app.models import (
+    Category, DailySalesObservation, InventoryBalance, Product, PurchaseOrder, PurchaseOrderItem,
+    PurchaseReceiptItem, ReplenishmentPolicy, StockMovement, SupplierProduct,
+)
+from app.models.inventory import ProductDeletion
 from app.schemas.catalog import (
     CategoryCreate, CategoryPatch, CategoryRead, ListParams, Page,
-    ProductCreate, ProductListParams, ProductPatch, ProductRead,
+    ProductCreate, ProductDeletionResult, ProductListParams, ProductPatch, ProductRead,
 )
 
 
@@ -113,7 +118,7 @@ def _product_read_query(workspace_id: UUID):
 
 
 def list_products(db: Session, workspace_id: UUID, params: ProductListParams) -> Page[ProductRead]:
-    filters = [Product.workspace_id == workspace_id]
+    filters = [Product.workspace_id == workspace_id, Product.in_catalog()]
     if params.q:
         filters.append(or_(
             Product.name.icontains(params.q, autoescape=True),
@@ -143,7 +148,7 @@ def list_products(db: Session, workspace_id: UUID, params: ProductListParams) ->
 
 
 def get_product(db: Session, workspace_id: UUID, product_id: UUID) -> ProductRead:
-    row = db.execute(_product_read_query(workspace_id).where(Product.id == product_id)).mappings().one_or_none()
+    row = db.execute(_product_read_query(workspace_id).where(Product.id == product_id, Product.in_catalog())).mappings().one_or_none()
     if row is None:
         raise HTTPException(404, "Product not found.")
     return ProductRead.model_validate(row)
@@ -152,7 +157,8 @@ def get_product(db: Session, workspace_id: UUID, product_id: UUID) -> ProductRea
 def lock_product(db: Session, workspace_id: UUID, product_id: UUID) -> Product:
     product = db.scalar(select(Product).where(Product.workspace_id == workspace_id, Product.id == product_id)
                         .with_for_update())
-    if product is None:
+    # A separate statement sees a deletion that committed while this lock waited.
+    if product is None or (not product.is_active and db.get(ProductDeletion, (workspace_id, product_id))):
         raise HTTPException(404, "Product not found.")
     return product
 
@@ -211,9 +217,111 @@ def update_product(db: Session, workspace_id: UUID, product_id: UUID, data: Prod
     return result
 
 
-def set_product_active(db: Session, workspace_id: UUID, product_id: UUID, *, active: bool) -> ProductRead:
+def _outstanding_po_exists(db: Session, workspace_id: UUID, product_id: UUID) -> bool:
+    return bool(db.scalar(select(
+        select(PurchaseOrderItem.id)
+        .join(
+            PurchaseOrder,
+            and_(
+                PurchaseOrder.workspace_id == PurchaseOrderItem.workspace_id,
+                PurchaseOrder.id == PurchaseOrderItem.order_id,
+            ),
+        )
+        .where(
+            PurchaseOrderItem.workspace_id == workspace_id,
+            PurchaseOrderItem.product_id == product_id,
+            PurchaseOrder.status.in_(("draft", "ordered", "partially_received")),
+            (PurchaseOrderItem.ordered_quantity - PurchaseOrderItem.received_quantity - PurchaseOrderItem.cancelled_quantity) > 0,
+        )
+        .exists()
+    )))
+
+
+def delete_product(
+    db: Session, workspace_id: UUID, product_id: UUID, actor: UUID, sku: str,
+    *, acknowledge_unknown_stock: bool = False,
+) -> ProductDeletionResult:
+    del actor  # Reserved for future audit logging; deletion no longer creates product_deletions rows.
+
+    def scope(model):
+        return and_(model.workspace_id == workspace_id, model.product_id == product_id)
+
+    try:
+        with catalog_write(db):
+            product = lock_product(db, workspace_id, product_id)
+            if product.sku != sku:
+                raise CatalogConflict("SKU does not match. Refresh the product before deleting.", code="sku_mismatch")
+            if _outstanding_po_exists(db, workspace_id, product_id):
+                raise CatalogConflict(
+                    "Resolve pending purchase orders before deleting this product.",
+                    code="pending_purchase_orders", can_archive=False,
+                )
+            balance = db.get(InventoryBalance, (workspace_id, product_id), with_for_update=True)
+            if balance is not None and balance.on_hand > 0:
+                raise CatalogConflict(
+                    "Cannot delete a product with positive stock. Reconcile inventory to zero first.",
+                    code="positive_stock", can_archive=False,
+                )
+            has_protected = bool(db.scalar(select(or_(*(
+                select(model).where(scope(model)).exists()
+                for model in (
+                    DailySalesObservation, StockMovement, PurchaseOrderItem,
+                    PurchaseReceiptItem, ReplenishmentPolicy,
+                )
+            )))))
+            if has_protected:
+                raise CatalogConflict(
+                    "Protected records prevent deletion. Archive this product instead.",
+                    code="protected_records", can_archive=True,
+                )
+            has_suppliers = bool(db.scalar(select(select(SupplierProduct).where(scope(SupplierProduct)).exists())))
+            if has_suppliers:
+                raise CatalogConflict(
+                    "Remove supplier links before deleting this product.",
+                    code="supplier_links_exist", can_archive=True,
+                )
+            if balance is None and not acknowledge_unknown_stock:
+                raise CatalogConflict(
+                    "Inventory balance is unknown. Confirm unknown stock or initialize stock before deleting.",
+                    code="unknown_stock_acknowledgement_required", can_archive=True,
+                )
+            if balance is not None:
+                db.delete(balance)
+            db.delete(product)
+            result = ProductDeletionResult(outcome="permanent", ledger_retained=False)
+        return result
+    except IntegrityError as error:
+        if getattr(error.orig, "sqlstate", None) == "23503":
+            raise CatalogConflict(
+                "Protected records prevent deletion. Archive this product instead.",
+                code="protected_records", can_archive=True,
+            ) from None
+        raise
+
+
+def set_product_active(
+    db: Session, workspace_id: UUID, product_id: UUID, *, active: bool,
+    acknowledge_unknown_stock: bool = False,
+) -> ProductRead:
     with catalog_write(db):
         product = lock_product(db, workspace_id, product_id)
+        if not active and product.is_active:
+            if _outstanding_po_exists(db, workspace_id, product_id):
+                raise CatalogConflict(
+                    "Resolve pending purchase orders before archiving this product.",
+                    code="pending_purchase_orders", can_archive=False,
+                )
+            balance = db.get(InventoryBalance, (workspace_id, product_id), with_for_update=True)
+            if balance is not None and balance.on_hand > 0:
+                raise CatalogConflict(
+                    "Reconcile stock to zero before archiving this product.",
+                    code="positive_stock", can_archive=False,
+                )
+            if balance is None and not acknowledge_unknown_stock:
+                raise CatalogConflict(
+                    "Inventory balance is unknown. Confirm unknown stock or initialize stock before archiving.",
+                    code="unknown_stock_acknowledgement_required", can_archive=False,
+                )
         product.is_active = active
         db.flush()
         result = get_product(db, workspace_id, product_id)

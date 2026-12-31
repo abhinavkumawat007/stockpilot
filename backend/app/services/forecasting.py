@@ -103,7 +103,7 @@ def read_window(db: Session, subject: UUID, product_id: UUID, origin: date) -> t
     """One PostgreSQL statement snapshot covers ownership, base unit and effective revisions."""
     product = (select(Product.id, Product.workspace_id, Product.base_unit)
                .join(Workspace, Workspace.id == Product.workspace_id)
-               .where(Product.id == product_id, Workspace.owner_subject == subject).cte("owned_product"))
+               .where(Workspace.owner_subject == subject, Product.id == product_id, Product.in_catalog()).cte("owned_product"))
     row = DailySalesObservation
     scope = and_(row.product_id == product.c.id, row.workspace_id == product.c.workspace_id)
     latest = (select(row.business_date, func.max(row.revision).label("revision"))

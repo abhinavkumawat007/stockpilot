@@ -22,7 +22,7 @@ def digest(value: object) -> str:
 
 
 def scoped_product(db: Session, workspace: UUID, product_id: UUID) -> Product:
-    result = db.scalar(select(Product).where(Product.workspace_id == workspace, Product.id == product_id))
+    result = db.scalar(select(Product).where(Product.workspace_id == workspace, Product.id == product_id, Product.in_catalog()))
     if result is None:
         raise HTTPException(404, "Product not found.")
     return result
@@ -162,7 +162,7 @@ def list_sales(db: Session, workspace: UUID, params: SalesListParams) -> Page[Sa
     if params.to_date is not None:
         filters.append(row.business_date <= params.to_date)
     query = effective_query(workspace, *filters).add_columns(Product).join(
-        Product, and_(Product.workspace_id == row.workspace_id, Product.id == row.product_id))
+        Product, and_(Product.workspace_id == row.workspace_id, Product.id == row.product_id)).where(Product.in_catalog())
     if params.q:
         query = query.where(or_(Product.name.icontains(params.q, autoescape=True), Product.sku.icontains(params.q, autoescape=True)))
     total = db.scalar(select(func.count()).select_from(query.subquery()))

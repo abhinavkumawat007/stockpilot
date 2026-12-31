@@ -3,10 +3,10 @@ from uuid import UUID
 
 from fastapi import APIRouter, Depends, Query
 
-from app.api.dependencies import AuthenticatedWorkspace, DatabaseSession, private_cache_policy
+from app.api.dependencies import AuthenticatedWorkspace, CurrentUserId, DatabaseSession, private_cache_policy
 from app.schemas.catalog import (
     CategoryCreate, CategoryPatch, CategoryRead, ErrorResponse, ListParams, Page,
-    ProductCreate, ProductListParams, ProductPatch, ProductRead, WorkspaceRead,
+    ProductArchive, ProductCreate, ProductDelete, ProductDeletionResult, ProductListParams, ProductPatch, ProductRead, WorkspaceRead,
 )
 from app.services import catalog
 
@@ -81,9 +81,25 @@ def update_product(
     return catalog.update_product(db, current.id, product_id, data)
 
 
-@router.post("/products/{product_id}/archive", tags=["products"], responses=not_found)
-def archive_product(product_id: UUID, db: DatabaseSession, current: AuthenticatedWorkspace) -> ProductRead:
-    return catalog.set_product_active(db, current.id, product_id, active=False)
+@router.delete("/products/{product_id}", tags=["products"], responses=not_found | conflict)
+def delete_product(
+    product_id: UUID, data: ProductDelete, db: DatabaseSession, current: AuthenticatedWorkspace, actor: CurrentUserId,
+) -> ProductDeletionResult:
+    return catalog.delete_product(
+        db, current.id, product_id, actor, data.sku,
+        acknowledge_unknown_stock=data.acknowledge_unknown_stock,
+    )
+
+
+@router.post("/products/{product_id}/archive", tags=["products"], responses=not_found | conflict)
+def archive_product(
+    product_id: UUID, db: DatabaseSession, current: AuthenticatedWorkspace,
+    data: ProductArchive | None = None,
+) -> ProductRead:
+    return catalog.set_product_active(
+        db, current.id, product_id, active=False,
+        acknowledge_unknown_stock=data.acknowledge_unknown_stock if data is not None else False,
+    )
 
 
 @router.post("/products/{product_id}/restore", tags=["products"], responses=not_found)

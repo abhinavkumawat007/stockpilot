@@ -55,6 +55,25 @@ class CategoryPatch(CatalogPatch):
     description: Description | None = None
 
 
+class ProductDeletionResult(BaseModel):
+    outcome: Literal["permanent", "logical"]
+    ledger_retained: bool
+
+
+class ProductDelete(CatalogWrite):
+    # Require explicit opt-in from clients that understand permanent-only deletion rules.
+    scope: Literal["product_only"]
+    # Confirmation must match the stored SKU exactly, including case and spacing.
+    sku: str = Field(min_length=1, max_length=80)
+    # Deleting a product with no inventory balance row requires explicit acknowledgement.
+    acknowledge_unknown_stock: bool = False
+
+
+class ProductArchive(CatalogWrite):
+    # Archiving a product with no inventory balance row requires explicit acknowledgement.
+    acknowledge_unknown_stock: bool = False
+
+
 class ProductCreate(CatalogWrite):
     category_id: UUID
     sku: Sku

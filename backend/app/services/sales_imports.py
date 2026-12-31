@@ -97,7 +97,10 @@ def parse_upload(data: CsvUpload, now: datetime) -> tuple[list[ParsedRow], str]:
 def products_for(db: Session, workspace: UUID, rows: list[ParsedRow], *, lock: bool = False):
     ids = {row.product_id for row in rows if row.product_id is not None}
     query = select(Product).where(Product.workspace_id == workspace, Product.id.in_(ids)).order_by(Product.id)
-    return {product.id: product for product in db.scalars(query.with_for_update() if lock else query)}
+    if lock:
+        # Resolve tombstones in a fresh snapshot after any competing delete.
+        db.scalars(query.with_only_columns(Product.id).with_for_update()).all()
+    return {product.id: product for product in db.scalars(query.where(Product.in_catalog()))}
 
 
 def build_preview(db: Session, workspace: UUID, data: CsvUpload, rows: list[ParsedRow], content_hash: str,

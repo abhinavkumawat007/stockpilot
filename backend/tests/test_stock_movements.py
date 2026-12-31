@@ -158,12 +158,14 @@ def test_concurrent_duplicate_key_returns_original_snapshot_even_after_archive(s
     first, second = race(receipt, receipt)
     assert assert_posted(first, 8, "received") == assert_posted(second, 8, "received")
     assert_posted(move(client, headers, key, "shipped", -1), 7, "shipped")
+    # Reconcile stock to zero before archiving.
+    assert_posted(move(client, headers, key, "adjusted", -7, reason="Reconciled before archive"), 0, "adjusted")
     assert client.post(f"{PRODUCTS}/{key}/archive", headers=headers).status_code == 200
     assert receipt().json() == first.json()
     assert move(client, headers, key, "received", 5, idempotency_key=request_key).status_code == 409
     assert move(client, headers, key, "received", 5).status_code == 409
-    assert client.get(f"{PRODUCTS}/{key}/movements", headers=headers).json()["total"] == 3
-    assert_ledger(sessions, key, 7, 3)
+    assert client.get(f"{PRODUCTS}/{key}/movements", headers=headers).json()["total"] == 4
+    assert_ledger(sessions, key, 0, 4)
 
 
 def test_concurrent_same_key_on_different_products_is_a_conflict(stock):
@@ -190,12 +192,18 @@ def test_archival_and_posting_share_product_lock(stock):
     assert_ledger(sessions, key, 2, 1)
 
     assert client.post(f"{PRODUCTS}/{key}/restore", headers=headers).status_code == 200
+    # Reconcile to zero so the HTTP archive guard permits racing archive vs receipt.
+    assert_posted(move(client, headers, key, "adjusted", -2, reason="Reconciled before archive"), 0, "adjusted")
     archive, receipt = race(lambda: client.post(f"{PRODUCTS}/{key}/archive", headers=headers),
                             lambda: move(client, headers, key, "received", 4))
     posted = receipt.status_code == 201
-    assert archive.status_code == 200 and receipt.status_code in (201, 409)
-    assert client.get(f"{PRODUCTS}/{key}", headers=headers).json()["is_active"] is False
-    assert_ledger(sessions, key, 6 if posted else 2, 2 if posted else 1)
+    assert (archive.status_code, receipt.status_code) in ((200, 409), (409, 201))
+    if archive.status_code == 200:
+        assert client.get(f"{PRODUCTS}/{key}", headers=headers).json()["is_active"] is False
+        assert_ledger(sessions, key, 0, 2)
+    else:
+        assert client.get(f"{PRODUCTS}/{key}", headers=headers).json()["is_active"] is True
+        assert_ledger(sessions, key, 4, 3)
 
 
 def test_failure_after_flush_rolls_back_both_writes(stock):

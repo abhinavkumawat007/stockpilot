@@ -1,9 +1,9 @@
 from decimal import Decimal, localcontext
 from uuid import UUID, uuid4
 
-from sqlalchemy import event, func, select
+from sqlalchemy import event, func, select, update
 
-from app.models import PurchaseReceipt, PurchaseReceiptItem, StockMovement
+from app.models import Product, PurchaseReceipt, PurchaseReceiptItem, StockMovement
 from app.schemas.movements import MAX_QUANTITY
 from test_catalog_api import API, PRODUCTS, catalog_clients, catalog_database, category, product
 from test_stock_movements import assert_ledger, opening, race
@@ -231,7 +231,10 @@ def test_cancel_partial_preserves_received_and_archived_policy(catalog_clients):
     assert client.post(f"{path}/submit", headers=headers).status_code == 200
     assert client.post(f"{SUPPLIERS}/{vendor['id']}/archive", headers=headers).status_code == 200
     assert client.post(ORDERS, headers=headers, json=draft(vendor["id"], key, reference="BLOCKED")).status_code == 409
-    assert client.post(f"{PRODUCTS}/{key}/archive", headers=headers).status_code == 200
+    # Archiving while an open PO or positive stock exists is rejected.
+    assert client.post(f"{PRODUCTS}/{key}/archive", headers=headers).status_code == 409
+    with sessions.begin() as db:
+        db.execute(update(Product).where(Product.id == UUID(key)).values(is_active=False))
     assert receive(client, headers, order, {line: 2}).status_code == 409
     assert client.post(f"{PRODUCTS}/{key}/restore", headers=headers).status_code == 200
     created(receive(client, headers, order, {line: 2}))
